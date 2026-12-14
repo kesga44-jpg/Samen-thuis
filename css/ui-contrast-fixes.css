@@ -429,3 +429,28 @@ html:root[data-theme20="dark"] body.st-glass20 .budget23 :is(.goal-card23, .fixe
     white-space: nowrap;
   }
 }
+
+/* Mobile Experience: pair dark surfaces with readable neutral text.
+   Keep user accent, navigation colors and semantic status colors intact. */
+@media(max-width:767px){
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page :is(.st26-card,.st26-form,.st26-balance){
+ background:var(--paper)!important;color:var(--ink)!important;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page :is(.st26-card,.st26-form,.st26-balance) :is(h1,h2,h3,p,strong,span,label):not(.st26-tag){
+ color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page .st26-form :is(input,select,textarea){
+ background:var(--paper)!important;color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;color-scheme:dark!important;border-color:var(--line)!important;font-size:16px;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page .st26-form :is(input,select,textarea)::placeholder{
+ color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page .st26-form :is(input,select,textarea):focus-visible{
+ outline-color:var(--st-focus,#a7beff)!important;box-shadow:none!important;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page button:not(.is-active):not(.st26-primary):not(:disabled){
+ background:var(--paper)!important;color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;border-color:var(--line)!important;
+}
+body.st-shell .st-metric strong{font-variant-numeric:tabular-nums}
+body.st-shell .st-metric{min-height:88px}
+}
