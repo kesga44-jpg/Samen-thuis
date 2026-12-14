@@ -28,3 +28,14 @@ body.st-shell .st-today-priorities .list-item:last-child{border-bottom:0}
 @media(min-width:768px){body.st-shell .st-today-welcome{grid-template-columns:1.5fr 1fr;align-items:center}body.st-shell .st-today-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:767px){body.st-shell .st-nav a{height:56px;min-height:56px}body.st-shell .st-tile{min-height:84px;padding:12px}body.st-shell .st-tile-text small{font-size:.75rem}}
 @media(max-width:420px){body.st-shell .st-tiles{grid-template-columns:1fr}}
+
+/* Premium 02: calendar overview and chronological day sections. */
+body.st-shell .st-agenda-overview{box-shadow:none;padding:18px;margin-block:12px}
+body.st-shell .st-agenda-count{font-size:.85rem;color:var(--muted)}
+body.st-shell .st-agenda-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+body.st-shell .st-agenda-day{display:grid;justify-items:center;gap:4px;padding:8px 0;min-width:0;min-height:76px;border:1px solid transparent;background:transparent;color:var(--ink);border-radius:8px;box-shadow:none}
+body.st-shell .st-agenda-day span,body.st-shell .st-agenda-day small{font-size:.72rem;color:var(--muted)}
+body.st-shell .st-agenda-day.is-today{border-color:var(--st-accent);background:color-mix(in srgb,var(--st-accent) 9%,var(--paper))}
+body.st-shell .st-planning-week .day{scroll-margin-top:110px;box-shadow:none}
+body.st-shell .st-planning-week .calendar-event{border-radius:6px;box-shadow:none}
+@media(max-width:767px){body.st-shell .st-planning-week .day{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:start}body.st-shell .st-planning-week .day-name{grid-column:1;grid-row:1}body.st-shell .st-planning-week .day-date{grid-column:1;grid-row:2}body.st-shell .st-planning-week .calendar-event,body.st-shell .st-planning-week .day-empty{grid-column:2}body.st-shell .st-planning-week .calendar-event:first-of-type{grid-row:1 / span 2}}
