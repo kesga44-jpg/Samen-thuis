@@ -78,3 +78,14 @@ body.st-shell .fin-table th,body.st-shell .fin-table td{padding-block:12px}
 body.st-shell .fin-table td:not(:first-child){font-variant-numeric:tabular-nums}
 body.st-shell .budget23 .kpis23{gap:8px}
 @media(max-width:767px){body.st-shell .st-stock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.st-shell .st-stock-item .stock-controls button{min-width:44px;min-height:44px}body.st-shell .st-stock-item .stock-controls{flex-wrap:wrap}}
+
+/* Premium 06: goals and rewards without decorative gamification. */
+body.st-shell .st26-page .st26-hero{background:var(--paper);color:var(--ink);border:1px solid var(--line);box-shadow:none;border-radius:var(--user-radius,12px)}
+body.st-shell .st26-page .st26-balance{background:color-mix(in srgb,var(--st-accent) 8%,var(--paper));color:var(--ink);border:1px solid var(--line);border-radius:10px}
+body.st-shell .st26-page .st26-balance strong{font-size:clamp(1.6rem,5vw,2.4rem);font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+body.st-shell .st26-page .st26-card,body.st-shell .st26-page .st26-form{background:var(--paper);color:var(--ink);border:1px solid var(--line);box-shadow:none;border-radius:var(--user-radius,12px)}
+body.st-shell .st26-page .st26-progress{background:var(--line);height:6px}
+body.st-shell .st26-page .st26-progress span{background:var(--st-accent,var(--blue))}
+body.st-shell .st26-page .st26-stats{font-variant-numeric:tabular-nums;gap:8px 16px}
+body.st-shell .st26-page .st26-history>div{border-bottom:1px solid var(--line);padding-block:12px}
+body.st-shell .st26-page .st26-tag{letter-spacing:.035em;font-weight:600}
