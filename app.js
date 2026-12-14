@@ -7030,6 +7030,21 @@ document.addEventListener('click', event => {
     }
     comparison.append(ledgerNode25('p','muted',plannedExternal>=summary.expenseCents?'Verschil onder plan: '+moneyLedger25(plannedExternal-summary.expenseCents):'Verschil boven plan: '+moneyLedger25(summary.expenseCents-plannedExternal)));
     section.append(comparison);
+    const trend=ledgerNode25('section','st-ledger-history');
+    trend.append(ledgerNode25('h3','','Ontwikkeling maandresultaat'),ledgerNode25('p','muted','Geboekte inkomsten minus uitgaven per maand; geen historisch banksaldo of totaal vermogen.'));
+    if(!months.some(m=>m.incomes.length||m.expenses.length)) trend.append(ledgerNode25('p','muted','Nog geen boekingen in deze periode.'));
+    else {
+      const scale=Math.max(1,...months.map(m=>Math.abs(m.incomeCents-m.expenseCents)));
+      for(const m of months){
+        const result=m.incomeCents-m.expenseCents;
+        const row=ledgerNode25('div','st-allocation-row');
+        const head=ledgerNode25('div');
+        head.append(ledgerNode25('span','',m.label),ledgerNode25('strong',result<0?'ledger-negative25':'',moneyLedger25(result)));
+        const bar=ledgerNode25('progress',result<0?'st-result-negative':'');bar.max=scale;bar.value=Math.abs(result);bar.setAttribute('aria-label',m.label+' '+(result<0?'tekort':'overschot'));
+        row.append(head,bar);trend.append(row);
+      }
+    }
+    section.append(trend);
     section.append(ledgerNode25('p', 'ledger-plan25',
       `Planning: ${moneyLedger25(monthlyPlan)} per maand (waaronder ${moneyLedger25(savingsProposal)} geplande spaardoelinleg) · Werkelijke uitgaven deze maand: ${moneyLedger25(summary.expenseCents)}. De indicatie voor deze maand gebruikt alleen het bestaande geplande huishoudinkomen en vaste/huislasten minus al geboekte bedragen; het is geen bankprognose. Eerdere maanden tonen alleen de geboekte werkelijkheid.`));
 
