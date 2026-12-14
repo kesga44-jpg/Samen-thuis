@@ -153,3 +153,20 @@ dialog.st-search::backdrop { background: rgba(10, 18, 32, .55); }
 /* Geen horizontale overflow door brede inhoud op kleine schermen */
 body.st-shell #view > *, body.st-shell #stHub > * { max-width: 100%; }
 body.st-shell #view table { display: block; overflow-x: auto; max-width: 100%; }
+
+/* ST-03: shared component rhythm; existing theme and accent variables remain authoritative. */
+body.st-shell .st-tile,
+body.st-shell .st-searchbar,
+body.st-shell .st-icon-btn,
+body.st-shell .st-add { border-radius: var(--radius-md,14px); }
+body.st-shell .st-tile { box-shadow: var(--shadow-xs,none); gap: 10px; }
+body.st-shell .st-tile:hover { box-shadow: var(--shadow-sm,none); }
+body.st-shell .st-tile-ico { border-radius: var(--radius-sm,10px); }
+body.st-shell .st-group h2 { letter-spacing: .06em; line-height: 1.4; }
+body.st-shell .st-tile-text small { line-height: 1.45; }
+body.st-shell .st-tabs a { min-height: 44px; display: inline-flex; align-items: center; }
+body.st-shell .st-trail a { min-height: 44px; display: inline-flex; align-items: center; }
+body.st-shell .st-searchbar:focus-visible,
+body.st-shell .st-tabs a:focus-visible,
+body.st-shell .st-icon-btn:focus-visible { outline: 3px solid var(--st-focus,var(--st-accent)); outline-offset: 2px; }
+html[data-appearance="minimal"] body.st-shell .st-tile { box-shadow: none; }
