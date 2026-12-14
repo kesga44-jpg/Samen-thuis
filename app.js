@@ -5971,7 +5971,7 @@ function renderBudget23(){
    </article>
   </section>
 
-  <section class="budget-sheet23"><header><div><small>SPAARDOELEN & PROGNOSE</small><h2>Voortgang</h2></div><button class="primary" data-budget23-addgoal>+ Spaardoel</button></header><div class="goals23">${goals}</div></section>
+  <section class="budget-sheet23"><header><div><small>SPAARDOELEN & PROGNOSE</small><h2>Voortgang</h2></div><button class="primary" data-budget23-addgoal>+ Spaardoel</button></header><div class="st-savings-overview"><div><span>Totaal gespaard</span><strong>${eur23(c.saved)} / ${eur23(c.targets)}</strong></div>${c.targets>0?`<progress aria-label="Totale spaardoelvoortgang" max="${c.targets}" value="${Math.max(0,Math.min(c.saved,c.targets))}"></progress>`:'<p class="muted">Stel een doelbedrag in om voortgang te zien.</p>'}</div><div class="goals23">${goals}</div></section>
 
   ${savingsPlan23(c)}
 
