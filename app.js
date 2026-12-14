@@ -6997,6 +6997,28 @@ document.addEventListener('click', event => {
       history.append(row);
     });
     section.append(history);
+    const categoryChart = ledgerNode25('section','st-ledger-history st-expense-categories');
+    categoryChart.append(ledgerNode25('h3','','Uitgaven per categorie'));
+    const categoryTotals = new Map();
+    for(const expense of summary.expenses){
+      const label=String(expense.category || 'Overig');
+      categoryTotals.set(label,(categoryTotals.get(label)||0)+Number(expense.amountCents||0));
+    }
+    const categories=[...categoryTotals].filter(([,amount])=>amount>0).sort((a,b)=>b[1]-a[1]);
+    const categoryTotal=categories.reduce((sum,[,amount])=>sum+amount,0);
+    if(!categoryTotal) categoryChart.append(ledgerNode25('p','muted','Geen uitgaven geboekt in deze maand.'));
+    else {
+      categoryChart.append(ledgerNode25('p','muted','Geboekt in geselecteerde maand · '+moneyLedger25(summary.expenseCents)));
+      for(const [label,amount] of categories){
+        const row=ledgerNode25('div','st-allocation-row');
+        const head=ledgerNode25('div');
+        head.append(ledgerNode25('span','',label),ledgerNode25('strong','',moneyLedger25(amount)));
+        const bar=ledgerNode25('progress');bar.max=categoryTotal;bar.value=amount;bar.setAttribute('aria-label',label);
+        row.append(head,bar,ledgerNode25('small','muted',new Intl.NumberFormat('nl-NL',{style:'percent',maximumFractionDigits:1}).format(amount/categoryTotal)));
+        categoryChart.append(row);
+      }
+    }
+    section.append(categoryChart);
     section.append(ledgerNode25('p', 'ledger-plan25',
       `Planning: ${moneyLedger25(monthlyPlan)} per maand (waaronder ${moneyLedger25(savingsProposal)} geplande spaardoelinleg) · Werkelijke uitgaven deze maand: ${moneyLedger25(summary.expenseCents)}. De indicatie voor deze maand gebruikt alleen het bestaande geplande huishoudinkomen en vaste/huislasten minus al geboekte bedragen; het is geen bankprognose. Eerdere maanden tonen alleen de geboekte werkelijkheid.`));
 
