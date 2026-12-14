@@ -1,0 +1,2 @@
+const test=require('node:test');const assert=require('node:assert/strict');const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'shell.css'),'utf8');
+test('budget layout has responsive columns and touch controls',()=>{const t=css.split('/* ST-08:')[1];for(const x of ['.budget23 .kpis23','repeat(2,minmax(0,1fr))','repeat(3,minmax(0,1fr))','min-height:44px','tabular-nums'])assert.ok(t.includes(x),x);});
