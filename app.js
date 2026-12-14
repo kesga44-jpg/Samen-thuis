@@ -905,7 +905,7 @@ function renderGroceries() {
     <div class="grid three grocery-groups">${categories.map(category => {
       const items = groups[category] || [];
       if (!items.length) return '';
-      return `<section class="card"><div class="card-head"><h2>${esc(category)}</h2><span class="tag">${items.filter(item => !item.done).length} open</span></div><div class="list">${items.map(groceryRow).join('')}</div></section>`;
+      return `<section class="card"><div class="card-head"><h2>${esc(category)}</h2><span class="tag">${items.filter(item => !item.done).length} open</span></div><div class="list st-shopping-list">${items.filter(item=>!item.done).map(groceryRow).join('')}${items.some(item=>item.done)?`<details class="st-shopping-completed"><summary>Gekocht (${items.filter(item=>item.done).length})</summary>${items.filter(item=>item.done).map(groceryRow).join('')}</details>`:''}</div></section>`;
     }).join('') || empty('Voeg jullie eerste boodschap toe')}</div>`;
 }
 
@@ -987,7 +987,7 @@ function renderStock() {
   const sorted = [...data.stock].sort((a, b) => Number(Number(b.amount) <= Number(b.min)) - Number(Number(a.amount) <= Number(a.min)));
   return `<section class="card st-food-summary"><div><p class="eyebrow">Voorraad</p><h2>${sorted.filter(item=>Number(item.amount)<=Number(item.min)).length} producten aanvullen</h2><p>${sorted.length} producten geregistreerd</p></div></section><div class="grid three st-stock-grid">${sorted.map(item => {
     const low = Number(item.amount) <= Number(item.min);
-    return `<section class="card st-stock-item"><div class="card-head"><span class="tag ${low ? 'red' : 'green'}">${low ? 'Aanvullen' : 'Op peil'}</span><button class="delete" data-delete="stock:${item.id}">×</button></div><h2>${esc(item.title)}</h2><p class="muted">${esc(item.category)}</p><div class="stock-controls"><button class="secondary" data-stock="${item.id}:-1">−</button><strong>${item.amount} <small>${esc(item.unit)}</small></strong><button class="secondary" data-stock="${item.id}:1">＋</button></div><small class="stock-min">Minimum: ${item.min}</small></section>`;
+    return `<section class="card st-stock-item"><div class="card-head"><span class="tag ${low ? 'red' : 'green'}">${low ? 'Aanvullen' : 'Op peil'}</span><button class="delete" data-delete="stock:${item.id}">×</button></div><h2>${esc(item.title)}</h2><p class="muted">${esc(item.category)}</p><div class="stock-controls"><button class="secondary" data-stock="${item.id}:-1">−</button><strong>${item.amount} <small>${esc(item.unit)}</small></strong><button class="secondary" data-stock="${item.id}:1">＋</button></div><small class="stock-min">Minimum: ${item.min}</small>${Number(item.min)>0?`<progress class="st-stock-level" aria-label="Voorraad ten opzichte van minimum" max="${Number(item.min)}" value="${Math.max(0,Math.min(Number(item.amount)||0,Number(item.min)))}"></progress>`:''}</section>`;
   }).join('') || empty('Voeg producten toe die jullie willen bijhouden')}</div>`;
 }
 
