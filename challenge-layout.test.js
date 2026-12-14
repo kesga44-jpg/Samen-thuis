@@ -1,0 +1,2 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
+test('challenge layout targets existing module classes',()=>{const css=fs.readFileSync(path.join(__dirname,'shell.css'),'utf8').split('/* ST-09:')[1];const js=fs.readFileSync(path.join(__dirname,'samen-thuis-update-v26-challenges.js'),'utf8');for(const x of ['st26-page','st26-card','st26-tabs','st26-rewards','st26-grid']){assert.ok(css.includes(x));assert.ok(js.includes(x));}assert.ok(css.includes('min-height:44px'));});
