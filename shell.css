@@ -281,3 +281,19 @@ body.st-shell #view :is(.st-trip-hero,.st-home-summary,.st-auto-apk){min-width:0
 @media(max-width:767px){body.st-shell #view .personalization-tabs25{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain}body.st-shell #view .personalization-tabs25 button{flex:0 0 auto}body.st-shell #view .st-auto-overview>div:last-child{grid-column:1/-1}body.st-shell #view .weather-svg25{overflow-x:auto}body.st-shell #view .weather-svg25 svg{min-width:480px}body.st-shell #view :is(.st26-create,.st-trip-hero,.st-home-summary) button{min-height:44px}}
 @media(min-width:768px){body.st-shell #view .dash18 .dg18{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}body.st-shell #view .st-auto-overview{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:1180px){body.st-shell #view .st26-overview{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* ST-17: compact navigation directories, preserving every existing route. */
+body.st-shell .st-hub .st-group{margin-bottom:20px}
+body.st-shell .st-hub .st-tiles{gap:8px}
+body.st-shell .st-hub .st-tile{display:flex;flex-direction:row;align-items:center;min-height:76px;padding:12px;gap:10px;box-shadow:none;border:1px solid var(--line);border-radius:var(--user-radius,12px);text-align:left}
+body.st-shell .st-hub .st-tile-ico{flex:0 0 34px;width:34px;height:34px;background:transparent;border-radius:8px}
+body.st-shell .st-hub .st-tile-text{flex:1;min-width:0}
+body.st-shell .st-hub .st-tile-text strong{font-size:.95rem}
+body.st-shell .st-hub .st-tile-text small{font-size:.77rem;overflow-wrap:anywhere}
+body.st-shell .st-hub .st-tile:hover{box-shadow:none;border-color:var(--st-accent,var(--blue))}
+body.st-shell .st-nav a.active .st-ico{color:inherit}
+body.st-shell .st-nav a.active{box-shadow:none}
+@media(max-width:767px){body.st-shell .st-hub .st-tiles{grid-template-columns:1fr}body.st-shell .st-hub .st-tile{min-height:64px}body.st-shell .st-nav a{min-height:48px}}
+@media(min-width:768px){body.st-shell .st-hub .st-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1180px){body.st-shell .st-hub .st-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){body.st-shell .st-hub .st-tile,body.st-shell .st-nav a{transition:none;transform:none}}
