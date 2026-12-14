@@ -528,3 +528,11 @@ body.st-shell .st-household-person small{font-size:.72rem;font-weight:400}
 body.st-shell .st-household-person progress{width:100%;height:6px;accent-color:var(--st-accent,var(--blue))}
 html:root[data-theme20] body.st-shell.st-glass20 .st-routines-board .chore-chip{background:var(--paper)!important;color:var(--ink)!important;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding-block:10px}
 html:root[data-theme20] body.st-shell.st-glass20 .st-routines-board .chore-chip :is(strong,small,span):not(.tag){color:inherit!important;-webkit-text-fill-color:currentColor!important}
+
+/* Premium 05 retained: compact inventory cards and accessible quantity controls. */
+body.st-shell .st-stock-item{box-shadow:none;padding:14px;min-width:0}
+body.st-shell .st-stock-item h2{font-size:1.05rem;overflow-wrap:anywhere}
+body.st-shell .st-stock-item .stock-controls{gap:8px;flex-wrap:wrap}
+body.st-shell .st-stock-item .stock-controls button{min-width:44px;min-height:44px}
+@media(max-width:767px){body.st-shell .st-stock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:359px){body.st-shell .st-stock-grid{grid-template-columns:1fr}}
