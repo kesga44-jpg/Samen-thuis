@@ -6,7 +6,7 @@ const OLD = ['today','planning','tasks','groceries','stock','offers','budget19',
 
 test('maximaal vijf hoofdonderdelen in de onderbalk', () => {
   assert.ok(N.SECTIONS.length <= 5);
-  assert.deepEqual(N.SECTIONS.map(s => s.key), ['vandaag', 'financien', 'sport', 'doelen', 'meer']);
+  assert.deepEqual(N.SECTIONS.map(s => s.key), ['vandaag', 'financien', 'auto', 'doelen', 'meer']);
 });
 
 test('elke bestaande pagina is in precies één sectie bereikbaar', () => {
@@ -66,4 +66,11 @@ test('nieuwe scripts staan in index.html en sw.js, oude navigatie-CSS is vervang
 test('onderbalk gebruikt safe areas en de zoekdialoog ondersteunt Ctrl/Cmd+K', () => {
   assert.match(read('shell.css'), /env\(safe-area-inset-bottom\)/);
   assert.match(read('search.js'), /ctrlKey \|\| e\.metaKey/);
+});
+
+require('node:test')('Auto in hoofdnavigatie en Sport uitsluitend onder Meer',()=>{
+  assert.equal(N.sectionOf('auto24').key,'auto');
+  assert.equal(N.sectionOf('sportcoach').key,'meer');
+  assert.equal(N.MORE_GROUPS.flatMap(g=>g.tiles).filter(t=>t[0]==='sportcoach').length,1);
+  assert.equal(N.MORE_GROUPS.flatMap(g=>g.tiles).filter(t=>t[0]==='auto24').length,0);
 });
