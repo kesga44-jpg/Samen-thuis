@@ -1,0 +1,2 @@
+const test=require('node:test');const assert=require('node:assert/strict');const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'app.js'),'utf8');
+test('routine layout retains weekly calculations and management',()=>{const t=s.slice(s.indexOf('function renderChores()'),s.indexOf('function choreTemplateRow'));for(const x of ['occurrencesForDate','isChoreDone','choreOccurrenceRow','renderWeekControls','choreTemplateRow','data-open-add','aria-valuenow','st-routines-board'])assert.ok(t.includes(x),x);});
