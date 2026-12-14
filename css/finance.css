@@ -80,3 +80,11 @@ body.st-shell .st-fin-hub-metrics strong{font-size:clamp(1.2rem,4vw,1.8rem);over
 body.st-shell .st-fin-hub-metrics small{color:var(--muted)}
 body.st-shell .st-fin-hub-summary a{min-height:44px;display:flex;align-items:center}
 @media(min-width:768px){body.st-shell .st-fin-hub-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}body.st-shell .st-fin-hub-metrics>div:last-child{grid-column:auto}}
+
+.st-fin-month-columns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-block:12px}
+.st-fin-month-group{display:grid;gap:6px;text-align:center;min-width:0}
+.st-fin-month-group small{font-size:.68rem;overflow-wrap:anywhere;color:var(--muted)}
+.st-fin-month-pair{height:120px;display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:1px solid var(--line)}
+.st-fin-month-pair i{width:36%;border-radius:3px 3px 0 0;background:var(--st-accent,var(--blue))}
+.st-fin-month-pair i.expense{background:var(--st-warning-text,#b77939)}
+.st-fuel-price-chart{display:grid;gap:12px;font-variant-numeric:tabular-nums}
