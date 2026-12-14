@@ -153,3 +153,13 @@ dialog.st-search::backdrop { background: rgba(10, 18, 32, .55); }
 /* Geen horizontale overflow door brede inhoud op kleine schermen */
 body.st-shell #view > *, body.st-shell #stHub > * { max-width: 100%; }
 body.st-shell #view table { display: block; overflow-x: auto; max-width: 100%; }
+
+/* ST-07: food and shopping touch layout. */
+body.st-shell :is(.st-meal-import,.st-grocery-import)>summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:700}
+body.st-shell :is(.st-meal-import,.st-grocery-import):not([open])>:not(summary){display:none}
+body.st-shell .grocery-groups .check,body.st-shell .grocery-groups .delete,body.st-shell .stock-controls button{min-width:44px;min-height:44px;flex-shrink:0}
+body.st-shell .grocery-groups .item-main{min-width:0;overflow-wrap:anywhere}
+body.st-shell .offers-toolbar25 button{min-height:44px}
+body.st-shell .nut-weeknav{flex-wrap:wrap}
+@media(max-width:767px){body.st-shell .st-meal-week{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow:visible}body.st-shell .st-meal-week .day{min-width:0;width:auto;min-height:0}body.st-shell .grocery-groups{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:768px) and (max-width:1179px){body.st-shell .st-meal-week,body.st-shell .grocery-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
