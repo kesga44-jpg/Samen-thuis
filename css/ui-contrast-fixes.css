@@ -469,3 +469,7 @@ html[data-theme20] body.st-shell.st-glass20 .dash18 .meal18{background:var(--pap
 body.st-shell .dash18 .ar18{border-bottom:1px solid var(--line);padding-block:10px}
 body.st-shell .dash18 .ar18:last-child{border-bottom:0}
 }
+
+body.st-shell .st-mobile-day-progress{display:grid;gap:8px;margin:12px 0 16px;color:var(--ink)}
+body.st-shell .st-mobile-day-progress>div{display:flex;justify-content:space-between;gap:8px;font-size:.85rem}
+body.st-shell .st-mobile-day-progress progress{width:100%;height:7px;accent-color:var(--st-accent,var(--blue))}
