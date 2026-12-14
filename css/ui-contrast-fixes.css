@@ -494,3 +494,10 @@ body.st-shell .st-meal-today{display:grid;gap:8px;margin-bottom:12px}body.st-she
 .st-trip-hero{display:grid;gap:6px;margin-block:12px;padding:18px}.st-trip-hero>strong{font-size:clamp(1.4rem,4vw,2rem);font-variant-numeric:tabular-nums}.st-trip-hero>p{margin:0}.st-trip-hero h2{margin:0}
 
 .st-settings-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:12px}.st-settings-summary>div{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:var(--user-radius,10px)}.st-settings-summary small{color:var(--muted)}.st-settings-summary strong{overflow-wrap:anywhere}.personalization-tabs25{overflow-x:auto;max-width:100%;scrollbar-width:thin}.personalization-tabs25 button{min-height:44px;flex-shrink:0}
+
+/* ST-13: routines use the active theme's paired surface and text tokens. */
+html:root[data-theme20] body.st-glass20.st-shell :is(.st-routines-board,.st-routines-templates) :is(.household-day,.st-household-person,.household-item,.card){background:var(--paper)!important;color:var(--ink)!important;border-color:var(--line)!important;box-shadow:none!important}
+html:root[data-theme20] body.st-glass20.st-shell :is(.st-routines-board,.st-routines-templates) :is(.household-day-title,.household-board-head,.st-household-person,.household-items,.item-main) :is(h2,h3,strong,p,span,small):not(.tag){color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
+html:root[data-theme20] body.st-glass20.st-shell :is(.st-routines-board,.st-routines-templates) :is(.eyebrow,.muted,.st-chore-day-progress small,.st-household-person small,.item-main small){color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important}
+body.st-shell .st-routines-board .household-day.today{border-inline-start:3px solid var(--st-accent,var(--blue))!important}
+body.st-shell .st-routines-board progress{accent-color:var(--st-accent,var(--blue))}
