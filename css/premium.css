@@ -39,3 +39,16 @@ body.st-shell .st-agenda-day.is-today{border-color:var(--st-accent);background:c
 body.st-shell .st-planning-week .day{scroll-margin-top:110px;box-shadow:none}
 body.st-shell .st-planning-week .calendar-event{border-radius:6px;box-shadow:none}
 @media(max-width:767px){body.st-shell .st-planning-week .day{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:start}body.st-shell .st-planning-week .day-name{grid-column:1;grid-row:1}body.st-shell .st-planning-week .day-date{grid-column:1;grid-row:2}body.st-shell .st-planning-week .calendar-event,body.st-shell .st-planning-week .day-empty{grid-column:2}body.st-shell .st-planning-week .calendar-event:first-of-type{grid-row:1 / span 2}}
+
+/* Premium 03: household command centre. */
+body.st-shell .st-routines-board{background:var(--paper);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+body.st-shell .st-household-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-block:18px}
+body.st-shell .st-household-person{display:grid;gap:8px;min-width:0;padding:12px;background:var(--paper);color:var(--ink)}
+body.st-shell .st-household-person>span{font-size:.85rem;font-weight:600;overflow-wrap:anywhere}
+body.st-shell .st-household-person strong{font-size:1.6rem;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+body.st-shell .st-household-person small{font-size:.72rem;color:var(--muted);font-weight:400}
+body.st-shell .st-household-person progress{width:100%;height:6px;accent-color:var(--st-accent)}
+body.st-shell .st-routines-board .household-day{box-shadow:none;border-radius:10px;background:var(--paper);color:var(--ink)}
+body.st-shell .st-routines-board .chore-chip{border-radius:0;box-shadow:none;border:0;border-bottom:1px solid var(--line);background:transparent;padding-block:10px}
+body.st-shell .st-routines-board .chore-chip:last-child{border-bottom:0}
+body.st-shell .st-routines-templates>.card{box-shadow:none}
