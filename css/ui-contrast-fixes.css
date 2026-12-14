@@ -492,3 +492,5 @@ body.st-shell .st-meal-today{display:grid;gap:8px;margin-bottom:12px}body.st-she
 .st-weather-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;margin-block:10px}.st-weather-metrics>div{display:grid;gap:4px;padding:10px;border:1px solid var(--line);border-radius:var(--user-radius,10px)}.st-weather-metrics small{color:var(--muted)}.st-weather-metrics strong{font-size:.95rem;overflow-wrap:anywhere}
 
 .st-trip-hero{display:grid;gap:6px;margin-block:12px;padding:18px}.st-trip-hero>strong{font-size:clamp(1.4rem,4vw,2rem);font-variant-numeric:tabular-nums}.st-trip-hero>p{margin:0}.st-trip-hero h2{margin:0}
+
+.st-settings-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:12px}.st-settings-summary>div{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:var(--user-radius,10px)}.st-settings-summary small{color:var(--muted)}.st-settings-summary strong{overflow-wrap:anywhere}.personalization-tabs25{overflow-x:auto;max-width:100%;scrollbar-width:thin}.personalization-tabs25 button{min-height:44px;flex-shrink:0}
