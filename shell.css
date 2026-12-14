@@ -153,3 +153,17 @@ dialog.st-search::backdrop { background: rgba(10, 18, 32, .55); }
 /* Geen horizontale overflow door brede inhoud op kleine schermen */
 body.st-shell #view > *, body.st-shell #stHub > * { max-width: 100%; }
 body.st-shell #view table { display: block; overflow-x: auto; max-width: 100%; }
+
+/* ST-08: responsive budget presentation; no calculation changes. */
+body.st-shell .budget23 .kpis23 article,body.st-shell .budget23 .budget-sheet23,body.st-shell .budget23 .goal-card23{min-width:0;overflow-wrap:anywhere}
+body.st-shell .budget23 .kpis23 b{font-variant-numeric:tabular-nums;font-size:clamp(1rem,2.4vw,1.65rem)}
+body.st-shell .budget23 button,body.st-shell .budget23 input{min-height:44px}
+body.st-shell .budget23 .budget-sheet23>header{flex-wrap:wrap;gap:8px}
+body.st-shell .budget23 .fields23 input{box-sizing:border-box;max-width:100%;min-width:0}
+@media(max-width:767px){
+body.st-shell .budget23 .kpis23{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.st-shell .budget23 .budget-grid23,body.st-shell .budget23 .goals23{display:grid;grid-template-columns:minmax(0,1fr)}
+body.st-shell .budget23 .fixed-row23{display:flex;flex-wrap:wrap;gap:8px}
+body.st-shell .budget23 .fixed-row23>div{flex:1 1 100%;min-width:0}
+}
+@media(min-width:768px) and (max-width:1179px){body.st-shell .budget23 .kpis23{grid-template-columns:repeat(3,minmax(0,1fr))}body.st-shell .budget23 .budget-grid23{grid-template-columns:minmax(0,1fr)}}
