@@ -869,9 +869,10 @@ function renderPlanning() {
       ${renderWeekControls(agendaWeekStart, 'agenda')}
       <div class="calendar-filters" aria-label="Agenda's tonen">${data.calendars.map(calendar => `<button class="calendar-filter ${calendar.visible !== false ? 'active' : ''}" data-calendar-toggle="${calendar.id}"><i style="background:${esc(calendar.color)}"></i>${esc(calendar.name)}</button>`).join('')}</div>
     </div>
+    <section class="card st-agenda-overview"><div class="card-head"><div><p class="eyebrow">Weekoverzicht</p><h2>Jullie planning</h2></div><strong class="st-agenda-count">${data.planning.filter(item => days.includes(item.date) && calendarById(item.calendarId).visible !== false).length} afspraken</strong></div><div class="st-agenda-strip">${days.map(day => { const count = data.planning.filter(item => item.date === day && calendarById(item.calendarId).visible !== false).length; return `<button type="button" class="st-agenda-day ${day === todayISO() ? 'is-today' : ''}" data-agenda-jump="${day}" aria-label="${fmtDate(day)}, ${count} afspraken"><span>${fmtDate(day,{weekday:'short'})}</span><strong>${parseDate(day).getDate()}</strong><small>${count}</small></button>`; }).join('')}</div></section>
     <div class="week calendar-week st-planning-week">${days.map(day => {
       const events = data.planning.filter(item => item.date === day && calendarById(item.calendarId).visible !== false).sort(sortPlanning);
-      return `<section class="day ${day === todayISO() ? 'today' : ''}"><div class="day-name">${fmtDate(day, { weekday: 'long' })}</div><div class="day-date">${parseDate(day).getDate()}</div>${events.map(calendarEvent).join('') || '<p class="day-empty">Vrij</p>'}</section>`;
+      return `<section id="st-agenda-${day}" class="day ${day === todayISO() ? 'today' : ''}"><div class="day-name">${fmtDate(day, { weekday: 'long' })}</div><div class="day-date">${parseDate(day).getDate()}</div>${events.map(calendarEvent).join('') || '<p class="day-empty">Vrij</p>'}</section>`;
     }).join('')}</div>
     <details class="card import-card st-planning-import"><summary>Agenda-items importeren</summary><div><p class="eyebrow">Apple Agenda via Opdrachten</p><h2>Agenda-items invoeren</h2><p>Vier velden zijn genoeg: agenda, datum, tijd en titel. De app onthoudt wie bij iedere agenda hoort. Nieuwe agenda’s worden toegevoegd; uitgesloten agenda’s worden overgeslagen.</p></div><textarea id="calendarImportText" placeholder="Vitestro | 2026-09-04 | 09:00 | Overleg"></textarea><div class="button-row"><button class="primary" data-import-calendar>Importeren</button><button class="secondary" data-pick-file="calendarImportFile">Bestand kiezen</button><button class="secondary" data-view="settings">Agenda’s beheren</button></div></details>`;
 }
@@ -8986,3 +8987,6 @@ document.addEventListener('click', event => {
     const r = F.consume(item, act, 1); if (!r.ok) toast(r.error); else done(act === 'thawed' ? 'Ontdooid — vergeet de maaltijd niet in te plannen' : 'Bijgewerkt');
   });
 })();
+
+// Agenda strip: delegated navigation without changing calendar data.
+document.addEventListener('click', event => { const button = event.target.closest?.('[data-agenda-jump]'); if (!button) return; document.getElementById('st-agenda-' + button.dataset.agendaJump)?.scrollIntoView({block:'start',behavior:'instant'}); });
