@@ -973,10 +973,10 @@ function choreTemplateRow(chore) {
 }
 
 function renderStock() {
-  const sorted = [...data.stock].sort((a, b) => Number(a.amount <= a.min) - Number(b.amount <= b.min));
-  return `<div class="grid three">${sorted.map(item => {
+  const sorted = [...data.stock].sort((a, b) => Number(Number(b.amount) <= Number(b.min)) - Number(Number(a.amount) <= Number(a.min)));
+  return `<section class="card st-food-summary"><div><p class="eyebrow">Voorraad</p><h2>${sorted.filter(item=>Number(item.amount)<=Number(item.min)).length} producten aanvullen</h2><p>${sorted.length} producten geregistreerd</p></div></section><div class="grid three st-stock-grid">${sorted.map(item => {
     const low = Number(item.amount) <= Number(item.min);
-    return `<section class="card"><div class="card-head"><span class="tag ${low ? 'red' : 'green'}">${low ? 'Aanvullen' : 'Op peil'}</span><button class="delete" data-delete="stock:${item.id}">×</button></div><h2>${esc(item.title)}</h2><p class="muted">${esc(item.category)}</p><div class="stock-controls"><button class="secondary" data-stock="${item.id}:-1">−</button><strong>${item.amount} <small>${esc(item.unit)}</small></strong><button class="secondary" data-stock="${item.id}:1">＋</button></div><small class="stock-min">Minimum: ${item.min}</small></section>`;
+    return `<section class="card st-stock-item"><div class="card-head"><span class="tag ${low ? 'red' : 'green'}">${low ? 'Aanvullen' : 'Op peil'}</span><button class="delete" data-delete="stock:${item.id}">×</button></div><h2>${esc(item.title)}</h2><p class="muted">${esc(item.category)}</p><div class="stock-controls"><button class="secondary" data-stock="${item.id}:-1">−</button><strong>${item.amount} <small>${esc(item.unit)}</small></strong><button class="secondary" data-stock="${item.id}:1">＋</button></div><small class="stock-min">Minimum: ${item.min}</small></section>`;
   }).join('') || empty('Voeg producten toe die jullie willen bijhouden')}</div>`;
 }
 
