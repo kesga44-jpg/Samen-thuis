@@ -997,8 +997,14 @@ function renderIdeas() {
 }
 
 function renderHome() {
-  return `<div class="grid two st-home-grid">${['Onderhoud', 'Klus', 'Garantie', 'Woninginfo', 'Handleiding'].map(category => {
-    const items = data.home.filter(item => item.category === category);
+  const today=todayISO();
+  const limit=new Date(today+'T12:00:00Z');limit.setUTCDate(limit.getUTCDate()+30);
+  const dated=data.home.filter(item=>['Onderhoud','Klus'].includes(item.category)&&item.due).sort((a,b)=>a.due.localeCompare(b.due));
+  const overdue=dated.filter(item=>item.due<today);
+  const upcoming=dated.filter(item=>item.due>=today&&item.due<=limit.toISOString().slice(0,10));
+  const attention=[...overdue,...upcoming];
+  return `<section class="card st-home-summary"><h2>Woningoverzicht</h2><div class="st-weather-metrics"><div><small>Datum verstreken</small><strong>${overdue.length}</strong></div><div><small>Komende 30 dagen</small><strong>${upcoming.length}</strong></div><div><small>Garanties</small><strong>${data.home.filter(item=>item.category==='Garantie').length}</strong></div></div><h3>Onderhoud & klussen</h3>${attention.length?attention.map(item=>`<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(fmtDate(item.due))} · ${item.due<today?'Datum verstreken':item.category}</small></div></div>`).join(''):'<p class="muted">Geen gedateerde werkzaamheden binnen deze periode.</p>'}<p class="small-note">Op basis van geregistreerde datums; controleer zelf of werkzaamheden al zijn uitgevoerd.</p></section><div class="grid two st-home-grid">${['Onderhoud', 'Klus', 'Garantie', 'Woninginfo', 'Handleiding'].map(category => {
+    const items = data.home.filter(item => item.category === category).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
     if (!items.length) return '';
     return `<section class="card"><div class="card-head"><h2>${category}</h2><span class="tag">${items.length}</span></div><div class="list">${items.map(item => `<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(item.note)}${item.due ? ` · ${fmtDate(item.due)}` : ''}</small></div><button class="delete" data-delete="home:${item.id}">×</button></div>`).join('')}</div></section>`;
   }).join('') || empty('Bewaar onderhoud, garanties en woninginformatie')}</div>`;
