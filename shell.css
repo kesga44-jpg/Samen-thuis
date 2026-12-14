@@ -153,3 +153,12 @@ dialog.st-search::backdrop { background: rgba(10, 18, 32, .55); }
 /* Geen horizontale overflow door brede inhoud op kleine schermen */
 body.st-shell #view > *, body.st-shell #stHub > * { max-width: 100%; }
 body.st-shell #view table { display: block; overflow-x: auto; max-width: 100%; }
+
+/* ST-09: responsive challenge and reward presentation. */
+body.st-shell .st26-page .st26-card{min-width:0;overflow-wrap:anywhere}
+body.st-shell .st26-page .st26-cardhead,body.st-shell .st26-page .st26-actions{flex-wrap:wrap;gap:8px}
+body.st-shell .st26-page button,body.st-shell .st26-page input,body.st-shell .st26-page select{min-height:44px}
+body.st-shell .st26-page .st26-balance,body.st-shell .st26-page .st26-stats{font-variant-numeric:tabular-nums}
+body.st-shell .st26-page .st26-tabs{flex-wrap:wrap;gap:6px}
+@media(max-width:767px){body.st-shell .st26-page .st26-grid,body.st-shell .st26-page .st26-rewards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}body.st-shell .st26-page .st26-form{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:768px) and (max-width:1179px){body.st-shell .st26-page .st26-grid,body.st-shell .st26-page .st26-rewards{grid-template-columns:repeat(2,minmax(0,1fr))}}
