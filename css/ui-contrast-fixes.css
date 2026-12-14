@@ -501,3 +501,10 @@ html:root[data-theme20] body.st-glass20.st-shell :is(.st-routines-board,.st-rout
 html:root[data-theme20] body.st-glass20.st-shell :is(.st-routines-board,.st-routines-templates) :is(.eyebrow,.muted,.st-chore-day-progress small,.st-household-person small,.item-main small){color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important}
 body.st-shell .st-routines-board .household-day.today{border-inline-start:3px solid var(--st-accent,var(--blue))!important}
 body.st-shell .st-routines-board progress{accent-color:var(--st-accent,var(--blue))}
+
+/* ST-14: four equal daily action tiles. */
+html:root[data-theme20] body.st-shell.st-glass20 .dash18 .stats18{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:12px}
+html:root[data-theme20] body.st-shell.st-glass20 .dash18 .stats18 button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:12px;min-height:76px;min-width:0;background:var(--paper)!important;border:1px solid var(--line)!important;border-radius:var(--user-radius,12px);box-shadow:none!important;text-align:left}
+html:root[data-theme20] body.st-shell.st-glass20 .dash18 .stats18 button b{font-size:1.55rem;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
+html:root[data-theme20] body.st-shell.st-glass20 .dash18 .stats18 button small{font-size:.78rem;line-height:1.35;white-space:normal;color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important}
+html:root[data-theme20] body.st-shell.st-glass20 .dash18 .ct18>strong{color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
