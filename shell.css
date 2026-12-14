@@ -308,3 +308,8 @@ body.st-shell #view button:disabled{cursor:not-allowed;opacity:.55}
 html:root[data-theme20] body.st-shell.st-glass20 #view :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),select,textarea){background:var(--paper)!important;color:var(--ink)!important;border-color:var(--line)!important;-webkit-text-fill-color:var(--ink)}
 html:root[data-theme20] body.st-shell.st-glass20 #view :is(input,textarea)::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted);opacity:1}
 @media(max-width:767px){body.st-shell #view :is(.button-row,.fin-actions){flex-wrap:wrap;gap:8px}body.st-shell #view :is(.button-row,.fin-actions)>button{max-width:100%}}
+
+/* ST-21: preserve readable columns and user dashboard order. */
+@media(min-width:768px){body.st-shell .st-nav{border-top:0;border-inline-end:1px solid var(--line);box-shadow:none}body.st-shell #view,body.st-shell #stHub,body.st-shell .st-crumbs{max-width:1440px;width:100%;box-sizing:border-box}body.st-shell .st-tabs{flex-wrap:wrap}}
+@media(min-width:1180px){body.st-shell :is(.st-planning-week,.st-meal-week,.st-routines-board .household-week){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}body.st-shell :is(.st-planning-week .day,.st-meal-week .day,.st-routines-board .household-day){width:auto;min-width:0;overflow-wrap:anywhere}}
+@media(min-width:1600px){body.st-shell .st-hub .st-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
