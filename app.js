@@ -835,6 +835,15 @@ function renderTravelActions() {
   }).join('') : empty('Geen openstaande reisacties')}</div>${openTravelActions().length > 10 ? `<p class="muted travel-more">Nog ${openTravelActions().length - 10} acties staan onder Reizen.</p>` : ''}</section>`;
 }
 
+function todayGreeting() {
+  const hour = new Date().getHours();
+  const greeting = hour < 5 ? 'Goedenacht' : hour < 12 ? 'Goedemorgen' : hour < 18 ? 'Goedemiddag' : 'Goedenavond';
+  const api = window.SamenThuisProfile25;
+  const profile = api?.signedIn() ? api.get() : null;
+  const name = String(profile?.nickname || profile?.firstName || api?.signedIn() && api.displayName() || '').trim();
+  return name ? greeting + ', ' + name : greeting;
+}
+
 function renderToday() {
   const todayChores = occurrencesForDate(todayISO());
   const pending = todayChores.filter(({ chore }) => !isChoreDone(chore, todayISO()));
@@ -842,7 +851,7 @@ function renderToday() {
   const unbought = data.groceries.filter(item => !item.done);
   const meal = data.meals.find(item => item.date === todayISO() && item.type === 'Avondeten');
   const todayPlanning = data.planning.filter(item => item.date === todayISO() && calendarById(item.calendarId).visible !== false);
-  return `<section class="card welcome st-today-welcome"><div><p class="eyebrow welcome-eyebrow">JULLIE DAG</p><h2>Vandaag samen</h2><p class="st-today-date">${fmtDate(todayISO(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><p>${meal ? `Vanavond staat <strong>${esc(meal.title)}</strong> op het menu.` : 'Plan samen wat er vanavond op tafel komt.'}</p></div><div class="st-day-progress"><div><span>Huishoudtaken afgerond</span><strong>${todayChores.length - pending.length} / ${todayChores.length}</strong></div><progress aria-label="Huishoudtaken afgerond" max="${Math.max(1, todayChores.length)}" value="${todayChores.length - pending.length}"></progress></div></section>
+  return `<section class="card welcome st-today-welcome"><div><p class="eyebrow welcome-eyebrow">JULLIE DAG</p><h2 data-today-greeting>${esc(todayGreeting())}</h2><p class="st-today-date">${fmtDate(todayISO(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><p>${meal ? `Vanavond staat <strong>${esc(meal.title)}</strong> op het menu.` : 'Plan samen wat er vanavond op tafel komt.'}</p></div><div class="st-day-progress"><div><span>Huishoudtaken afgerond</span><strong>${todayChores.length - pending.length} / ${todayChores.length}</strong></div><progress aria-label="Huishoudtaken afgerond" max="${Math.max(1, todayChores.length)}" value="${todayChores.length - pending.length}"></progress></div></section>
     <div class="stat-row st-today-stats" data-widget18="todayStats">${[['chores','Huishoudtaken',pending.length,'Open vandaag'],['groceries','Boodschappen',unbought.length,'Op de lijst'],['stock','Voorraad',low.length,'Bijna op'],['planning','Agenda',todayPlanning.length,'Vandaag']].map(([page,label,count,detail]) => `<button type="button" class="stat st-metric" data-view="${page}"><span>${label}</span><strong>${count}</strong><small>${detail} <span aria-hidden="true">→</span></small></button>`).join('')}</div>
     <div class="grid two st-today-priorities" data-dashboard-group>
       <section class="card" data-widget18="todayChores"><div class="card-head"><h2>Vandaag in huis</h2><button class="text-btn" data-view="chores">Hele week</button></div><div class="list">${todayChores.length ? todayChores.map(({ chore }) => choreOccurrenceRow(chore, todayISO())).join('') : empty('Vandaag geen huishoudtaken')}</div></section>
@@ -8076,6 +8085,7 @@ document.addEventListener('click', event => {
       this.refresh();
     },
     async refresh() {
+      document.querySelectorAll('[data-today-greeting]').forEach(node => { node.textContent = todayGreeting(); });
       const box = document.querySelector('[data-profile-avatar25]');
       if (box) {
         box.textContent = this.displayName() ? this.displayName().split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase() : '•';
