@@ -52,3 +52,12 @@ body.st-shell .st-routines-board .household-day{box-shadow:none;border-radius:10
 body.st-shell .st-routines-board .chore-chip{border-radius:0;box-shadow:none;border:0;border-bottom:1px solid var(--line);background:transparent;padding-block:10px}
 body.st-shell .st-routines-board .chore-chip:last-child{border-bottom:0}
 body.st-shell .st-routines-templates>.card{box-shadow:none}
+
+/* Premium 04: food planning and shopping. */
+body.st-shell .st-food-summary{display:grid;gap:14px;box-shadow:none;padding:20px;margin-block-end:16px}
+body.st-shell .st-food-summary h2{font-size:clamp(1.3rem,4vw,1.8rem);letter-spacing:-.035em;margin-block:4px}
+body.st-shell .st-food-summary progress{width:100%;height:7px;accent-color:var(--st-accent)}
+body.st-shell .st-meal-week .day,body.st-shell .grocery-groups>.card{box-shadow:none;border-radius:var(--user-radius,12px)}
+body.st-shell .grocery-groups .list-item{border-radius:0;box-shadow:none;border:0;border-bottom:1px solid var(--line);background:transparent;padding-block:12px}
+body.st-shell .grocery-groups .list-item:last-child{border-bottom:0}
+body.st-shell .st-meal-week .meal{border-radius:6px;box-shadow:none}
