@@ -7019,6 +7019,17 @@ document.addEventListener('click', event => {
       }
     }
     section.append(categoryChart);
+    const comparison=ledgerNode25('section','st-ledger-history');
+    comparison.append(ledgerNode25('h3','','Budget versus werkelijkheid'),ledgerNode25('p','muted','Geplande vaste lasten en huisbudget tegenover geboekte uitgaven. Het huidige budget is de referentie, ook voor eerdere maanden.'));
+    const comparisonMax=Math.max(1,plannedExternal,summary.expenseCents);
+    for(const [label,value,kind] of [['Gepland',plannedExternal,'income'],['Uitgegeven',summary.expenseCents,'expense']]){
+      const row=ledgerNode25('div','st-allocation-row '+kind);
+      const head=ledgerNode25('div');head.append(ledgerNode25('span','',label),ledgerNode25('strong','',moneyLedger25(value)));
+      const bar=ledgerNode25('progress');bar.max=comparisonMax;bar.value=Math.max(0,value);bar.setAttribute('aria-label',label);
+      row.append(head,bar);comparison.append(row);
+    }
+    comparison.append(ledgerNode25('p','muted',plannedExternal>=summary.expenseCents?'Verschil onder plan: '+moneyLedger25(plannedExternal-summary.expenseCents):'Verschil boven plan: '+moneyLedger25(summary.expenseCents-plannedExternal)));
+    section.append(comparison);
     section.append(ledgerNode25('p', 'ledger-plan25',
       `Planning: ${moneyLedger25(monthlyPlan)} per maand (waaronder ${moneyLedger25(savingsProposal)} geplande spaardoelinleg) · Werkelijke uitgaven deze maand: ${moneyLedger25(summary.expenseCents)}. De indicatie voor deze maand gebruikt alleen het bestaande geplande huishoudinkomen en vaste/huislasten minus al geboekte bedragen; het is geen bankprognose. Eerdere maanden tonen alleen de geboekte werkelijkheid.`));
 
