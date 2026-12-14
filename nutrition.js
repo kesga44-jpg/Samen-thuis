@@ -54,7 +54,7 @@
       const energy = n ? `${fmt(n.perServing.energyKcal, 'kcal', n.complete.energyKcal)} per portie` : 'Geen recept gekoppeld';
       const declared = n && n.declaredPerServing && n.declaredPerServing.energyKcal != null ? ` · bron: ${esc(fmt(n.declaredPerServing.energyKcal, 'kcal'))}` : '';
       return `<li data-id="${esc(item.meal.id)}"><div><strong>${esc(item.meal.title || '')}</strong><small>${esc(item.meal.type || '')}${item.recipe && !item.linked ? ' · voorgesteld op titel' : ''}</small></div>
-        <div class="nut-meal-values"><span>${esc(energy)}${declared}</span>${n ? statusBadge(n.status) : ''}</div>
+        <div class="nut-meal-values"><span>${esc(energy)}${declared}</span>${n ? statusBadge(n.status) : ''}</div>${n?`<div class="st-nut-macros">${[['Eiwit','proteins'],['Koolhydraten','carbohydrates'],['Vet','fat']].map(([label,key])=>`<div><small>${label}</small><strong>${esc(fmt(n.perServing[key],'g',n.complete[key]))}</strong></div>`).join('')}</div>`:''}
         <label class="nut-link">Recept<select data-nut-link-meal="${esc(item.meal.id)}">${options(item.linked ? item.recipe.id : (item.recipe ? item.recipe.id : ''))}</select></label></li>`;
     }).join('')}</ul>` : '<p class="muted">Niets gepland.</p>'}</article>`).join('');
     const checks = ui.checks ? `<div class="nut-checks"><h3>Voedingscontrole <small>(regelgebaseerd, ${esc(new Date(ui.checks.generatedAt).toLocaleTimeString('nl-NL'))})</small></h3><ul>${ui.checks.notes.map(c => `<li class="nut-check-${esc(c.level)}">${esc(c.text)}</li>`).join('') || '<li>Geen opmerkingen.</li>'}</ul></div>` : '';
@@ -92,6 +92,7 @@
     }).join('');
     return `<section class="card nut-pane" data-nut="recepten"><div class="card-head"><div><p class="eyebrow">Receptkopieën</p><h2>Recepten uit Osta en voedingswaarde</h2></div></div>
       <p class="muted">Osta is de plek voor je recepten. Samen Thuis bewaart alleen kopieën die je importeert, zodat je ze in het weekmenu kunt plannen en de voedingswaarde kunt berekenen. Nieuw of gewijzigd recept? Pas het aan in Osta en importeer het opnieuw via <a href="#/voeding/uitwisselen">Osta en recepten uitwisselen</a>; je productkoppelingen blijven behouden.</p>
+      <div class="st-recipe-summary"><strong>${s.recipes.length} receptkopieën</strong><a href="#/voeding/uitwisselen">Recept importeren</a></div>
       ${s.recipes.length ? `<ul class="nut-list">${list}</ul>` : '<div class="empty">Nog geen receptkopieën. Importeer recepten uit Osta via Uitwisselen.</div>'}</section>`;
   }
 

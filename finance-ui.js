@@ -248,6 +248,13 @@
       <tbody>${rows}</tbody><tfoot><tr><th scope="row">Totaal gezamenlijk budget</th><td></td><td><b>${eur(e.totalContributionCents)}</b></td><td></td></tr></tfoot></table></div>`;
   }
 
+  function allocationChart(e) {
+    const groups = [['fixed','Vaste lasten'],['saving','Sparen'],['investment','Beleggen'],['reservation','Reserveringen']].map(([kind,label])=>({label,cents:e.lines.filter(line=>line.kind===kind).reduce((sum,line)=>sum+Math.max(0,Number(line.cents)||0),0)}));
+    const total=groups.reduce((sum,g)=>sum+g.cents,0);
+    if (!total) return '';
+    return `<section class="fin-card st-allocation-chart"><h3>Verdeling geplande allocaties</h3><p class="muted">Totaal ${eur(total)} · geen werkelijke uitgaven</p>${groups.filter(g=>g.cents>0).map(g=>`<div class="st-allocation-row"><div><span>${esc(g.label)}</span><strong>${eur(g.cents)}</strong></div><progress aria-label="${esc(g.label)}" max="${total}" value="${g.cents}"></progress></div>`).join('')}</section>`;
+  }
+
   function allocationTable(e, reservations) {
     const rows = e.lines.map(line => `<tr><th scope="row">${esc(line.name)}<small> ${{ fixed: 'vast', saving: 'sparen', investment: 'beleggen', reservation: 'reservering' }[line.kind] || ''}</small></th><td>${eur(line.cents)}</td></tr>`).join('');
     return `<div class="fin-table-wrap"><table class="fin-table"><caption>Vaste gezamenlijke allocaties</caption><tbody>${rows || '<tr><td colspan="2">Nog geen vaste allocaties.</td></tr>'}</tbody>
@@ -293,7 +300,7 @@
         <button class="secondary" type="submit">Percentage opslaan</button></form>
         <p class="muted">Eén percentage voor beiden; de bedragen verschillen door het inkomen. Aanpassen herberekent alles direct en voert nooit zelf een verdeling uit.</p></section>
       <div class="fin-two">${ordered.map(incomeCard).join('')}</div>
-      <section class="fin-card"><h3>Berekening</h3>${calcTable(e)}${shortfallBox(e)}${allocationTable(e, data.reservations)}</section>
+      ${allocationChart(e)}<section class="fin-card"><h3>Berekening</h3>${calcTable(e)}${shortfallBox(e)}${allocationTable(e, data.reservations)}</section>
       ${distributionPanel(data)}</div>`;
   }
 

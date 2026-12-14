@@ -227,8 +227,10 @@
     const spent = Math.abs(state.ledger.filter(x=>x.kind==='ingewisseld').reduce((n,x)=>n+x.points,0));
     view.innerHTML = `<section class="st26-page">
       <header class="st26-hero"><div><p class="st26-eyebrow">SAMEN THUIS · DOELEN & VOORTGANG</p><h1>Challenges & beloningen</h1><p>Niet alleen het huishouden: sporten, wandelen, lezen, leren, gezonde gewoontes en challenges voor elkaar.</p></div><div class="st26-balance"><small>JULLIE PUNTENPOT</small><strong>${balance()} punten</strong><span>Verdiend ${earned} · Ingewisseld ${spent}</span></div></header>
+      <div class="st26-overview">${[['Challenges',personalChallenges.length],['Vandaag afgevinkt',personalChallenges.filter(c=>(c.checkins||[]).some(x=>x.date===today())).length],['Doel bereikt',personalChallenges.filter(c=>(c.checkins||[]).length>=c.target).length],['Langste huidige streak',Math.max(0,...personalChallenges.map(streakFor))+' dagen']].map(([label,value])=>`<div><small>${label}</small><strong>${value}</strong></div>`).join('')}</div>
       <div class="st26-tabs"><button type="button" data-st26-tab="challenges" class="is-active">Challenges & streaks</button><button type="button" data-st26-tab="duels">Elkaar uitdagen</button><button type="button" data-st26-tab="activities">Samen doen</button><button type="button" data-st26-tab="rewards">Beloningen</button><button type="button" data-st26-tab="history">Puntenhistorie</button></div>
       <div data-st26-panel="challenges">
+        <details class="st26-create" ${draftEditing?'open':''}><summary>${draftEditing?'Challenge bewerken':'Nieuwe challenge maken'}</summary>
         <form class="st26-form" data-st26-challenge-form>
           <h2>${draftEditing?'Challenge bewerken':'Nieuwe challenge maken'}</h2>
           <label>Naam<input name="title" required maxlength="90" placeholder="Bijv. 20 minuten wandelen"></label>
@@ -241,7 +243,7 @@
           </div>
           <label>Omschrijving (optioneel)<textarea name="description" rows="2" placeholder="Wat telt als voltooid?"></textarea></label>
           <div class="st26-actions"><button class="st26-primary" type="submit">${draftEditing?'Wijzigingen opslaan':'Challenge toevoegen'}</button>${draftEditing?'<button type="button" data-st26-cancel-edit>Annuleren</button>':''}</div>
-        </form>
+        </form></details>
         <div class="st26-filter">${filters.map(f=>`<button type="button" data-st26-filter="${esc(f)}" class="${activeFilter===f?'is-active':''}">${esc(f)}</button>`).join('')}</div>
         <div class="st26-list">${shown.length?shown.map(card).join(''):'<div class="st26-empty"><strong>Nog geen challenges</strong><p>Voeg er één toe of begin met wandelen, sporten, lezen of iets leuks samen.</p></div>'}</div>
       </div>

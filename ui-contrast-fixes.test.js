@@ -23,10 +23,11 @@ const contrast = (foreground, background) => {
 
 test('contrast stylesheet is loaded after user-theme styles and included in offline cache', () => {
   assert.ok(html.indexOf('css/personalization.css') < html.indexOf('css/ui-contrast-fixes.css'));
-  assert.match(html, /css\/ui-contrast-fixes\.css\?v=3/);
+  const version = html.match(/css\/ui-contrast-fixes\.css\?v=(\d+)/);
+  assert.ok(version && Number(version[1]) >= 4);
   const cache = sw.match(/const CACHE='samen-thuis-v(\d+)-[^']+';/);
   assert.ok(cache && Number(cache[1]) >= 57, 'contrast fixes require cache generation 57 or newer');
-  assert.match(sw, /\.\/css\/ui-contrast-fixes\.css\?v=3/);
+  assert.ok(sw.includes('./css/ui-contrast-fixes.css?v=' + version[1] + "'") || sw.includes('./css/ui-contrast-fixes.css?v=' + version[1] + '"'));
 });
 
 test('grocery badge overrides are restricted to the existing price-reference markup', () => {

@@ -142,11 +142,36 @@
       <div class="button-row"><button class="secondary" data-sport-evaluate="${escCoach(program.id)}">Evalueer op basis van logs</button>${program.status === 'draft' ? `<button class="primary" data-sport-approve="${escCoach(program.id)}">Accepteer als apart programma</button>` : ''}${program.status === 'active' ? `<button class="secondary" data-sport-complete-program="${escCoach(program.id)}">Programma afronden</button>` : ''}${program.previousProgramId ? `<span class="muted">Afgeleid van een eerder programma; bestaande versie blijft ongewijzigd.</span>` : ''}</div>${renderEvaluation(program)}</article>`;
   }
 
+  function renderStrengthTrend(person,state) {
+    const exercises=new Map();
+    for(const session of state.sessions||[]){
+      if(session.person!==person||!session.completed||!/^\d{4}-\d{2}-\d{2}$/.test(String(session.date||'').slice(0,10))) continue;
+      const date=String(session.date).slice(0,10);
+      for(const exercise of session.exercises||[]){
+        const weight=Math.max(0,...(exercise.sets||[]).filter(set=>set.completed).map(set=>Number(set.weight)||0));
+        if(!exercise.name||!weight) continue;
+        if(!exercises.has(exercise.name)) exercises.set(exercise.name,new Map());
+        const days=exercises.get(exercise.name);days.set(date,Math.max(days.get(date)||0,weight));
+      }
+    }
+    const trends=[...exercises].filter(([,days])=>days.size>=2).sort(([a],[b])=>a.localeCompare(b,'nl'));
+    return '<section class="st-strength-trends"><h3>Krachtontwikkeling</h3><p class="muted">Zwaarste afgeronde set per trainingsdag, geen geschatte 1RM.</p>'+ (trends.length?trends.map(([name,days])=>{
+      const points=[...days].sort(([a],[b])=>a.localeCompare(b)).slice(-6);
+      const max=Math.max(...points.map(([,kg])=>kg));
+      return '<details><summary>'+escCoach(name)+' · '+points[points.length-1][1]+' kg</summary>'+points.map(([date,kg])=>'<div class="sport-weekly-row"><span>'+escCoach(date.slice(5))+'</span><progress max="'+max+'" value="'+kg+'" aria-label="'+escCoach(name+' '+date)+'"></progress><small>'+kg+' kg</small></div>').join('')+'</details>';
+    }).join(''):'<p class="muted">Registreer dezelfde oefening op minimaal twee trainingsdagen.</p>')+'</section>';
+  }
+
+  function renderEnduranceHistory(person,state) {
+    const rows=(state.sessions||[]).filter(s=>s.person===person&&s.completed&&['running','cardio'].includes(s.discipline)).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6);
+    return '<section class="st-endurance-history"><h3>Conditietraining</h3><p class="muted">Recente uitgevoerde loop- en cardiotrainingen; tempo en hartslag zoals geregistreerd.</p>'+ (rows.length?rows.map(s=>'<div class="st-endurance-row"><strong>'+escCoach(s.date)+' · '+escCoach(s.sessionTitle||s.discipline)+'</strong><small>'+escCoach(String(s.durationMinutes||0))+' min'+(s.pace?' · Tempo '+escCoach(s.pace):'')+(s.heartRate?' · Hartslag '+escCoach(s.heartRate):'')+(s.rpe?' · RPE '+escCoach(String(s.rpe)):'')+'</small></div>').join(''):'<p class="muted">Nog geen uitgevoerde loop- of cardiotrainingen.</p>')+'</section>';
+  }
+
   function renderStats(state) {
     return `<section class="grid two sport-stats">${coach.PEOPLE.filter(person => canManageProfile(person, state)).map(person => {
       const stats = coach.statistics(person, state);
       const maxMinutes = Math.max(1, ...stats.weekly.map(week => week.minutes));
-      return `<article class="card"><p class="eyebrow">VOORTGANG · ${escCoach(displayPerson(person))}</p><h2>${stats.completedSessions} trainingen</h2><p>${stats.trainingMinutes} geregistreerde minuten · ${stats.missedSessions} gemist · ${stats.activePrograms} actieve voorstellen</p><p><strong>Doelen uit programma’s:</strong> ${escCoach(stats.goals.join(', ') || 'Geen programma’s; voortgang niet beschikbaar.')}</p><div class="sport-weekly-chart" role="img" aria-label="Geregistreerde trainingsminuten per week in de afgelopen zes weken">${stats.weekly.map(week => `<div class="sport-weekly-row"><span>${escCoach(week.start.slice(5))}</span><div class="sport-weekly-track"><span style="width:${Math.round(week.minutes / maxMinutes * 100)}%"></span></div><small>${week.minutes} min · ${week.count}×</small></div>`).join('')}</div>${stats.records.length ? `<p><strong>Geregistreerde records:</strong> ${stats.records.map(record => `${escCoach(record.exercise)} ${record.weight} kg`).join(' · ')}</p>` : '<p>Geen gewicht-records geregistreerd.</p>'}<p class="small-note">Alleen geregistreerde trainingen worden geteld; ontbrekende voortgang wordt niet geschat.</p></article>`;
+      return `<article class="card"><p class="eyebrow">VOORTGANG · ${escCoach(displayPerson(person))}</p><h2>Trainingsoverzicht</h2><div class="st-sport-metrics">${[['Trainingen',stats.completedSessions],['Minuten',stats.trainingMinutes],['Gemist',stats.missedSessions],['Actieve voorstellen',stats.activePrograms]].map(([label,value])=>`<div><small>${label}</small><strong>${value}</strong></div>`).join('')}</div><p><strong>Doelen uit programma’s:</strong> ${escCoach(stats.goals.join(', ') || 'Geen programma’s; voortgang niet beschikbaar.')}</p><div class="sport-weekly-chart" role="img" aria-label="Geregistreerde trainingsminuten per week in de afgelopen zes weken">${stats.weekly.map(week => `<div class="sport-weekly-row"><span>${escCoach(week.start.slice(5))}</span><div class="sport-weekly-track"><span style="width:${Math.round(week.minutes / maxMinutes * 100)}%"></span></div><small>${week.minutes} min · ${week.count}×</small></div>`).join('')}</div>${stats.records.length ? `<p><strong>Geregistreerde records:</strong> ${stats.records.map(record => `${escCoach(record.exercise)} ${record.weight} kg`).join(' · ')}</p>` : '<p>Geen gewicht-records geregistreerd.</p>'}${renderStrengthTrend(person,state)}${renderEnduranceHistory(person,state)}<p class="small-note">Alleen geregistreerde trainingen worden geteld; ontbrekende voortgang wordt niet geschat.</p></article>`;
     }).join('')}</section>`;
   }
 
@@ -179,6 +204,7 @@
     return `<section class="card sport-planner"><div class="card-head"><div><p class="eyebrow">Week- en maandplanning</p><h2>Training plannen</h2></div></div>
       ${options.length ? `<form data-sport-plan class="sport-form"><div class="sport-fields">${select('Programmasessie', 'sessionRef', options[0][0], options)}${field('Datum', 'date', new Date().toISOString().slice(0, 10), 'date', 'required')}</div><button class="primary" type="submit">Op datum plannen</button></form>` : '<p>Accepteer eerst een voorstel als actief programma om sessies te plannen.</p>'}
       ${select('Planning bekijken', 'plannerView', view, [['week', 'Deze week'], ['month', 'Deze maand'], ['all', 'Alle datums']], 'data-sport-planner-view')}
+      <div class="st-sport-metrics">${[['Gepland','planned'],['Uitgevoerd','completed'],['Overgeslagen','skipped']].map(([label,status])=>`<div><small>${label}</small><strong>${plans.filter(p=>p.status===status).length}</strong></div>`).join('')}</div>
       <div class="sport-plan-list">${plans.map(plan => `<article class="sport-plan ${escCoach(plan.status)}"><div><strong>${escCoach(plan.sessionTitle)}</strong><p>${escCoach(displayPerson(plan.person))} · ${escCoach(plan.date)} · ${plan.durationMinutes || 0} min · ${escCoach(plan.status)}</p></div>
         ${plan.status === 'planned' ? `<form data-sport-plan-edit="${escCoach(plan.id)}" class="sport-plan-move"><label class="field">Datum<input type="date" name="date" value="${escCoach(plan.date)}" required></label><button class="secondary" type="submit">Verplaatsen</button></form><div class="button-row"><button type="button" class="primary" data-sport-start-plan="${escCoach(plan.id)}">Start training</button><button type="button" class="secondary" data-sport-plan-duplicate="${escCoach(plan.id)}">Dupliceren</button><button type="button" class="secondary" data-sport-plan-skip="${escCoach(plan.id)}">Overslaan</button></div>` : ''}
       </article>`).join('') || '<p class="muted">Nog geen geplande trainingen.</p>'}</div></section>`;
@@ -344,12 +370,11 @@
     const state = coachState();
     document.querySelector('#addBtn').style.display = 'none';
     document.querySelector('#pageTitle').textContent = 'Sport & Training';
-    return `<div class="sportcoach-page"><section class="card sport-intro"><p class="eyebrow">SPORTWETENSCHAP · PERSOONLIJKE TRAININGSANALYSE</p><h2>Trainingskeuzes inzichtelijk en aanpasbaar</h2><p>Geen universeel schema: eerst profiel en huidige belasting, daarna een disciplinespecifiek voorstel. Dit hulpmiddel stelt geen diagnose. Wijzigingen aan bestaande programma’s worden nooit automatisch toegepast.</p><p><strong>Wetenschappelijke transparantie:</strong> onderbouwde algemene principes worden onderscheiden van praktische keuzes. Alleen daadwerkelijk opgeslagen bronnen worden als bron getoond.</p></section>
+    return `<div class="sportcoach-page">${Object.values(state.activeWorkouts).filter(workout => canManageProfile(workout.person, state)).map(workout => renderWorkout(workout, state)).join('')}${renderStats(state)}${renderPlanner(state)}<section class="card sport-intro"><p class="eyebrow">SPORTWETENSCHAP · PERSOONLIJKE TRAININGSANALYSE</p><h2>Trainingskeuzes inzichtelijk en aanpasbaar</h2><p>Geen universeel schema: eerst profiel en huidige belasting, daarna een disciplinespecifiek voorstel. Dit hulpmiddel stelt geen diagnose. Wijzigingen aan bestaande programma’s worden nooit automatisch toegepast.</p><p><strong>Wetenschappelijke transparantie:</strong> onderbouwde algemene principes worden onderscheiden van praktische keuzes. Alleen daadwerkelijk opgeslagen bronnen worden als bron getoond.</p></section>
       <div class="grid two">${coach.PEOPLE.map(name => renderProfile(name, state.profiles[name])).join('')}</div>
       ${renderGenerator(state)}
-      ${renderStats(state)}
-      <section><div class="card-head sport-section-head"><div><p class="eyebrow">Periodisering & trainingsopbouw</p><h2>Programma’s</h2></div></div>${allPrograms().map(renderProgram).join('') || '<div class="empty">Nog geen programma’s. Vul een persoonlijk profiel in om te beginnen.</div>'}</section>
-      ${renderPlanner(state)}${Object.values(state.activeWorkouts).filter(workout => canManageProfile(workout.person, state)).map(workout => renderWorkout(workout, state)).join('')}${renderLogForm(state)}${renderLibrary(state)}
+      <section><div class="card-head sport-section-head"><div><p class="eyebrow">Periodisering & trainingsopbouw</p><h2>Programma’s</h2></div></div>${allPrograms().slice().sort((a,b)=>Number(b.status==='active')-Number(a.status==='active')).map(renderProgram).join('') || '<div class="empty">Nog geen programma’s. Vul een persoonlijk profiel in om te beginnen.</div>'}</section>
+      ${renderLogForm(state)}${renderLibrary(state)}
       <p class="sport-disclaimer">Bij pijn, blessure, ziekte of andere fysieke aandachtspunten: stop bij klachten en vraag professionele begeleiding. Training kan vermoeidheid of letsel veroorzaken. Dit hulpmiddel vervangt geen medische beoordeling.</p>
     </div>`;
   }

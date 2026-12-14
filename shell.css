@@ -273,3 +273,11 @@ body.st-shell .settings-card pre{max-width:100%;overflow-x:auto}
 body.st-shell .settings-card input,body.st-shell .personalization25 input{box-sizing:border-box;max-width:100%;min-width:0}
 body.st-shell .personalization25 .theme-choice25{min-width:0;overflow-wrap:anywhere}
 @media(max-width:767px){body.st-shell .settings-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}body.st-shell .personalization25 .theme-choice-grid25,body.st-shell .personalization25 .theme-color-grid25{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ST-12: adapt new overview components to the existing responsive navigation. */
+body.st-shell #view :is(.st26-overview,.st-auto-overview,.st-weather-metrics,.st-settings-summary,.dg18)>*{min-width:0;overflow-wrap:anywhere}
+body.st-shell #view .weather-svg25 svg{display:block;width:100%;height:auto;max-width:100%}
+body.st-shell #view :is(.st-trip-hero,.st-home-summary,.st-auto-apk){min-width:0;overflow-wrap:anywhere}
+@media(max-width:767px){body.st-shell #view .personalization-tabs25{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain}body.st-shell #view .personalization-tabs25 button{flex:0 0 auto}body.st-shell #view .st-auto-overview>div:last-child{grid-column:1/-1}body.st-shell #view .weather-svg25{overflow-x:auto}body.st-shell #view .weather-svg25 svg{min-width:480px}body.st-shell #view :is(.st26-create,.st-trip-hero,.st-home-summary) button{min-height:44px}}
+@media(min-width:768px){body.st-shell #view .dash18 .dg18{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}body.st-shell #view .st-auto-overview{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1180px){body.st-shell #view .st26-overview{grid-template-columns:repeat(4,minmax(0,1fr))}}

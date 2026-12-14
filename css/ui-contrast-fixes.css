@@ -429,3 +429,68 @@ html:root[data-theme20="dark"] body.st-glass20 .budget23 :is(.goal-card23, .fixe
     white-space: nowrap;
   }
 }
+
+/* Mobile Experience: pair dark surfaces with readable neutral text.
+   Keep user accent, navigation colors and semantic status colors intact. */
+@media(max-width:767px){
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page :is(.st26-card,.st26-form,.st26-balance){
+ background:var(--paper)!important;color:var(--ink)!important;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page :is(.st26-card,.st26-form,.st26-balance) :is(h1,h2,h3,p,strong,span,label):not(.st26-tag){
+ color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page .st26-form :is(input,select,textarea){
+ background:var(--paper)!important;color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;color-scheme:dark!important;border-color:var(--line)!important;font-size:16px;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page .st26-form :is(input,select,textarea)::placeholder{
+ color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page .st26-form :is(input,select,textarea):focus-visible{
+ outline-color:var(--st-focus,#a7beff)!important;box-shadow:none!important;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page button:not(.is-active):not(.st26-primary):not(:disabled){
+ background:var(--paper)!important;color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;border-color:var(--line)!important;
+}
+body.st-shell .st-metric strong{font-variant-numeric:tabular-nums}
+body.st-shell .st-metric{min-height:88px}
+}
+
+/* Actual enhanced dashboard (v18), not the hidden base welcome. */
+body.st-shell.st-glass20 .dash18 .dh18{padding:12px 0;background:none!important;box-shadow:none;border:0}
+html[data-theme20] body.st-shell.st-glass20 .dash18 .dh18 h2{color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;font-size:clamp(1.5rem,5.8vw,2.4rem);line-height:1.15;letter-spacing:-.04em}
+html[data-theme20] body.st-shell.st-glass20 .dash18 .dh18 p{color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important}
+@media(max-width:767px){
+body.st-shell.st-glass20 .dash18 .dg18{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+html[data-theme20] body.st-shell.st-glass20 .dash18 :is(.today18,.agenda18,.outfit18){background:var(--paper)!important;border:1px solid var(--line)!important;box-shadow:none!important;border-radius:var(--user-radius,12px);padding:14px;color:var(--ink)!important}
+html[data-theme20] body.st-shell.st-glass20 .dash18 :is(.ct18,.ar18,.meal18) :is(strong,span,time,small){color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
+html[data-theme20] body.st-shell.st-glass20 .dash18 .stats18 button{background:var(--paper)!important;color:var(--ink)!important;border:1px solid var(--line);box-shadow:none;min-height:64px}
+html[data-theme20] body.st-shell.st-glass20 .dash18 .stats18 button :is(b,small){color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
+html[data-theme20] body.st-shell.st-glass20 .dash18 .meal18{background:var(--paper)!important;color:var(--ink)!important;border-top:1px solid var(--line);border-radius:0}
+body.st-shell .dash18 .ar18{border-bottom:1px solid var(--line);padding-block:10px}
+body.st-shell .dash18 .ar18:last-child{border-bottom:0}
+}
+
+body.st-shell .st-mobile-day-progress{display:grid;gap:8px;margin:12px 0 16px;color:var(--ink)}
+body.st-shell .st-mobile-day-progress>div{display:flex;justify-content:space-between;gap:8px;font-size:.85rem}
+body.st-shell .st-mobile-day-progress progress{width:100%;height:7px;accent-color:var(--st-accent,var(--blue))}
+
+body.st-shell .st-agenda-day-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}body.st-shell .st-agenda-day-meta{font-size:.75rem;color:var(--muted)}
+@media(max-width:767px){body.st-shell .st-planning-week{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}body.st-shell .st-planning-week .day{min-width:0;padding:14px}body.st-shell .st-agenda-day-heading>div{display:flex;align-items:baseline;gap:8px}body.st-shell .st-agenda-events .calendar-event{margin:0;padding:12px 40px 12px 12px;border-radius:0;border-left:3px solid var(--event-color);border-bottom:1px solid var(--line);position:relative}body.st-shell .st-agenda-events .calendar-event .delete{position:absolute;right:0;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px}body.st-shell .st-agenda-events .calendar-event:last-child{border-bottom:0}}
+
+body.st-shell .st-chore-day-progress{display:grid;gap:6px;margin-block:8px 12px;color:var(--muted)}body.st-shell .st-chore-day-progress progress{width:100%;height:6px;accent-color:var(--st-accent,var(--blue))}body.st-shell .st-chore-finished{border-top:1px solid var(--line);margin-top:8px}body.st-shell .st-chore-finished summary{cursor:pointer;min-height:44px;display:list-item;padding-block:12px;color:var(--muted)}
+
+body.st-shell .st-shopping-completed{border-top:1px solid var(--line);margin-top:8px}body.st-shell .st-shopping-completed summary{cursor:pointer;min-height:44px;padding-block:12px;color:var(--muted)}body.st-shell .st-stock-level{width:100%;height:6px;accent-color:var(--st-accent,var(--blue))}
+
+body.st-shell .st-meal-today{display:grid;gap:8px;margin-bottom:12px}body.st-shell .st-meal-today .button-row{flex-wrap:wrap}body.st-shell .st-meal-today button{min-height:44px}@media(max-width:767px){body.st-shell .st-meal-week{grid-template-columns:minmax(0,1fr);gap:10px}body.st-shell .st-meal-week .meal{border-bottom:1px solid var(--line);padding-block:10px}}
+
+.st26-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:12px}.st26-overview>div{display:grid;gap:6px;padding:12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--user-radius,12px)}.st26-overview small{color:var(--muted)}.st26-overview strong{font-size:1.4rem;font-variant-numeric:tabular-nums}.st26-create>summary{cursor:pointer;padding:12px;min-height:44px;color:var(--ink)}
+
+.st-auto-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:12px}.st-auto-overview>div{display:grid;gap:6px;padding:12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--user-radius,12px)}.st-auto-overview small{color:var(--muted)}.st-auto-overview strong{font-size:1.35rem;font-variant-numeric:tabular-nums}@media(max-width:767px){body.st-shell .auto24 .fill24{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 12px;margin:0;border-radius:0;border-bottom:1px solid var(--line);min-height:0}body.st-shell .auto24 .fill24 .fuel-dot24{display:none}body.st-shell .auto24 .fill24 .fill-money24 button{min-height:44px}body.st-shell .auto24 .fill24 small{overflow-wrap:anywhere}}
+
+.st-auto-apk{margin-block:12px;display:grid;gap:8px}.st-auto-apk>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding-block:8px;border-bottom:1px solid var(--line)}.st-auto-apk>div:last-child{border-bottom:0}.st-auto-apk span{color:var(--muted);font-size:.85rem}
+
+.st-weather-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;margin-block:10px}.st-weather-metrics>div{display:grid;gap:4px;padding:10px;border:1px solid var(--line);border-radius:var(--user-radius,10px)}.st-weather-metrics small{color:var(--muted)}.st-weather-metrics strong{font-size:.95rem;overflow-wrap:anywhere}
+
+.st-trip-hero{display:grid;gap:6px;margin-block:12px;padding:18px}.st-trip-hero>strong{font-size:clamp(1.4rem,4vw,2rem);font-variant-numeric:tabular-nums}.st-trip-hero>p{margin:0}.st-trip-hero h2{margin:0}
+
+.st-settings-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:12px}.st-settings-summary>div{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:var(--user-radius,10px)}.st-settings-summary small{color:var(--muted)}.st-settings-summary strong{overflow-wrap:anywhere}.personalization-tabs25{overflow-x:auto;max-width:100%;scrollbar-width:thin}.personalization-tabs25 button{min-height:44px;flex-shrink:0}
