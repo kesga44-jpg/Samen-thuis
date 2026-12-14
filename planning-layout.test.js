@@ -1,0 +1,2 @@
+const test=require('node:test');const assert=require('node:assert/strict');const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'app.js'),'utf8');
+test('planning retains filters, week controls and import',()=>{const t=s.slice(s.indexOf('function renderPlanning()'),s.indexOf('function calendarEvent'));for(const x of ['renderWeekControls','data-calendar-toggle','calendarEvent','calendarImportText','data-import-calendar','data-pick-file','st-planning-week','</details>'])assert.ok(t.includes(x),x);});

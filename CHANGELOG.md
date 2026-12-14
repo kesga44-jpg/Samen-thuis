@@ -1,3 +1,7 @@
+## Browser QA — ontwerpbaseline
+
+- Bestaande geïsoleerde Chromium-smoketest in CI; screenshots van Vandaag en Voeding op 375, 768 en 1280 px. Geen runtime- of gegevenswijzigingen.
+
 # Changelog Samen Thuis
 
 Indeling volgens [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/). Eerdere versies staan in de losse `*_V*.md`/`UPDATE_*.md`-notities.

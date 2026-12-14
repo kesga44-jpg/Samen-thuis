@@ -1,0 +1,2 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
+test('settings layout targets existing controls',()=>{const css=fs.readFileSync(path.join(__dirname,'shell.css'),'utf8').split('/* ST-11:')[1];const js=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');for(const x of ['settings-grid','settings-card','personalization25','theme-choice-grid25','theme-color-grid25']){assert.ok(css.includes(x),x);assert.ok(js.includes(x),x);}assert.ok(css.includes('min-height:44px'));});

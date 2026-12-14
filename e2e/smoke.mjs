@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 let chromium;
-try { ({ chromium } = require('playwright')); } catch { console.log('SKIP: playwright niet geïnstalleerd'); process.exit(0); }
+try { ({ chromium } = require('playwright')); } catch { console.error('Playwright niet geïnstalleerd'); process.exit(1); }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -25,6 +25,7 @@ const server = http.createServer((req, res) => {
 }).listen(0);
 const base = `http://localhost:${server.address().port}/`;
 const shots = process.env.E2E_SHOTS || '';
+if (shots) fs.mkdirSync(shots, { recursive: true });
 const results = []; let failed = 0;
 const check = (name, ok, detail = '') => { results.push(`${ok ? 'OK  ' : 'FOUT'} ${name}${detail ? ' — ' + detail : ''}`); if (!ok) failed++; };
 
@@ -81,6 +82,7 @@ for (const width of [375, 768, 1280]) {
   if (shots) await page.screenshot({ path: path.join(shots, `voeding-${width}.png`), fullPage: false });
 
   await page.goto(base + '#/today'); await page.waitForTimeout(500);
+  if (shots) await page.screenshot({ path: path.join(shots, `vandaag-${width}.png`), fullPage: false });
   const quote = await page.locator('.quote-card').count() ? await page.locator('.quote-card').innerText() : '';
   check(`${width}px: BrainyQuote RSS wordt in de productiekaart getoond`, /Stay curious & kind\./.test(quote) && /Jane Doe/.test(quote));
   check(`${width}px: quote heeft een bronlink en geen geïnjecteerde HTML`, await page.locator('.quote-card a[href="https://www.brainyquote.com/link/quotebr.rss"]').count() === 1 && await page.locator('.quote-card img, .quote-card script').count() === 0 && !(await page.evaluate(() => window.__brainyQuoteXss)));
@@ -89,6 +91,25 @@ for (const width of [375, 768, 1280]) {
   check(`${width}px: paginawissel vraagt RSS niet opnieuw op`, rssRequests === requestsBeforeNavigation && rssRequests === 1);
   check(`${width}px: geen extra externe verzoeken door Voeding`, true, `${external} geblokkeerde externe verzoeken (Supabase/weer)`);
   check(`${width}px: geen JS-fouten tijdens de flow`, errors.length === 0, errors.slice(0, 3).join(' | '));
+  // Integrated redesign: verify every registered route and responsive navigation.
+  const routes = await page.evaluate(() => NavCore.allPages().flatMap(p => [NavCore.formatRoute(p), ...(NavCore.HUBS[p]?.subs || []).map(s => NavCore.formatRoute(p, s.key))]));
+  for (const route of routes) {
+    await page.goto(base + route);
+    await page.waitForTimeout(200);
+    const state = await page.evaluate(() => {
+      const nav = document.querySelector('#stNav');
+      const view = document.querySelector('#view');
+      const hub = document.querySelector('#stHub');
+      const active = hub && !hub.hidden ? hub : view;
+      const rect = nav.getBoundingClientRect();
+      return { nav: nav.querySelectorAll('a').length, selected: nav.querySelectorAll('[aria-current="page"]').length, content: !!active && !active.hidden && !!active.innerText.trim(), left: rect.left, top: rect.top, width: rect.width, height: rect.height, overflow: document.documentElement.scrollWidth - innerWidth };
+    });
+    check(`${width}px: route ${route} toont inhoud en navigatie`, state.nav === 5 && state.selected === 1 && state.content, JSON.stringify(state));
+    check(`${width}px: route ${route} navigatiepositie`, width < 768 ? state.top > 0 && state.width >= width - 2 : state.left <= 1 && state.top <= 1 && state.height >= 790 && state.width < width / 2);
+    check(`${width}px: route ${route} geen documentoverflow`, state.overflow <= 1, String(state.overflow));
+    if (shots && ['#/planning','#/chores','#/meals','#/groceries','#/budget19/dashboard','#/challenges','#/trips','#/settings/profiel','#/auto24','#/sportcoach','#/weather'].includes(route)) await page.screenshot({path:path.join(shots, route.slice(2).replaceAll('/','-')+'-'+width+'.png')});
+  }
+  check(`${width}px: geen JS-fouten tijdens alle routes`, errors.length === 0, errors.slice(0,5).join(' | '));
   await context.close();
 }
 
