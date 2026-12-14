@@ -508,3 +508,13 @@ html:root[data-theme20] body.st-shell.st-glass20 .dash18 .stats18 button{display
 html:root[data-theme20] body.st-shell.st-glass20 .dash18 .stats18 button b{font-size:1.55rem;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
 html:root[data-theme20] body.st-shell.st-glass20 .dash18 .stats18 button small{font-size:.78rem;line-height:1.35;white-space:normal;color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important}
 html:root[data-theme20] body.st-shell.st-glass20 .dash18 .ct18>strong{color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
+
+/* ST-14 / Premium 02: compact week navigation, retaining the new day timeline. */
+body.st-shell .st-agenda-overview{box-shadow:none;padding:14px;margin-block:12px}
+body.st-shell .st-agenda-count{font-size:.85rem;color:var(--muted)}
+body.st-shell .st-agenda-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+html:root[data-theme20] body.st-shell.st-glass20 .st-agenda-day{display:grid;justify-items:center;gap:4px;padding:8px 0;min-width:0;min-height:76px;border:1px solid var(--line);background:var(--paper)!important;color:var(--ink)!important;border-radius:8px;box-shadow:none}
+html:root[data-theme20] body.st-shell.st-glass20 .st-agenda-day :is(span,small){font-size:.72rem;color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important}
+html:root[data-theme20] body.st-shell.st-glass20 .st-agenda-day strong{color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
+body.st-shell .st-agenda-day.is-today{border-color:var(--st-accent,var(--blue))!important}
+body.st-shell .st-planning-week .day{scroll-margin-top:110px;box-shadow:none}
