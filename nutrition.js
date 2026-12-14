@@ -92,6 +92,7 @@
     }).join('');
     return `<section class="card nut-pane" data-nut="recepten"><div class="card-head"><div><p class="eyebrow">Receptkopieën</p><h2>Recepten uit Osta en voedingswaarde</h2></div></div>
       <p class="muted">Osta is de plek voor je recepten. Samen Thuis bewaart alleen kopieën die je importeert, zodat je ze in het weekmenu kunt plannen en de voedingswaarde kunt berekenen. Nieuw of gewijzigd recept? Pas het aan in Osta en importeer het opnieuw via <a href="#/voeding/uitwisselen">Osta en recepten uitwisselen</a>; je productkoppelingen blijven behouden.</p>
+      <div class="st-recipe-summary"><strong>${s.recipes.length} receptkopieën</strong><a href="#/voeding/uitwisselen">Recept importeren</a></div>
       ${s.recipes.length ? `<ul class="nut-list">${list}</ul>` : '<div class="empty">Nog geen receptkopieën. Importeer recepten uit Osta via Uitwisselen.</div>'}</section>`;
   }
 
