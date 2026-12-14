@@ -548,3 +548,34 @@ body.st-shell .st26-page .st26-progress span{background:var(--st-accent,var(--bl
 body.st-shell .st26-page .st26-stats{font-variant-numeric:tabular-nums;gap:8px 16px}
 body.st-shell .st26-page .st26-history>div{border-bottom:1px solid var(--line);padding-block:12px}
 body.st-shell .st26-page .st26-tag{letter-spacing:.035em;font-weight:600}
+
+
+/* Premium 04: food planning and shopping. */
+body.st-shell .st-food-summary{display:grid;gap:14px;box-shadow:none;padding:20px;margin-block-end:16px}
+body.st-shell .st-food-summary h2{font-size:clamp(1.3rem,4vw,1.8rem);letter-spacing:-.035em;margin-block:4px}
+body.st-shell .st-food-summary progress{width:100%;height:7px;accent-color:var(--st-accent)}
+body.st-shell .st-meal-week .day,body.st-shell .grocery-groups>.card{box-shadow:none;border-radius:var(--user-radius,12px)}
+body.st-shell .grocery-groups .list-item{border-radius:0;box-shadow:none;border:0;border-bottom:1px solid var(--line);background:transparent;padding-block:12px}
+body.st-shell .grocery-groups .list-item:last-child{border-bottom:0}
+body.st-shell .st-meal-week .meal{border-radius:6px;box-shadow:none}
+
+/* Premium 07: travel, home and shared ideas. */
+body.st-shell .trip-folder,body.st-shell .trip-subfolder,body.st-shell .st-home-grid>.card,body.st-shell .idea-grid>.idea,body.st-shell .big-choice{box-shadow:none;border:1px solid var(--line);border-radius:var(--user-radius,12px);background:var(--paper);color:var(--ink)}
+body.st-shell .trip-folder-head h2{font-size:clamp(1.3rem,4vw,1.8rem);letter-spacing:-.035em}
+body.st-shell .st-trip-progress{display:grid;gap:8px;margin-block:16px;font-size:.85rem;color:var(--ink)}
+body.st-shell .st-trip-progress progress{width:100%;height:6px;accent-color:var(--st-accent,var(--blue))}
+body.st-shell .trip-subfolder .list-item,body.st-shell .st-home-grid .list-item{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding-block:12px;box-shadow:none}
+body.st-shell .trip-subfolder .list-item:last-child,body.st-shell .st-home-grid .list-item:last-child{border-bottom:0}
+body.st-shell .idea-grid .idea .icon{font-size:1.35rem;background:transparent;box-shadow:none}
+
+/* Premium 09: interaction polish, respecting motion preferences. */
+body.st-shell :is(.dash18 .stats18 button,.st-metric,.st-agenda-day,.st-tile,.st-nav a){transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+@media(hover:hover){body.st-shell :is(.dash18 .stats18 button,.st-metric,.st-agenda-day):hover{background:color-mix(in srgb,var(--st-accent,var(--blue)) 7%,var(--paper))}body.st-shell .st-tile:hover{transform:none}}
+body.st-shell :is(.dash18 .stats18 button,.st-metric,.st-agenda-day,.st-tile):active{transform:none;opacity:.86}
+body.st-shell :is(.dash18 .stats18 button,.st-metric,.st-agenda-day,.st-tile,.st-nav a):focus-visible{outline:2px solid var(--st-focus,var(--st-accent,var(--blue)));outline-offset:-3px}
+body.st-shell :is(.st-mobile-day-progress,.st-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress{appearance:none;border:0;border-radius:4px;background:var(--line);overflow:hidden}
+body.st-shell :is(.st-mobile-day-progress,.st-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress::-webkit-progress-bar{background:var(--line);border-radius:4px}
+body.st-shell :is(.st-mobile-day-progress,.st-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress::-webkit-progress-value{background:var(--st-accent,var(--blue));border-radius:4px}
+body.st-shell :is(.st-mobile-day-progress,.st-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress::-moz-progress-bar{background:var(--st-accent,var(--blue));border-radius:4px}
+@media(prefers-reduced-motion:reduce){body.st-shell :is(.dash18 .stats18 button,.st-metric,.st-agenda-day,.st-tile,.st-nav a){transition:none;animation:none}}
+:root[data-animations="off"] body.st-shell :is(.dash18 .stats18 button,.st-metric,.st-agenda-day,.st-tile,.st-nav a){transition:none;animation:none}
