@@ -71,3 +71,12 @@ body.st-shell .fin-table :is(th,td){padding-block:12px}
 body.st-shell .budget23 .kpis23{gap:8px}
 body.st-shell .budget23 .kpis23 article{min-width:0;overflow-wrap:anywhere}
 @media(max-width:767px){body.st-shell .budget23 .kpis23{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}body.st-shell .st-ledger-bar{grid-template-columns:4.5rem minmax(0,1fr) auto;gap:5px}}
+
+body.st-shell .st-fin-hub-summary{display:grid;gap:12px;margin-bottom:16px;padding:16px;min-width:0}
+body.st-shell .st-fin-hub-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-variant-numeric:tabular-nums}
+body.st-shell .st-fin-hub-metrics>div{display:grid;gap:5px;padding:10px;border:1px solid var(--line);border-radius:10px;min-width:0}
+body.st-shell .st-fin-hub-metrics>div:last-child{grid-column:1/-1}
+body.st-shell .st-fin-hub-metrics strong{font-size:clamp(1.2rem,4vw,1.8rem);overflow-wrap:anywhere;color:var(--ink)}
+body.st-shell .st-fin-hub-metrics small{color:var(--muted)}
+body.st-shell .st-fin-hub-summary a{min-height:44px;display:flex;align-items:center}
+@media(min-width:768px){body.st-shell .st-fin-hub-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}body.st-shell .st-fin-hub-metrics>div:last-child{grid-column:auto}}
