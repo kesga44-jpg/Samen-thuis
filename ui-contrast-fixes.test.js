@@ -24,7 +24,8 @@ const contrast = (foreground, background) => {
 test('contrast stylesheet is loaded after user-theme styles and included in offline cache', () => {
   assert.ok(html.indexOf('css/personalization.css') < html.indexOf('css/ui-contrast-fixes.css'));
   assert.match(html, /css\/ui-contrast-fixes\.css\?v=3/);
-  assert.match(sw, /samen-thuis-v57-sync-hardening/);
+  const cache = sw.match(/const CACHE='samen-thuis-v(\d+)-[^']+';/);
+  assert.ok(cache && Number(cache[1]) >= 57, 'contrast fixes require cache generation 57 or newer');
   assert.match(sw, /\.\/css\/ui-contrast-fixes\.css\?v=3/);
 });
 
