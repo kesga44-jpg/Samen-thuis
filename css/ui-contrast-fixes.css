@@ -518,3 +518,13 @@ html:root[data-theme20] body.st-shell.st-glass20 .st-agenda-day :is(span,small){
 html:root[data-theme20] body.st-shell.st-glass20 .st-agenda-day strong{color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
 body.st-shell .st-agenda-day.is-today{border-color:var(--st-accent,var(--blue))!important}
 body.st-shell .st-planning-week .day{scroll-margin-top:110px;box-shadow:none}
+
+/* Premium 03 retained: household summary and readable task rows. */
+body.st-shell .st-household-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-block:16px}
+body.st-shell .st-household-person{display:grid;gap:6px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px}
+body.st-shell .st-household-person>span{font-size:.85rem;font-weight:600;overflow-wrap:anywhere}
+body.st-shell .st-household-person strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
+body.st-shell .st-household-person small{font-size:.72rem;font-weight:400}
+body.st-shell .st-household-person progress{width:100%;height:6px;accent-color:var(--st-accent,var(--blue))}
+html:root[data-theme20] body.st-shell.st-glass20 .st-routines-board .chore-chip{background:var(--paper)!important;color:var(--ink)!important;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding-block:10px}
+html:root[data-theme20] body.st-shell.st-glass20 .st-routines-board .chore-chip :is(strong,small,span):not(.tag){color:inherit!important;-webkit-text-fill-color:currentColor!important}
