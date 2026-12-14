@@ -23,3 +23,13 @@ body.st-shell .sport-weekly-track span{background:var(--st-accent,var(--blue))}
 body.st-shell .sport-weekly-row{font-variant-numeric:tabular-nums;grid-template-columns:46px minmax(0,1fr) 88px;gap:6px}
 body.st-shell .st-sport-metrics>div{min-width:0;overflow-wrap:anywhere}
 body.st-shell .st-strength-trends summary{min-height:44px}
+
+/* ST-19: charts with exact values retained below. */
+.st-sport-columns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:14px 0;font-variant-numeric:tabular-nums}
+.st-sport-columns>div{display:grid;grid-template-rows:auto 104px auto;gap:5px;text-align:center;min-width:0;font-size:.72rem}
+.st-sport-column-track{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.st-sport-column-track i{display:block;width:70%;background:var(--st-accent,var(--blue));border-radius:4px 4px 0 0}
+.st-sport-columns small{font-size:.68rem;color:var(--muted)}
+.st-sport-week-values summary{cursor:pointer;min-height:44px}
+.st-strength-line{display:block;width:100%;height:auto;color:var(--st-accent,var(--blue));margin-block:8px}
+.st-chart-grid{stroke:var(--line);stroke-width:1;fill:none}
