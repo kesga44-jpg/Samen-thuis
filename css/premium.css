@@ -61,3 +61,20 @@ body.st-shell .st-meal-week .day,body.st-shell .grocery-groups>.card{box-shadow:
 body.st-shell .grocery-groups .list-item{border-radius:0;box-shadow:none;border:0;border-bottom:1px solid var(--line);background:transparent;padding-block:12px}
 body.st-shell .grocery-groups .list-item:last-child{border-bottom:0}
 body.st-shell .st-meal-week .meal{border-radius:6px;box-shadow:none}
+
+/* Premium 05: finance and remaining inventory refinement. */
+body.st-shell .st-stock-item{box-shadow:none;padding:16px}
+body.st-shell .st-stock-item h2{font-size:1.05rem}
+body.st-shell .st-stock-item .stock-controls{gap:8px}
+body.st-shell .fin-shell,body.st-shell .budget23{font-variant-numeric:tabular-nums}
+body.st-shell .fin-card,body.st-shell .budget23 .goal-card23,body.st-shell .budget23 .budget-sheet23{box-shadow:none;border-radius:var(--user-radius,12px)}
+body.st-shell .fin-card h3{font-size:1rem;font-weight:650;letter-spacing:-.02em}
+body.st-shell .fin-income b,body.st-shell .fin-remainder-card b{font-size:clamp(1.7rem,5vw,2.5rem);font-weight:600;letter-spacing:-.045em;overflow-wrap:anywhere}
+body.st-shell .fin-remainder-card{border:1px solid var(--st-accent);background:color-mix(in srgb,var(--st-accent) 6%,var(--paper));color:var(--ink)}
+body.st-shell .fin-row{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0}
+body.st-shell .fin-row:last-child{border-bottom:0}
+body.st-shell .fin-status{border-width:1px;border-radius:10px}
+body.st-shell .fin-table th,body.st-shell .fin-table td{padding-block:12px}
+body.st-shell .fin-table td:not(:first-child){font-variant-numeric:tabular-nums}
+body.st-shell .budget23 .kpis23{gap:8px}
+@media(max-width:767px){body.st-shell .st-stock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.st-shell .st-stock-item .stock-controls button{min-width:44px;min-height:44px}body.st-shell .st-stock-item .stock-controls{flex-wrap:wrap}}
