@@ -954,16 +954,16 @@ function renderChores() {
   const occurrences = days.flatMap(date => occurrencesForDate(date));
   const completed = occurrences.filter(({ chore, date }) => isChoreDone(chore, date)).length;
   const percentage = occurrences.length ? Math.round(completed / occurrences.length * 100) : 0;
-  return `<section class="household-board">
+  return `<section class="household-board st-routines-board">
       <div class="household-board-head"><div><p class="eyebrow">Hele weekschema</p><h2>Alle huishoudactiviteiten</h2><p>${completed} van ${occurrences.length} activiteiten afgerond</p></div>${renderWeekControls(householdWeekStart, 'household')}</div>
-      <div class="progress"><span style="width:${percentage}%"></span></div>
+      <div class="progress" role="progressbar" aria-label="Afgeronde huishoudactiviteiten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percentage}"><span style="width:${percentage}%"></span></div>
       <div class="household-week">${days.map(date => {
         const dayOccurrences = occurrencesForDate(date);
         return `<section class="household-day ${date === todayISO() ? 'today' : ''}"><div class="household-day-title"><span>${fmtDate(date, { weekday: 'long' })}</span><strong>${parseDate(date).getDate()}</strong></div><div class="household-items">${dayOccurrences.length ? dayOccurrences.map(({ chore }) => choreOccurrenceRow(chore, date, true)).join('') : '<p>Geen taken</p>'}</div></section>`;
       }).join('')}</div>
     </section>
     <div class="templates-head"><div><p class="eyebrow">Taakregels</p><h2>Herhalingen beheren</h2></div><button class="primary" data-open-add>＋ Taak toevoegen</button></div>
-    <div class="grid three">${['Kees', 'Daphne', 'Samen'].map(person => `<section class="card"><div class="card-head"><h2>${esc(householdPersonName(person))}</h2><span class="tag ${person === 'Samen' ? 'green' : ''}">${data.chores.filter(chore => chore.person === person).length}</span></div><div class="list">${data.chores.filter(chore => chore.person === person).sort((a, b) => a.due.localeCompare(b.due)).map(choreTemplateRow).join('') || empty('Geen taakregels')}</div></section>`).join('')}</div>`;
+    <div class="grid three st-routines-templates">${['Kees', 'Daphne', 'Samen'].map(person => `<section class="card"><div class="card-head"><h2>${esc(householdPersonName(person))}</h2><span class="tag ${person === 'Samen' ? 'green' : ''}">${data.chores.filter(chore => chore.person === person).length}</span></div><div class="list">${data.chores.filter(chore => chore.person === person).sort((a, b) => a.due.localeCompare(b.due)).map(choreTemplateRow).join('') || empty('Geen taakregels')}</div></section>`).join('')}</div>`;
 }
 
 function choreTemplateRow(chore) {
