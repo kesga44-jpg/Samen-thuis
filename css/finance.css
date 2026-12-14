@@ -52,3 +52,5 @@
 .fin-pane button:disabled { opacity: .5; cursor: not-allowed; }
 
 .st-allocation-chart{display:grid;gap:12px}.st-allocation-row{display:grid;gap:6px}.st-allocation-row>div{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}.st-allocation-row progress{width:100%;height:9px;accent-color:var(--st-accent,var(--blue))}
+
+.st-ledger-history{display:grid;gap:12px;margin-block:16px}.st-ledger-month{display:grid;gap:6px;border-bottom:1px solid var(--line);padding-bottom:10px}.st-ledger-bar{display:grid;grid-template-columns:5.5rem minmax(0,1fr) auto;align-items:center;gap:8px;font-size:.8rem;font-variant-numeric:tabular-nums}.st-ledger-bar progress{width:100%;height:8px;accent-color:var(--st-accent,var(--blue))}.st-ledger-bar.expense progress{accent-color:var(--st-warning-text,#b77939)}
