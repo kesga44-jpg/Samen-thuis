@@ -104,7 +104,15 @@
       return `<div class="st-hub">${NC.MORE_GROUPS.map(g => `<section class="st-group"><h2>${esc(g.title)}</h2><div class="st-tiles">${g.tiles.map(([p, i, l, d]) => tile(hashFor(p), i, l, d)).join('')}</div></section>`).join('')}</div>`;
     }
     const hub = NC.HUBS[page];
-    return `<div class="st-hub"><section class="st-group"><div class="st-tiles">${hub.subs.map(s => tile(hashFor(page, s.key), s.icon, s.label, s.desc)).join('')}</div></section></div>`;
+    let overview = "";
+    if (page === "budget19" && typeof calcBudget23 === "function" && typeof eur23 === "function") {
+      try {
+        const c = calcBudget23();
+        const metrics = [["Gezamenlijke afdracht",c.contribution],["Maandbehoefte",c.needed],[c.remainder < 0 ? "Gepland tekort" : "Gepland over",Math.abs(c.remainder)]];
+        overview = `<section class="st-fin-hub-summary card"><p class="eyebrow">Maandplanning · ingestelde bedragen</p><div class="st-fin-hub-metrics">${metrics.map(([label,value])=>`<div><small>${esc(label)}</small><strong>${esc(eur23(value))}</strong></div>`).join("")}</div><a href="${hashFor(page,"dashboard")}">Bekijk financieel dashboard</a><p class="muted">Dit is een begroting, geen actueel banksaldo.</p></section>`;
+      } catch (_) { /* Keep navigation available if budget data is unavailable. */ }
+    }
+    return `<div class="st-hub">${overview}<section class="st-group"><div class="st-tiles">${hub.subs.map(s => tile(hashFor(page, s.key), s.icon, s.label, s.desc)).join('')}</div></section></div>`;
   }
 
   /* ---------- Subpagina's: een deel van de bestaande pagina tonen ---------- */
