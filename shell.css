@@ -153,3 +153,13 @@ dialog.st-search::backdrop { background: rgba(10, 18, 32, .55); }
 /* Geen horizontale overflow door brede inhoud op kleine schermen */
 body.st-shell #view > *, body.st-shell #stHub > * { max-width: 100%; }
 body.st-shell #view table { display: block; overflow-x: auto; max-width: 100%; }
+
+/* ST-04: daily overview, using the active theme. */
+body.st-shell .st-today-welcome { gap: 12px; padding: clamp(16px,3vw,26px); }
+body.st-shell .st-today-welcome h2 { font-size: clamp(1.45rem,3vw,2rem); margin-block: 4px 8px; }
+body.st-shell .st-today-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+body.st-shell .st-today-stats .stat { min-width:0; overflow-wrap:anywhere; }
+body.st-shell .st-today-priorities { gap:12px; }
+body.st-shell .st-today-priorities .card-head { flex-wrap:wrap; gap:6px; }
+body.st-shell .st-today-priorities .text-btn { min-height:44px; }
+@media(max-width:600px){body.st-shell .st-today-stats{grid-template-columns:repeat(2,minmax(0,1fr));}body.st-shell .st-today-welcome{flex-wrap:wrap;}}
