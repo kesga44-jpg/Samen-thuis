@@ -1005,8 +1005,16 @@ function renderHome() {
 }
 
 function renderTrips() {
-  const folders = [...data.tripFolders].sort((a, b) => (a.startDate || '9999').localeCompare(b.startDate || '9999'));
+  const today=todayISO();
+  const past=f=>Boolean((f.endDate||f.startDate)&&(f.endDate||f.startDate)<today);
+  const folders = [...data.tripFolders].sort((a,b)=>Number(past(a))-Number(past(b))||(a.startDate||'9999').localeCompare(b.startDate||'9999'));
+  const next=folders.find(f=>f.startDate>=today);
+  const pending=next?data.trips.filter(item=>item.checkable&&!item.done&&data.tripSections.some(section=>section.tripFolderId===next.id&&section.id===item.tripSectionId)):[];
+  const countdown=next?Math.round((Date.parse(next.startDate)-Date.parse(today))/86400000):0;
+  const hero=next?`<section class="card st-trip-hero"><p class="eyebrow">Eerstvolgende reis</p><h2>${esc(next.name)}</h2><strong>${countdown===0?'Vandaag vertrek':countdown+' dagen tot vertrek'}</strong><p>${esc(fmtDate(next.startDate,{day:'numeric',month:'long',year:'numeric'}))} · ${pending.length} open voorbereidingsacties</p></section>`:'';
+
   return `<div class="trips-toolbar"><div><p class="eyebrow">Jullie reizen</p><h2>Reismappen</h2></div><div class="button-row"><button class="secondary" data-add-trip-folder>＋ Nieuwe reis</button>${folders.length ? '<button class="primary" data-open-add>＋ Onderdeel toevoegen</button>' : ''}</div></div>
+    ${hero}
     ${folders.length ? `<section class="card import-card travel-import"><div><p class="eyebrow">Reisplan importeren</p><h2>PDF lezen of tekst plakken</h2><p>Kies de reis. De app verdeelt route, vervoer, verblijf, activiteiten, budget, documenten en acties automatisch over mappen. De PDF blijft op dit apparaat; alleen de herkende onderdelen worden opgeslagen.</p></div><div class="travel-import-fields"><label for="travelImportFolder">Toevoegen aan reis</label><select id="travelImportFolder">${folders.map(folder => `<option value="${folder.id}">${esc(folder.name)}</option>`).join('')}</select><label for="travelImportText">Tekst uit reisplan</label><textarea id="travelImportText" placeholder="Plak hier de tekst uit jullie reisplan…"></textarea></div><div class="button-row"><button class="primary" data-import-travel-text>Tekst verdelen</button><button class="secondary" data-pick-file="travelImportFile">PDF of tekstbestand kiezen</button></div></section>` : ''}
     <div class="trip-folder-grid">${folders.map(folder => {
       const sections = data.tripSections.filter(section => section.tripFolderId === folder.id);
