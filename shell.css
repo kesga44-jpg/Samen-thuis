@@ -153,3 +153,12 @@ dialog.st-search::backdrop { background: rgba(10, 18, 32, .55); }
 /* Geen horizontale overflow door brede inhoud op kleine schermen */
 body.st-shell #view > *, body.st-shell #stHub > * { max-width: 100%; }
 body.st-shell #view table { display: block; overflow-x: auto; max-width: 100%; }
+
+/* ST-11: responsive settings and personalization, preserving active theme. */
+body.st-shell .settings-grid .settings-card,body.st-shell .personalization25{min-width:0;overflow-wrap:anywhere}
+body.st-shell .settings-card .card-head,body.st-shell .personalization-head25,body.st-shell .personalization-tabs25,body.st-shell .personalization-controls25{flex-wrap:wrap;gap:8px}
+body.st-shell .settings-card button,body.st-shell .personalization25 button,body.st-shell .settings-card input:not([type=checkbox]):not([type=radio]),body.st-shell .settings-card select,body.st-shell .personalization25 select{min-height:44px}
+body.st-shell .settings-card pre{max-width:100%;overflow-x:auto}
+body.st-shell .settings-card input,body.st-shell .personalization25 input{box-sizing:border-box;max-width:100%;min-width:0}
+body.st-shell .personalization25 .theme-choice25{min-width:0;overflow-wrap:anywhere}
+@media(max-width:767px){body.st-shell .settings-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}body.st-shell .personalization25 .theme-choice-grid25,body.st-shell .personalization25 .theme-color-grid25{grid-template-columns:repeat(2,minmax(0,1fr))}}
