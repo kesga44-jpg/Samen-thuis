@@ -153,3 +153,24 @@ dialog.st-search::backdrop { background: rgba(10, 18, 32, .55); }
 /* Geen horizontale overflow door brede inhoud op kleine schermen */
 body.st-shell #view > *, body.st-shell #stHub > * { max-width: 100%; }
 body.st-shell #view table { display: block; overflow-x: auto; max-width: 100%; }
+
+/* ST-02: same navigation and routes, adapted to available width. */
+@media (min-width: 768px) {
+  body.st-shell { --st-rail-width: 96px; }
+  body.st-shell .app-shell { padding-inline-start: var(--st-rail-width); box-sizing: border-box; }
+  body.st-shell main { min-width: 0; padding-bottom: 32px; }
+  body.st-shell .st-nav { inset: 0 auto 0 0; width: var(--st-rail-width); box-sizing: border-box; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: max(16px, env(safe-area-inset-top)) 8px 16px; overflow-y: auto; box-shadow: 4px 0 20px rgba(10,18,32,.12); }
+  body.st-shell .st-nav a { flex: 0 0 auto; max-width: none; width: 100%; }
+  body.st-shell .toast { bottom: 20px !important; }
+}
+@media (min-width: 1180px) {
+  body.st-shell { --st-rail-width: 224px; }
+  body.st-shell .st-nav { padding-inline: 14px; gap: 8px; }
+  body.st-shell .st-nav a { flex-direction: row; justify-content: flex-start; padding-inline: 16px; gap: 12px; height: 56px; font-size: .95rem; }
+}
+@media (min-width:768px) and (max-width:999px) {
+  body.st-shell .st-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.st-shell .st-nav a, body.st-shell .st-tile { transition: none; }
+}
