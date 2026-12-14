@@ -6974,6 +6974,29 @@ document.addEventListener('click', event => {
       kpi('Indicatie einde maand', projection, projection !== null && projection < 0)
     );
     section.append(kpis);
+    const history = ledgerNode25('section', 'st-ledger-history');
+    history.append(ledgerNode25('h3', '', 'Inkomsten en uitgaven · 6 maanden'));
+    const months = Array.from({length:6}, (_, i) => {
+      const [year, month] = ledgerMonth25.split('-').map(Number);
+      const date = new Date(year, month - 1 - (5-i), 1);
+      const key = date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0');
+      return { label: new Intl.DateTimeFormat('nl-NL',{month:'short',year:'2-digit'}).format(date), ...ledgerCore25.monthSummary(ledger,key,allPots) };
+    });
+    const maximum = Math.max(1,...months.flatMap(m=>[m.incomeCents,m.expenseCents]));
+    if (!months.some(m=>m.incomes.length || m.expenses.length)) history.append(ledgerNode25('p','muted','Nog geen boekingen in deze periode.'));
+    else months.forEach(m=>{
+      const row=ledgerNode25('div','st-ledger-month');
+      row.append(ledgerNode25('strong','',m.label));
+      for(const [label,value,kind] of [['Inkomsten',m.incomeCents,'income'],['Uitgaven',m.expenseCents,'expense']]){
+        const item=ledgerNode25('div','st-ledger-bar '+kind);
+        const bar=ledgerNode25('progress');
+        bar.max=maximum;bar.value=Math.max(0,value);bar.setAttribute('aria-label',m.label+' '+label);
+        item.append(ledgerNode25('span','',label),bar,ledgerNode25('b','',moneyLedger25(value)));
+        row.append(item);
+      }
+      history.append(row);
+    });
+    section.append(history);
     section.append(ledgerNode25('p', 'ledger-plan25',
       `Planning: ${moneyLedger25(monthlyPlan)} per maand (waaronder ${moneyLedger25(savingsProposal)} geplande spaardoelinleg) · Werkelijke uitgaven deze maand: ${moneyLedger25(summary.expenseCents)}. De indicatie voor deze maand gebruikt alleen het bestaande geplande huishoudinkomen en vaste/huislasten minus al geboekte bedragen; het is geen bankprognose. Eerdere maanden tonen alleen de geboekte werkelijkheid.`));
 
