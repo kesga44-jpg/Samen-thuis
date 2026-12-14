@@ -153,3 +153,123 @@ dialog.st-search::backdrop { background: rgba(10, 18, 32, .55); }
 /* Geen horizontale overflow door brede inhoud op kleine schermen */
 body.st-shell #view > *, body.st-shell #stHub > * { max-width: 100%; }
 body.st-shell #view table { display: block; overflow-x: auto; max-width: 100%; }
+
+/* ST-02: same navigation and routes, adapted to available width. */
+@media (min-width: 768px) {
+  body.st-shell { --st-rail-width: 96px; }
+  body.st-shell .app-shell { padding-inline-start: var(--st-rail-width); box-sizing: border-box; }
+  body.st-shell main { min-width: 0; padding-bottom: 32px; }
+  body.st-shell .st-nav { inset: 0 auto 0 0; width: var(--st-rail-width); box-sizing: border-box; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: max(16px, env(safe-area-inset-top)) 8px 16px; overflow-y: auto; box-shadow: 4px 0 20px rgba(10,18,32,.12); }
+  body.st-shell .st-nav a { flex: 0 0 auto; max-width: none; width: 100%; }
+  body.st-shell .toast { bottom: 20px !important; }
+}
+@media (min-width: 1180px) {
+  body.st-shell { --st-rail-width: 224px; }
+  body.st-shell .st-nav { padding-inline: 14px; gap: 8px; }
+  body.st-shell .st-nav a { flex-direction: row; justify-content: flex-start; padding-inline: 16px; gap: 12px; height: 56px; font-size: .95rem; }
+}
+@media (min-width:768px) and (max-width:999px) {
+  body.st-shell .st-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.st-shell .st-nav a, body.st-shell .st-tile { transition: none; }
+}
+
+/* ST-03: shared component rhythm; existing theme and accent variables remain authoritative. */
+body.st-shell .st-tile,
+body.st-shell .st-searchbar,
+body.st-shell .st-icon-btn,
+body.st-shell .st-add { border-radius: var(--radius-md,14px); }
+body.st-shell .st-tile { box-shadow: var(--shadow-xs,none); gap: 10px; }
+body.st-shell .st-tile:hover { box-shadow: var(--shadow-sm,none); }
+body.st-shell .st-tile-ico { border-radius: var(--radius-sm,10px); }
+body.st-shell .st-group h2 { letter-spacing: .06em; line-height: 1.4; }
+body.st-shell .st-tile-text small { line-height: 1.45; }
+body.st-shell .st-tabs a { min-height: 44px; display: inline-flex; align-items: center; }
+body.st-shell .st-trail a { min-height: 44px; display: inline-flex; align-items: center; }
+body.st-shell .st-searchbar:focus-visible,
+body.st-shell .st-tabs a:focus-visible,
+body.st-shell .st-icon-btn:focus-visible { outline: 3px solid var(--st-focus,var(--st-accent)); outline-offset: 2px; }
+html[data-appearance="minimal"] body.st-shell .st-tile { box-shadow: none; }
+
+/* ST-04: daily overview, using the active theme. */
+body.st-shell .st-today-welcome { gap: 12px; padding: clamp(16px,3vw,26px); }
+body.st-shell .st-today-welcome h2 { font-size: clamp(1.45rem,3vw,2rem); margin-block: 4px 8px; }
+body.st-shell .st-today-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+body.st-shell .st-today-stats .stat { min-width:0; overflow-wrap:anywhere; }
+body.st-shell .st-today-priorities { gap:12px; }
+body.st-shell .st-today-priorities .card-head { flex-wrap:wrap; gap:6px; }
+body.st-shell .st-today-priorities .text-btn { min-height:44px; }
+@media(max-width:600px){body.st-shell .st-today-stats{grid-template-columns:repeat(2,minmax(0,1fr));}body.st-shell .st-today-welcome{flex-wrap:wrap;}}
+
+/* ST-05: readable agenda at narrow widths. */
+body.st-shell .st-planning-toolbar { display:grid; gap:12px; }
+body.st-shell .st-planning-toolbar button { min-height:44px; }
+body.st-shell .st-planning-week .day { min-width:0; }
+body.st-shell .st-planning-week .calendar-event { overflow-wrap:anywhere; }
+body.st-shell .st-planning-import > summary { cursor:pointer; min-height:44px; padding-block:10px; font-weight:700; }
+body.st-shell .st-planning-import:not([open]) > :not(summary) { display:none; }
+@media(max-width:767px){body.st-shell .st-planning-week{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow:visible;}body.st-shell .st-planning-week .day{min-height:0;width:auto;}body.st-shell .st-planning-toolbar .week-controls{flex-wrap:wrap;}}
+@media(min-width:768px) and (max-width:1179px){body.st-shell .st-planning-week{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}}
+
+/* ST-06: household routines on touch screens. */
+body.st-shell .st-routines-board .household-board-head{flex-wrap:wrap;gap:12px}
+body.st-shell .st-routines-board .household-day{min-width:0}
+body.st-shell .st-routines-board .chore-chip{min-height:48px;align-items:center}
+body.st-shell .st-routines-board .check{min-width:44px;min-height:44px;flex-shrink:0}
+body.st-shell .st-routines-board .item-main{min-width:0;overflow-wrap:anywhere}
+body.st-shell .st-routines-templates .delete{min-width:44px;min-height:44px}
+@media(max-width:767px){body.st-shell .st-routines-board .household-week{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible;gap:8px}body.st-shell .st-routines-board .household-day{width:auto;min-height:0}body.st-shell .st-routines-templates{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:768px) and (max-width:1179px){body.st-shell .st-routines-board .household-week{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+
+/* ST-07: food and shopping touch layout. */
+body.st-shell :is(.st-meal-import,.st-grocery-import)>summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:700}
+body.st-shell :is(.st-meal-import,.st-grocery-import):not([open])>:not(summary){display:none}
+body.st-shell .grocery-groups .check,body.st-shell .grocery-groups .delete,body.st-shell .stock-controls button{min-width:44px;min-height:44px;flex-shrink:0}
+body.st-shell .grocery-groups .item-main{min-width:0;overflow-wrap:anywhere}
+body.st-shell .offers-toolbar25 button{min-height:44px}
+body.st-shell .nut-weeknav{flex-wrap:wrap}
+@media(max-width:767px){body.st-shell .st-meal-week{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow:visible}body.st-shell .st-meal-week .day{min-width:0;width:auto;min-height:0}body.st-shell .grocery-groups{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:768px) and (max-width:1179px){body.st-shell .st-meal-week,body.st-shell .grocery-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ST-08: responsive budget presentation; no calculation changes. */
+body.st-shell .budget23 .kpis23 article,body.st-shell .budget23 .budget-sheet23,body.st-shell .budget23 .goal-card23{min-width:0;overflow-wrap:anywhere}
+body.st-shell .budget23 .kpis23 b{font-variant-numeric:tabular-nums;font-size:clamp(1rem,2.4vw,1.65rem)}
+body.st-shell .budget23 button,body.st-shell .budget23 input{min-height:44px}
+body.st-shell .budget23 .budget-sheet23>header{flex-wrap:wrap;gap:8px}
+body.st-shell .budget23 .fields23 input{box-sizing:border-box;max-width:100%;min-width:0}
+@media(max-width:767px){
+body.st-shell .budget23 .kpis23{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.st-shell .budget23 .budget-grid23,body.st-shell .budget23 .goals23{display:grid;grid-template-columns:minmax(0,1fr)}
+body.st-shell .budget23 .fixed-row23{display:flex;flex-wrap:wrap;gap:8px}
+body.st-shell .budget23 .fixed-row23>div{flex:1 1 100%;min-width:0}
+}
+@media(min-width:768px) and (max-width:1179px){body.st-shell .budget23 .kpis23{grid-template-columns:repeat(3,minmax(0,1fr))}body.st-shell .budget23 .budget-grid23{grid-template-columns:minmax(0,1fr)}}
+
+/* ST-09: responsive challenge and reward presentation. */
+body.st-shell .st26-page .st26-card{min-width:0;overflow-wrap:anywhere}
+body.st-shell .st26-page .st26-cardhead,body.st-shell .st26-page .st26-actions{flex-wrap:wrap;gap:8px}
+body.st-shell .st26-page button,body.st-shell .st26-page input,body.st-shell .st26-page select{min-height:44px}
+body.st-shell .st26-page .st26-balance,body.st-shell .st26-page .st26-stats{font-variant-numeric:tabular-nums}
+body.st-shell .st26-page .st26-tabs{flex-wrap:wrap;gap:6px}
+@media(max-width:767px){body.st-shell .st26-page .st26-grid,body.st-shell .st26-page .st26-rewards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}body.st-shell .st26-page .st26-form{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:768px) and (max-width:1179px){body.st-shell .st26-page .st26-grid,body.st-shell .st26-page .st26-rewards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ST-10: together, travel and home responsive presentation. */
+body.st-shell .idea-grid .idea,body.st-shell .trip-folder,body.st-shell .trip-subfolder,body.st-shell .st-home-grid .card{min-width:0;overflow-wrap:anywhere}
+body.st-shell .trips-toolbar,body.st-shell .trip-folder-head,body.st-shell .trip-subfolder-head,body.st-shell .trip-folder-actions{flex-wrap:wrap;gap:8px}
+body.st-shell .trip-folder button,body.st-shell .travel-import button,body.st-shell .travel-import select,body.st-shell .big-choice button,body.st-shell .idea-grid .delete,body.st-shell .st-home-grid .delete{min-height:44px}
+body.st-shell .trip-folder .check,body.st-shell .trip-folder .delete,body.st-shell .idea-grid .delete,body.st-shell .st-home-grid .delete{min-width:44px;flex-shrink:0}
+body.st-shell .trip-folder .item-main,body.st-shell .st-home-grid .item-main{min-width:0;overflow-wrap:anywhere}
+body.st-shell .travel-import textarea,body.st-shell .travel-import select{max-width:100%;box-sizing:border-box}
+@media(max-width:767px){body.st-shell .idea-grid,body.st-shell .trip-folder-grid,body.st-shell .trip-subfolder-grid,body.st-shell .st-home-grid,body.st-shell .travel-import-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}}
+@media(min-width:768px) and (max-width:1179px){body.st-shell .idea-grid,body.st-shell .trip-subfolder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ST-11: responsive settings and personalization, preserving active theme. */
+body.st-shell .settings-grid .settings-card,body.st-shell .personalization25{min-width:0;overflow-wrap:anywhere}
+body.st-shell .settings-card .card-head,body.st-shell .personalization-head25,body.st-shell .personalization-tabs25,body.st-shell .personalization-controls25{flex-wrap:wrap;gap:8px}
+body.st-shell .settings-card button,body.st-shell .personalization25 button,body.st-shell .settings-card input:not([type=checkbox]):not([type=radio]),body.st-shell .settings-card select,body.st-shell .personalization25 select{min-height:44px}
+body.st-shell .settings-card pre{max-width:100%;overflow-x:auto}
+body.st-shell .settings-card input,body.st-shell .personalization25 input{box-sizing:border-box;max-width:100%;min-width:0}
+body.st-shell .personalization25 .theme-choice25{min-width:0;overflow-wrap:anywhere}
+@media(max-width:767px){body.st-shell .settings-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}body.st-shell .personalization25 .theme-choice-grid25,body.st-shell .personalization25 .theme-color-grid25{grid-template-columns:repeat(2,minmax(0,1fr))}}
