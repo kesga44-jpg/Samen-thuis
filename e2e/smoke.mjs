@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 let chromium;
-try { ({ chromium } = require('playwright')); } catch { console.log('SKIP: playwright niet geïnstalleerd'); process.exit(0); }
+try { ({ chromium } = require('playwright')); } catch { console.error('Playwright niet geïnstalleerd'); process.exit(1); }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -25,6 +25,7 @@ const server = http.createServer((req, res) => {
 }).listen(0);
 const base = `http://localhost:${server.address().port}/`;
 const shots = process.env.E2E_SHOTS || '';
+if (shots) fs.mkdirSync(shots, { recursive: true });
 const results = []; let failed = 0;
 const check = (name, ok, detail = '') => { results.push(`${ok ? 'OK  ' : 'FOUT'} ${name}${detail ? ' — ' + detail : ''}`); if (!ok) failed++; };
 
@@ -81,6 +82,7 @@ for (const width of [375, 768, 1280]) {
   if (shots) await page.screenshot({ path: path.join(shots, `voeding-${width}.png`), fullPage: false });
 
   await page.goto(base + '#/today'); await page.waitForTimeout(500);
+  if (shots) await page.screenshot({ path: path.join(shots, `vandaag-${width}.png`), fullPage: false });
   const quote = await page.locator('.quote-card').count() ? await page.locator('.quote-card').innerText() : '';
   check(`${width}px: BrainyQuote RSS wordt in de productiekaart getoond`, /Stay curious & kind\./.test(quote) && /Jane Doe/.test(quote));
   check(`${width}px: quote heeft een bronlink en geen geïnjecteerde HTML`, await page.locator('.quote-card a[href="https://www.brainyquote.com/link/quotebr.rss"]').count() === 1 && await page.locator('.quote-card img, .quote-card script').count() === 0 && !(await page.evaluate(() => window.__brainyQuoteXss)));
