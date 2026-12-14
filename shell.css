@@ -153,3 +153,13 @@ dialog.st-search::backdrop { background: rgba(10, 18, 32, .55); }
 /* Geen horizontale overflow door brede inhoud op kleine schermen */
 body.st-shell #view > *, body.st-shell #stHub > * { max-width: 100%; }
 body.st-shell #view table { display: block; overflow-x: auto; max-width: 100%; }
+
+/* ST-10: together, travel and home responsive presentation. */
+body.st-shell .idea-grid .idea,body.st-shell .trip-folder,body.st-shell .trip-subfolder,body.st-shell .st-home-grid .card{min-width:0;overflow-wrap:anywhere}
+body.st-shell .trips-toolbar,body.st-shell .trip-folder-head,body.st-shell .trip-subfolder-head,body.st-shell .trip-folder-actions{flex-wrap:wrap;gap:8px}
+body.st-shell .trip-folder button,body.st-shell .travel-import button,body.st-shell .travel-import select,body.st-shell .big-choice button,body.st-shell .idea-grid .delete,body.st-shell .st-home-grid .delete{min-height:44px}
+body.st-shell .trip-folder .check,body.st-shell .trip-folder .delete,body.st-shell .idea-grid .delete,body.st-shell .st-home-grid .delete{min-width:44px;flex-shrink:0}
+body.st-shell .trip-folder .item-main,body.st-shell .st-home-grid .item-main{min-width:0;overflow-wrap:anywhere}
+body.st-shell .travel-import textarea,body.st-shell .travel-import select{max-width:100%;box-sizing:border-box}
+@media(max-width:767px){body.st-shell .idea-grid,body.st-shell .trip-folder-grid,body.st-shell .trip-subfolder-grid,body.st-shell .st-home-grid,body.st-shell .travel-import-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}}
+@media(min-width:768px) and (max-width:1179px){body.st-shell .idea-grid,body.st-shell .trip-subfolder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
