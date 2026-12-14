@@ -12,3 +12,14 @@
 .st-sport-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:12px}.st-sport-metrics>div{display:grid;gap:6px;border:1px solid var(--line);border-radius:var(--user-radius,12px);padding:12px}.st-sport-metrics small{color:var(--muted)}.st-sport-metrics strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
 
 .st-endurance-history,.st-strength-trends{display:grid;gap:8px;margin-block:16px}.st-endurance-row{display:grid;gap:4px;padding-block:10px;border-bottom:1px solid var(--line)}.st-endurance-row small{color:var(--muted);overflow-wrap:anywhere}.st-strength-trends summary{cursor:pointer;padding-block:10px}.st-strength-trends progress{width:100%;accent-color:var(--st-accent,var(--blue))}
+
+/* ST-16: readable personal training analytics in both themes. */
+body.st-shell .st-sport-chart-heading{display:grid;gap:4px;margin-top:18px}
+body.st-shell .st-sport-chart-heading :is(h3,p){margin:0}
+body.st-shell .st-sport-chart-heading p{color:var(--muted);font-size:.85rem}
+html:root[data-theme20] body.st-shell.st-glass20 :is(.sport-stats .card,.sport-session,.sport-week,.sport-analysis,.sport-health){background:var(--paper)!important;color:var(--ink)!important;border-color:var(--line)!important;box-shadow:none!important}
+body.st-shell .sport-weekly-track{background:var(--line);height:12px}
+body.st-shell .sport-weekly-track span{background:var(--st-accent,var(--blue))}
+body.st-shell .sport-weekly-row{font-variant-numeric:tabular-nums;grid-template-columns:46px minmax(0,1fr) 88px;gap:6px}
+body.st-shell .st-sport-metrics>div{min-width:0;overflow-wrap:anywhere}
+body.st-shell .st-strength-trends summary{min-height:44px}
