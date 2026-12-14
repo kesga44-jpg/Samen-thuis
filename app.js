@@ -7924,12 +7924,29 @@ document.addEventListener('click', event => {
     const condition = weatherCode25[now.weather_code] || 'Onbekend';
     const location = weatherLocation25();
     return `<section class="card weather-current25"><div class="card-head"><div><p class="eyebrow">${esc(location.place)}</p><h2>Weer</h2></div><button type="button" class="secondary" data-weather-refresh>↻ Vernieuwen</button></div><p class="weather-now"><strong>${Math.round(now.temperature_2m)}°C</strong> ${esc(condition)}</p><p class="muted">Voelt als ${Math.round(now.apparent_temperature)}° · wind ${Math.round(now.wind_speed_10m)} km/u · luchtvochtigheid ${Math.round(now.relative_humidity_2m)}%</p></section>
+      <section class="card"><h3>Kledingadvies</h3><div class="st-weather-metrics">${outfit(forecast).map(item=>`<div>${esc(item)}</div>`).join('')}</div></section>
+      <section class="card" data-weather-air25><h3>Luchtkwaliteit & pollen</h3><p class="muted">Gegevens laden…</p></section>
       ${chart25('Komende 7 dagen', dailyLabels, daily.temperature_2m_max, daily.temperature_2m_min, daily.precipitation_sum, 'Maximaal en minimaal temperatuurverloop met verwachte neerslag.')}
       ${chart25('Komende 24 uur', hourlyLabels, hourlyTemps, [], hourlyRain, 'Uurlijkse temperatuur en neerslag.')}
       <section class="card weather-days25"><div class="card-head"><h2>7-daagse verwachting</h2></div><ul class="weather-list25">${days}</ul></section>
       <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">LOCATIE</p><h2>Weerlocatie aanpassen</h2></div></div><form class="form-grid weather-location25" data-weather-location><label class="field">Plaats<input name="place" maxlength="80" value="${esc(location.place)}" required></label><label class="field">Breedtegraad<input name="lat" type="number" step="any" min="-90" max="90" value="${location.lat}" required></label><label class="field">Lengtegraad<input name="lon" type="number" step="any" min="-180" max="180" value="${location.lon}" required></label><div class="button-row"><button class="primary" type="submit">Locatie opslaan</button><button class="secondary" type="button" data-weather-geolocate>Mijn locatie</button></div></form><p class="small-note">Weergegevens worden lokaal 30 minuten gecachet. Locatie-instellingen worden met de bestaande appgegevens gesynchroniseerd.</p></section>
       <p class="small-note weather-cache-note25" data-weather-cache-note></p>
       <p class="small-note weather-attribution">Weerdata: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0).</p>`;
+  }
+
+  async function loadWeatherAir25(box, location) {
+    const target=box.querySelector('[data-weather-air25]');
+    if(!target)return;
+    try {
+      const url=new URL('https://air-quality-api.open-meteo.com/v1/air-quality');
+      url.search=new URLSearchParams({latitude:String(location.lat),longitude:String(location.lon),current:'european_aqi,pm2_5,pm10,grass_pollen,birch_pollen,alder_pollen,mugwort_pollen,ragweed_pollen',timezone:'Europe/Amsterdam'}).toString();
+      const response=await fetch(url);
+      if(!response.ok)throw Error('Air quality unavailable');
+      const c=(await response.json()).current||{};
+      if(!target.isConnected)return;
+      const val=(v,unit='')=>Number.isFinite(v)?v.toFixed(1)+' '+unit:'Niet beschikbaar';
+      target.innerHTML='<h3>Luchtkwaliteit & pollen</h3><div class="st-weather-metrics">'+[['Europese AQI',Number.isFinite(c.european_aqi)?Math.round(c.european_aqi)+' · '+aqiText24(c.european_aqi):'Niet beschikbaar'],['PM2.5',val(c.pm2_5,'µg/m³')],['PM10',val(c.pm10,'µg/m³')],...([['Gras',c.grass_pollen],['Berk',c.birch_pollen],['Els',c.alder_pollen],['Bijvoet',c.mugwort_pollen],['Ambrosia',c.ragweed_pollen]].map(([label,v])=>[label,val(v,'korrels/m³')]))].map(([label,value])=>'<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('')+'</div><p class="small-note">Bron: Open-Meteo (CC BY 4.0). Omgevingswaarden, geen persoonlijk medisch advies.</p>';
+    } catch (_) {if(target.isConnected)target.innerHTML='<h3>Luchtkwaliteit & pollen</h3><p class="muted">Tijdelijk niet beschikbaar. Vernieuw de weerpagina om opnieuw te proberen.</p>';}
   }
 
   async function loadWeatherPage25(force = false) {
@@ -7940,6 +7957,7 @@ document.addEventListener('click', event => {
       const result = await getForecast25(force);
       if (!box.isConnected) return;
       box.innerHTML = weatherMarkup25(result.data);
+      void loadWeatherAir25(box, weatherLocation25());
       const note = box.querySelector('[data-weather-cache-note]');
       if (note) note.textContent = `${result.stale ? 'Offline of tijdelijk niet bereikbaar · laatst opgeslagen verwachting' : 'Bijgewerkt'} · ${new Date(result.savedAt).toLocaleString('nl-NL')}`;
     } catch (error) {
