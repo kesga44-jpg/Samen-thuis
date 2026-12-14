@@ -1,0 +1,117 @@
+/* Premium shell: restrained, theme-aware, no new data or dependencies. */
+body.st-shell .topbar{border-bottom:0;box-shadow:none;padding-block-end:16px}
+body.st-shell .st-titles h1{font-size:clamp(1.65rem,6vw,2.25rem);font-weight:650;letter-spacing:-.045em}
+body.st-shell .st-searchbar{border-radius:10px;box-shadow:none}
+body.st-shell .st-tabs a{border-radius:8px;font-weight:600}
+body.st-shell .st-nav{border-top:1px solid var(--line);box-shadow:none;gap:2px}
+body.st-shell .st-nav a{border-radius:10px;font-weight:600;box-shadow:none}
+body.st-shell .st-nav a.active{box-shadow:none}
+body.st-shell .st-nav a.active .st-ico{color:inherit}
+body.st-shell .st-tile{min-height:96px;flex-direction:row;align-items:center;gap:12px;border-radius:var(--user-radius,12px);box-shadow:none}
+body.st-shell .st-tile-ico{flex:0 0 36px;width:36px;height:36px;border-radius:8px;background:transparent}
+body.st-shell .st-tile:hover{box-shadow:none;border-color:var(--st-accent)}
+body.st-shell .st-today-welcome{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;padding:24px;background:var(--paper);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+body.st-shell .st-today-welcome h2{font-size:clamp(1.6rem,5vw,2.4rem);line-height:1.12;letter-spacing:-.045em;color:var(--ink);-webkit-text-fill-color:var(--ink)}
+body.st-shell .st-today-welcome p{color:var(--ink);-webkit-text-fill-color:var(--ink)}
+body.st-shell .st-day-progress{display:grid;gap:10px;color:var(--ink)}
+body.st-shell .st-day-progress>div{display:flex;justify-content:space-between;gap:8px;font-size:.85rem}
+body.st-shell .st-day-progress progress{width:100%;height:7px;accent-color:var(--st-accent)}
+body.st-shell .st-today-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--user-radius,12px);overflow:hidden}
+body.st-shell .st-today-stats .st-metric{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:7px;padding:16px;border:0;border-radius:0;background:var(--paper);color:var(--ink);box-shadow:none;min-width:0}
+body.st-shell .st-metric strong{font-size:2rem;line-height:1;font-weight:600;letter-spacing:-.05em;font-variant-numeric:tabular-nums;color:var(--ink)}
+body.st-shell .st-metric>span{font-size:.85rem;font-weight:600;color:var(--ink)}
+body.st-shell .st-metric small{font-size:.75rem;color:var(--muted)}
+body.st-shell .st-metric:focus-visible{outline:2px solid var(--st-accent);outline-offset:-3px}
+body.st-shell .st-today-priorities>.card{box-shadow:none;padding:18px;border:1px solid var(--line)}
+body.st-shell .st-today-priorities .list-item{background:transparent;border-radius:0;border:0;border-bottom:1px solid var(--line);padding-block:12px}
+body.st-shell .st-today-priorities .list-item:last-child{border-bottom:0}
+@media(min-width:768px){body.st-shell .st-today-welcome{grid-template-columns:1.5fr 1fr;align-items:center}body.st-shell .st-today-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:767px){body.st-shell .st-nav a{height:56px;min-height:56px}body.st-shell .st-tile{min-height:84px;padding:12px}body.st-shell .st-tile-text small{font-size:.75rem}}
+@media(max-width:420px){body.st-shell .st-tiles{grid-template-columns:1fr}}
+
+/* Premium 02: calendar overview and chronological day sections. */
+body.st-shell .st-agenda-overview{box-shadow:none;padding:18px;margin-block:12px}
+body.st-shell .st-agenda-count{font-size:.85rem;color:var(--muted)}
+body.st-shell .st-agenda-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+body.st-shell .st-agenda-day{display:grid;justify-items:center;gap:4px;padding:8px 0;min-width:0;min-height:76px;border:1px solid transparent;background:transparent;color:var(--ink);border-radius:8px;box-shadow:none}
+body.st-shell .st-agenda-day span,body.st-shell .st-agenda-day small{font-size:.72rem;color:var(--muted)}
+body.st-shell .st-agenda-day.is-today{border-color:var(--st-accent);background:color-mix(in srgb,var(--st-accent) 9%,var(--paper))}
+body.st-shell .st-planning-week .day{scroll-margin-top:110px;box-shadow:none}
+body.st-shell .st-planning-week .calendar-event{border-radius:6px;box-shadow:none}
+@media(max-width:767px){body.st-shell .st-planning-week .day{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:start}body.st-shell .st-planning-week .day-name{grid-column:1;grid-row:1}body.st-shell .st-planning-week .day-date{grid-column:1;grid-row:2}body.st-shell .st-planning-week .calendar-event,body.st-shell .st-planning-week .day-empty{grid-column:2}body.st-shell .st-planning-week .calendar-event:first-of-type{grid-row:1 / span 2}}
+
+/* Premium 03: household command centre. */
+body.st-shell .st-routines-board{background:var(--paper);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+body.st-shell .st-household-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-block:18px}
+body.st-shell .st-household-person{display:grid;gap:8px;min-width:0;padding:12px;background:var(--paper);color:var(--ink)}
+body.st-shell .st-household-person>span{font-size:.85rem;font-weight:600;overflow-wrap:anywhere}
+body.st-shell .st-household-person strong{font-size:1.6rem;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+body.st-shell .st-household-person small{font-size:.72rem;color:var(--muted);font-weight:400}
+body.st-shell .st-household-person progress{width:100%;height:6px;accent-color:var(--st-accent)}
+body.st-shell .st-routines-board .household-day{box-shadow:none;border-radius:10px;background:var(--paper);color:var(--ink)}
+body.st-shell .st-routines-board .chore-chip{border-radius:0;box-shadow:none;border:0;border-bottom:1px solid var(--line);background:transparent;padding-block:10px}
+body.st-shell .st-routines-board .chore-chip:last-child{border-bottom:0}
+body.st-shell .st-routines-templates>.card{box-shadow:none}
+
+/* Premium 04: food planning and shopping. */
+body.st-shell .st-food-summary{display:grid;gap:14px;box-shadow:none;padding:20px;margin-block-end:16px}
+body.st-shell .st-food-summary h2{font-size:clamp(1.3rem,4vw,1.8rem);letter-spacing:-.035em;margin-block:4px}
+body.st-shell .st-food-summary progress{width:100%;height:7px;accent-color:var(--st-accent)}
+body.st-shell .st-meal-week .day,body.st-shell .grocery-groups>.card{box-shadow:none;border-radius:var(--user-radius,12px)}
+body.st-shell .grocery-groups .list-item{border-radius:0;box-shadow:none;border:0;border-bottom:1px solid var(--line);background:transparent;padding-block:12px}
+body.st-shell .grocery-groups .list-item:last-child{border-bottom:0}
+body.st-shell .st-meal-week .meal{border-radius:6px;box-shadow:none}
+
+/* Premium 05: finance and remaining inventory refinement. */
+body.st-shell .st-stock-item{box-shadow:none;padding:16px}
+body.st-shell .st-stock-item h2{font-size:1.05rem}
+body.st-shell .st-stock-item .stock-controls{gap:8px}
+body.st-shell .fin-shell,body.st-shell .budget23{font-variant-numeric:tabular-nums}
+body.st-shell .fin-card,body.st-shell .budget23 .goal-card23,body.st-shell .budget23 .budget-sheet23{box-shadow:none;border-radius:var(--user-radius,12px)}
+body.st-shell .fin-card h3{font-size:1rem;font-weight:650;letter-spacing:-.02em}
+body.st-shell .fin-income b,body.st-shell .fin-remainder-card b{font-size:clamp(1.7rem,5vw,2.5rem);font-weight:600;letter-spacing:-.045em;overflow-wrap:anywhere}
+body.st-shell .fin-remainder-card{border:1px solid var(--st-accent);background:color-mix(in srgb,var(--st-accent) 6%,var(--paper));color:var(--ink)}
+body.st-shell .fin-row{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0}
+body.st-shell .fin-row:last-child{border-bottom:0}
+body.st-shell .fin-status{border-width:1px;border-radius:10px}
+body.st-shell .fin-table th,body.st-shell .fin-table td{padding-block:12px}
+body.st-shell .fin-table td:not(:first-child){font-variant-numeric:tabular-nums}
+body.st-shell .budget23 .kpis23{gap:8px}
+@media(max-width:767px){body.st-shell .st-stock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.st-shell .st-stock-item .stock-controls button{min-width:44px;min-height:44px}body.st-shell .st-stock-item .stock-controls{flex-wrap:wrap}}
+
+/* Premium 06: goals and rewards without decorative gamification. */
+body.st-shell .st26-page .st26-hero{background:var(--paper);color:var(--ink);border:1px solid var(--line);box-shadow:none;border-radius:var(--user-radius,12px)}
+body.st-shell .st26-page .st26-balance{background:color-mix(in srgb,var(--st-accent) 8%,var(--paper));color:var(--ink);border:1px solid var(--line);border-radius:10px}
+body.st-shell .st26-page .st26-balance strong{font-size:clamp(1.6rem,5vw,2.4rem);font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+body.st-shell .st26-page .st26-card,body.st-shell .st26-page .st26-form{background:var(--paper);color:var(--ink);border:1px solid var(--line);box-shadow:none;border-radius:var(--user-radius,12px)}
+body.st-shell .st26-page .st26-progress{background:var(--line);height:6px}
+body.st-shell .st26-page .st26-progress span{background:var(--st-accent,var(--blue))}
+body.st-shell .st26-page .st26-stats{font-variant-numeric:tabular-nums;gap:8px 16px}
+body.st-shell .st26-page .st26-history>div{border-bottom:1px solid var(--line);padding-block:12px}
+body.st-shell .st26-page .st26-tag{letter-spacing:.035em;font-weight:600}
+
+/* Premium 07: travel, home and shared ideas. */
+body.st-shell .trip-folder,body.st-shell .trip-subfolder,body.st-shell .st-home-grid>.card,body.st-shell .idea-grid>.idea,body.st-shell .big-choice{box-shadow:none;border:1px solid var(--line);border-radius:var(--user-radius,12px);background:var(--paper);color:var(--ink)}
+body.st-shell .trip-folder-head h2{font-size:clamp(1.3rem,4vw,1.8rem);letter-spacing:-.035em}
+body.st-shell .st-trip-progress{display:grid;gap:8px;margin-block:16px;font-size:.85rem;color:var(--ink)}
+body.st-shell .st-trip-progress progress{width:100%;height:6px;accent-color:var(--st-accent,var(--blue))}
+body.st-shell .trip-subfolder .list-item,body.st-shell .st-home-grid .list-item{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding-block:12px;box-shadow:none}
+body.st-shell .trip-subfolder .list-item:last-child,body.st-shell .st-home-grid .list-item:last-child{border-bottom:0}
+body.st-shell .idea-grid .idea .icon{font-size:1.35rem;background:transparent;box-shadow:none}
+
+/* Premium 08: tablet and desktop workspace. */
+@media(min-width:768px){body.st-shell .st-nav{border-top:0;border-inline-end:1px solid var(--line);box-shadow:none}body.st-shell .st-nav a{min-height:60px}body.st-shell #view,body.st-shell #stHub,body.st-shell .st-crumbs{max-width:1440px;width:100%;box-sizing:border-box}body.st-shell .st-today-priorities{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}body.st-shell .st-today-priorities>.card{min-width:0}body.st-shell .st-tabs{flex-wrap:wrap}body.st-shell .st-tile{min-height:88px}}
+@media(min-width:1180px){body.st-shell{--st-rail-width:248px}body.st-shell .st-nav{padding:24px 16px;gap:6px}body.st-shell .st-nav::before{content:'Samen Thuis';font-size:1.15rem;font-weight:650;letter-spacing:-.035em;color:var(--st-nav-text);padding:12px 16px 28px}body.st-shell .st-nav a{min-height:48px;height:48px}body.st-shell .st-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}body.st-shell .st-today-welcome{padding:32px}body.st-shell .st-today-priorities{gap:20px}body.st-shell .st-planning-week,body.st-shell .st-meal-week,body.st-shell .st-routines-board .household-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}body.st-shell .st-planning-week .day,body.st-shell .st-meal-week .day,body.st-shell .st-routines-board .household-day{width:auto;min-width:0;overflow-wrap:anywhere}}
+@media(min-width:1600px){body.st-shell .st-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Premium 09: interaction polish, respecting motion preferences. */
+body.st-shell :is(.st-metric,.st-agenda-day,.st-tile,.st-nav a){transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+@media(hover:hover){body.st-shell :is(.st-metric,.st-agenda-day):hover{background:color-mix(in srgb,var(--st-accent,var(--blue)) 7%,var(--paper))}body.st-shell .st-tile:hover{transform:none}}
+body.st-shell :is(.st-metric,.st-agenda-day,.st-tile):active{transform:none;opacity:.86}
+body.st-shell :is(.st-metric,.st-agenda-day,.st-tile,.st-nav a):focus-visible{outline:2px solid var(--st-focus,var(--st-accent,var(--blue)));outline-offset:-3px}
+body.st-shell :is(.st-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress{appearance:none;border:0;border-radius:4px;background:var(--line);overflow:hidden}
+body.st-shell :is(.st-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress::-webkit-progress-bar{background:var(--line);border-radius:4px}
+body.st-shell :is(.st-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress::-webkit-progress-value{background:var(--st-accent,var(--blue));border-radius:4px}
+body.st-shell :is(.st-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress::-moz-progress-bar{background:var(--st-accent,var(--blue));border-radius:4px}
+@media(prefers-reduced-motion:reduce){body.st-shell :is(.st-metric,.st-agenda-day,.st-tile,.st-nav a){transition:none;animation:none}}
+:root[data-animations="off"] body.st-shell :is(.st-metric,.st-agenda-day,.st-tile,.st-nav a){transition:none;animation:none}

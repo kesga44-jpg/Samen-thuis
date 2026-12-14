@@ -83,6 +83,24 @@ for (const width of [375, 768, 1280]) {
 
   await page.goto(base + '#/today'); await page.waitForTimeout(500);
   if (shots) await page.screenshot({ path: path.join(shots, `vandaag-${width}.png`), fullPage: false });
+  check(`${width}px: premium stylesheet loaded`, await page.evaluate(() => [...document.styleSheets].some(s => s.href?.includes('css/premium.css?v=2'))));
+  check(`${width}px: dashboard progress present`, await page.locator('.st-day-progress progress').count() === 1);
+  check(`${width}px: four actionable dashboard metrics`, await page.locator('.st-today-stats button[data-view]').count() === 4);
+  await page.locator('.st-metric[data-view="chores"]').click();
+  await page.waitForTimeout(300);
+  check(`${width}px: dashboard metric opens routines`, await page.locator('.st-routines-board').isVisible());
+  await page.goto(base + '#/today'); await page.waitForTimeout(300);
+  check(`${width}px: date retained`, await page.locator('.st-today-date').count() === 1);
+  await page.locator('.st-metric[data-view="planning"]').click(); await page.waitForTimeout(300);
+  check(`${width}px: seven agenda day controls`, await page.locator('[data-agenda-jump]').count() === 7);
+  await page.locator('[data-agenda-jump]').first().click();
+  await page.goto(base + '#/today'); await page.waitForTimeout(300);
+  await page.locator('.st-metric[data-view="chores"]').click(); await page.waitForTimeout(300);
+  check(`${width}px: three household progress panels`, await page.locator('.st-household-person progress').count() === 3);
+  await page.goto(base + '#/today'); await page.waitForTimeout(300);
+  await page.locator('.st-metric[data-view="groceries"]').click(); await page.waitForTimeout(300);
+  check(`${width}px: grocery progress`, await page.locator('.st-food-summary progress').count() === 1);
+  await page.goto(base + '#/today'); await page.waitForTimeout(300);
   const quote = await page.locator('.quote-card').count() ? await page.locator('.quote-card').innerText() : '';
   check(`${width}px: BrainyQuote RSS wordt in de productiekaart getoond`, /Stay curious & kind\./.test(quote) && /Jane Doe/.test(quote));
   check(`${width}px: quote heeft een bronlink en geen geïnjecteerde HTML`, await page.locator('.quote-card a[href="https://www.brainyquote.com/link/quotebr.rss"]').count() === 1 && await page.locator('.quote-card img, .quote-card script').count() === 0 && !(await page.evaluate(() => window.__brainyQuoteXss)));

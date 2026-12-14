@@ -169,8 +169,8 @@
     return `<article class="st26-card">
       <div class="st26-cardhead"><div><span class="st26-tag">${esc(c.category)}</span><h3>${esc(c.title)}</h3><p>${esc(c.person)} · ${esc(c.frequency)} · ${c.points} punten per keer</p></div><button type="button" data-st26-edit="${esc(c.id)}" aria-label="Challenge bewerken">Bewerk</button></div>
       ${c.description?`<p>${esc(c.description)}</p>`:''}
-      <div class="st26-stats"><span>🔥 ${streak} ${streak===1?'dag':'dagen'} streak</span><span>✓ ${(c.checkins||[]).length}/${c.target} keer</span><span>★ ${total} punten verdiend</span></div>
-      <div class="st26-progress"><span style="width:${pct}%"></span></div>
+      <div class="st26-stats"><span>${streak} ${streak===1?'dag':'dagen'} streak</span><span>✓ ${(c.checkins||[]).length}/${c.target} keer</span><span>${total} punten verdiend</span></div>
+      <div class="st26-progress" role="progressbar" aria-label="Challengevoortgang" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
       <div class="st26-actions"><button type="button" class="st26-primary" data-st26-check="${esc(c.id)}" ${done?'disabled':''}>${done?'Vandaag afgevinkt':'✓ Challenge afvinken'} ${done?'':'(+'+c.points+')'}</button><button type="button" data-st26-delete="${esc(c.id)}">Verwijderen</button></div>
     </article>`;
   }
@@ -226,7 +226,7 @@
     const earned = state.ledger.filter(x=>x.kind==='verdiend').reduce((n,x)=>n+x.points,0);
     const spent = Math.abs(state.ledger.filter(x=>x.kind==='ingewisseld').reduce((n,x)=>n+x.points,0));
     view.innerHTML = `<section class="st26-page">
-      <header class="st26-hero"><div><p class="st26-eyebrow">SAMEN THUIS · SPELEN & GROEIEN</p><h1>Challenges & beloningen</h1><p>Niet alleen het huishouden: sporten, wandelen, lezen, leren, gezonde gewoontes en challenges voor elkaar.</p></div><div class="st26-balance"><small>JULLIE PUNTENPOT</small><strong>${balance()} ★</strong><span>Verdiend ${earned} · Ingewisseld ${spent}</span></div></header>
+      <header class="st26-hero"><div><p class="st26-eyebrow">SAMEN THUIS · DOELEN & VOORTGANG</p><h1>Challenges & beloningen</h1><p>Niet alleen het huishouden: sporten, wandelen, lezen, leren, gezonde gewoontes en challenges voor elkaar.</p></div><div class="st26-balance"><small>JULLIE PUNTENPOT</small><strong>${balance()} punten</strong><span>Verdiend ${earned} · Ingewisseld ${spent}</span></div></header>
       <div class="st26-tabs"><button type="button" data-st26-tab="challenges" class="is-active">Challenges & streaks</button><button type="button" data-st26-tab="duels">Elkaar uitdagen</button><button type="button" data-st26-tab="activities">Samen doen</button><button type="button" data-st26-tab="rewards">Beloningen</button><button type="button" data-st26-tab="history">Puntenhistorie</button></div>
       <div data-st26-panel="challenges">
         <form class="st26-form" data-st26-challenge-form>
@@ -269,12 +269,12 @@
           <div class="st26-grid"><label>Kosten in punten<input name="rewardCost" type="number" min="1" value="100" required></label><label>Notitie (optioneel)<input name="rewardNote" placeholder="Afspraken of budget"></label></div><label><input name="rewardJoint" type="checkbox"> Gezamenlijke beloning (ieder bevestigt een eigen bijdrage)</label>
           <button class="st26-primary" type="submit">Beloning toevoegen</button>
         </form>
-        <div class="st26-rewards">${state.rewards.filter(r=>r.active!==false).map(r=>`<article class="st26-card st26-reward"><div><span class="st26-tag">${r.joint?'GEZAMENLIJK':'BELONING'}</span><h3>${esc(r.title)}</h3><p>${esc(r.note||'Een beloning die jullie zelf afspreken.')}</p><strong>★ ${r.cost} punten totaal${r.joint?' · bijdragen apart bevestigen':''}</strong></div><div class="st26-actions"><button type="button" class="st26-primary" data-st26-redeem="${esc(r.id)}" ${balance()<r.cost?'disabled':''}>Inwisselen</button><button type="button" data-st26-delreward="${esc(r.id)}">Verwijderen</button></div></article>`).join('')}</div>
+        <div class="st26-rewards">${state.rewards.filter(r=>r.active!==false).map(r=>`<article class="st26-card st26-reward"><div><span class="st26-tag">${r.joint?'GEZAMENLIJK':'BELONING'}</span><h3>${esc(r.title)}</h3><p>${esc(r.note||'Een beloning die jullie zelf afspreken.')}</p><strong>${r.cost} punten totaal${r.joint?' · bijdragen apart bevestigen':''}</strong></div><div class="st26-actions"><button type="button" class="st26-primary" data-st26-redeem="${esc(r.id)}" ${balance()<r.cost?'disabled':''}>Inwisselen</button><button type="button" data-st26-delreward="${esc(r.id)}">Verwijderen</button></div></article>`).join('')}</div>
         <h2>Ingewisselde beloningen</h2><div class="st26-list">${state.redemptions.length?state.redemptions.map(redemptionCard).join(''):'<div class="st26-empty">Nog geen ingewisselde beloningen.</div>'}</div>
         <p class="st26-note">Tip: spreek samen af wat een beloning betekent en houd eventuele kosten binnen jullie eigen budget.</p>
       </div>
       <div data-st26-panel="history" hidden>
-        <div class="st26-card"><h2>Puntenhistorie</h2>${state.ledger.length?`<div class="st26-history">${state.ledger.map(x=>`<div><span><b>${esc(x.title)}</b><small>${esc(x.date)} · ${esc(x.kind)}${x.person?` · ${esc(x.person)}`:''}</small></span><strong class="${x.points<0?'st26-negative':'st26-positive'}">${x.points>0?'+':''}${x.points} ★</strong></div>`).join('')}</div>`:'<p>Nog geen puntenbewegingen.</p>'}</div>
+        <div class="st26-card"><h2>Puntenhistorie</h2>${state.ledger.length?`<div class="st26-history">${state.ledger.map(x=>`<div><span><b>${esc(x.title)}</b><small>${esc(x.date)} · ${esc(x.kind)}${x.person?` · ${esc(x.person)}`:''}</small></span><strong class="${x.points<0?'st26-negative':'st26-positive'}">${x.points>0?'+':''}${x.points} punten</strong></div>`).join('')}</div>`:'<p>Nog geen puntenbewegingen.</p>'}</div>
       </div>
       <p class="st26-note">Bestaande punten blijven behouden. Uitdagingen, activiteiten en inwisselingen vragen bevestiging; puntenwijzigingen worden als afzonderlijke ledgerregels bewaard. ${window.__ST_V26_INTEGRATED__?'De gegevens gebruiken de bestaande back-up en versleutelde huishoudsynchronisatie.':'Deze uitbreiding bewaart haar gegevens apart.'}</p>
     </section>`;
