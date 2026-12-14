@@ -454,3 +454,18 @@ html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page button:not(.i
 body.st-shell .st-metric strong{font-variant-numeric:tabular-nums}
 body.st-shell .st-metric{min-height:88px}
 }
+
+/* Actual enhanced dashboard (v18), not the hidden base welcome. */
+body.st-shell.st-glass20 .dash18 .dh18{padding:12px 0;background:none!important;box-shadow:none;border:0}
+html[data-theme20] body.st-shell.st-glass20 .dash18 .dh18 h2{color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;font-size:clamp(1.5rem,5.8vw,2.4rem);line-height:1.15;letter-spacing:-.04em}
+html[data-theme20] body.st-shell.st-glass20 .dash18 .dh18 p{color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important}
+@media(max-width:767px){
+body.st-shell.st-glass20 .dash18 .dg18{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+html[data-theme20] body.st-shell.st-glass20 .dash18 :is(.today18,.agenda18,.outfit18){background:var(--paper)!important;border:1px solid var(--line)!important;box-shadow:none!important;border-radius:var(--user-radius,12px);padding:14px;color:var(--ink)!important}
+html[data-theme20] body.st-shell.st-glass20 .dash18 :is(.ct18,.ar18,.meal18) :is(strong,span,time,small){color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
+html[data-theme20] body.st-shell.st-glass20 .dash18 .stats18 button{background:var(--paper)!important;color:var(--ink)!important;border:1px solid var(--line);box-shadow:none;min-height:64px}
+html[data-theme20] body.st-shell.st-glass20 .dash18 .stats18 button :is(b,small){color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
+html[data-theme20] body.st-shell.st-glass20 .dash18 .meal18{background:var(--paper)!important;color:var(--ink)!important;border-top:1px solid var(--line);border-radius:0}
+body.st-shell .dash18 .ar18{border-bottom:1px solid var(--line);padding-block:10px}
+body.st-shell .dash18 .ar18:last-child{border-bottom:0}
+}
