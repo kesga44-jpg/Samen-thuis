@@ -1,4 +1,4 @@
-// Optionele browsertest (Playwright, niet in CI): laadt de app lokaal op 375, 768 en 1280 px, zonder internet.
+// Browsertest (Playwright, ook in CI): laadt de app lokaal op 375, 768 en 1280 px, zonder internet.
 // Gebruik: npx playwright install chromium (eenmalig), daarna: node e2e/smoke.mjs   (start zelf een lokale server)
 // Controleert: geen JavaScript-fouten, navigatie naar Voeding en subpagina's, product handmatig opslaan,
 // recept importeren met voorbeeld, opslag in samenThuisDataV2, en offline herladen via de service worker.
@@ -51,6 +51,12 @@ for (const width of [375, 768, 1280]) {
   await page.goto(base, { waitUntil: 'load' });
   await page.waitForTimeout(800);
   check(`${width}px: app start zonder JS-fouten`, errors.length === 0, errors.slice(0, 3).join(' | '));
+
+  await page.locator('#stNav a').first().waitFor({state:'visible'});
+  const legacyNav = page.locator('body.st-shell :is(.sidebar,.mobile-nav,.bottom-nav,.mobile-nav23,.mobile-nav-scroll23,#mobileNav23,.dock21,.dock219,#dock21,#dock219,#sheet21,.legacy-mobile23,.old21,[data-v19-moremenu]):visible');
+  check(`${width}px: oude navigatie blijft onzichtbaar`, await legacyNav.count() === 0);
+  check(`${width}px: één actieve navigatieschil`, await page.locator('#stNav:visible').count() === 1);
+
 
   await page.goto(base + '#/voeding', { waitUntil: 'load' });
   await page.waitForTimeout(500);
