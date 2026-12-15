@@ -75,5 +75,11 @@ function mergeStates(left,right) {
   }
   return restoreState({...a,events:[...events.values()].sort((x,y)=>x.id.localeCompare(y.id))});
 }
-return {project,buildEvent,restoreState,appendEvent,mergeStates};
+function previewReceipt(grocery, stock, quantity) {
+  if (!grocery || !grocery.done || grocery.stockReceipt || !stock || !Number.isFinite(quantity) || quantity<=0) throw new Error('Invalid receipt');
+  const baseline=[{id:stock.id,unit:stock.unit,amount:Number(stock.amount)}];
+  const event=buildEvent('receipt',grocery.id,[{stockId:stock.id,unit:stock.unit,delta:quantity}]);
+  return {event,amount:project(baseline,[event])[0].amount};
+}
+return {project,buildEvent,restoreState,appendEvent,mergeStates,previewReceipt};
 });
