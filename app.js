@@ -5380,14 +5380,7 @@ console.info('Samen Thuis update 16.0 geladen');
 
   // ---- SCROLL PRESERVATION ----
   let lastRenderedPage16=null;
-  let savedPage16=null;
-  let savedY16=0;
   let restoreToken16=0;
-
-  function captureScroll16() {
-    savedPage16=current;
-    savedY16=window.scrollY || document.documentElement.scrollTop || 0;
-  }
 
   function restoreScroll16(page,y) {
     const token=++restoreToken16;
@@ -5412,21 +5405,11 @@ console.info('Samen Thuis update 16.0 geladen');
     if(samePage && y>0) restoreScroll16(page,y);
   };
 
-  // Capture before interactions that commonly re-render the same page:
-  // edit/delete/complete/import/save/bulk controls.
-  document.addEventListener('pointerdown',e=>{
-    const actionable=e.target.closest(
-      'button, input[type="checkbox"], select, [data-edit], [data-delete], [data-action], [data-v13-card], [data-v14-card], [data-v15-distribute], [data-v15-price-commit], [data-v16-done]'
-    );
-    if(actionable) captureScroll16();
-  },true);
-
   document.addEventListener('click',e=>{
     const done=e.target.closest('[data-v16-done]');
     if(done) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      captureScroll16();
       toggleChoreOccurrence(done.dataset.v16Done,today16());
       return;
     }
