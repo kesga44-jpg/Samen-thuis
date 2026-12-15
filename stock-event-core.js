@@ -92,5 +92,13 @@ function previewMeal(meal, stock, changes) {
   const event=buildEvent('meal',meal.id,deltas);
   return {event,stock:project(baseline,[event])};
 }
-return {project,buildEvent,restoreState,appendEvent,mergeStates,previewReceipt,previewMeal};
+function previewManual(operationId,stock,targetAmount) {
+  if(!stock || !Number.isFinite(stock.amount) || !Number.isFinite(targetAmount) || targetAmount<0) throw new Error('Invalid correction');
+  const before=ticks(stock.amount), after=ticks(targetAmount);
+  if(before<0n) throw new Error('Invalid correction');
+  if(before===after) return {event:null,amount:stock.amount};
+  const event=buildEvent('manual',operationId,[{stockId:stock.id,unit:stock.unit,delta:Number(after-before)/SCALE}]);
+  return {event,amount:project([stock],[event])[0].amount};
+}
+return {project,buildEvent,restoreState,appendEvent,mergeStates,previewReceipt,previewMeal,previewManual};
 });
