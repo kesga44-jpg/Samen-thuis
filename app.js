@@ -6702,7 +6702,26 @@ document.addEventListener('click', event => {
     return `<section class="dashboard-page-widget25 card" data-widget18="${id}"><div><p class="eyebrow">${esc(eyebrow)}</p><h3>${esc(title)}</h3>${list}</div><a class="secondary" href="#/${page}" data-v19-go="${page}" aria-label="Open ${esc(title)}">Open →</a></section>`;
   }
 
+  function integrationDashboard25() {
+    const today = todayISO();
+    const ledger = data.budgetV23?.financialLedger;
+    const expenses = Array.isArray(ledger?.expenses) ? ledger.expenses : [];
+    const open = data.groceries.filter(g => !g.done);
+    const low = data.stock.filter(s => Number(s.amount)<=Number(s.min) && !open.some(g=>normalizeProductKey(g.title)===normalizeProductKey(s.title)));
+    const fuel = (data.fuelEntries || []).filter(f => Number(f.total)>0 && !expenses.some(e=>e.externalId==='fuel:'+f.id));
+    const trips = (data.tripFolders || []).filter(f=>f.startDate>=today && !(data.budgetV23?.goals || []).some(g=>g.tripFolderId===f.id));
+    const home = data.home.filter(h=>['Onderhoud','Klus'].includes(h.category)&&h.due&&h.due<=today&&!data.chores.some(c=>c.homeItemId===h.id));
+    const rows = [
+      ['stock',low.length,'Voorraad bijna op, nog niet op boodschappenlijst'],
+      ['auto24',fuel.length,'Tankbeurten zonder gekoppelde boeking'],
+      ['trips',trips.length,'Komende reizen zonder gekoppeld spaardoel'],
+      ['home',home.length,'Woningklussen met verstreken of huidige datum zonder gekoppelde taak']
+    ].filter(row=>row[1]>0);
+    return `<section class="dashboard-page-widget25 card" data-widget18="integration"><div><p class="eyebrow">SAMENHANG</p><h3>Aandachtspunten</h3>${rows.length?rows.map(([page,count,label])=>`<div class="list-item"><div class="item-main"><strong>${count}</strong><small>${esc(label)}</small></div><a class="secondary" href="#/${page}" data-v19-go="${page}">Open</a></div>`).join(''):'<p>Geen aandachtspunten voor deze koppelingen.</p>'}<p class="muted">Een ontbrekende koppeling betekent niet dat een uitgave of taak nog niet is verwerkt.</p></div></section>`;
+  }
+
   const dashboardBuilders25 = {
+    integration: integrationDashboard25,
     quote: () => `<div class="dashboard-quote25" data-widget18="quote">${renderQuote()}</div>`,
     chalkboard: () => chalkboardMarkup25(),
     budget: () => dashboardCard25('budget', 'BUDGET', 'Budgetoverzicht', data.budgetV23?.financialLedger
