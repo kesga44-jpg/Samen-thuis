@@ -614,6 +614,7 @@ let addMode = 'item';
 
 const sections = {
   today: { label: 'Dashboard', icon: '⌂' },
+  attention: { label: 'Aandachtspunten', icon: '!' },
   planning: { label: 'Agenda', icon: '▦' },
   meals: { label: 'Weekmenu', icon: '♨' },
   groceries: { label: 'Boodschappen', icon: '✓' },
@@ -6692,7 +6693,7 @@ document.addEventListener('click', event => {
     return `<section class="dashboard-page-widget25 card" data-widget18="${id}"><div><p class="eyebrow">${esc(eyebrow)}</p><h3>${esc(title)}</h3>${list}</div><a class="secondary" href="#/${page}" data-v19-go="${page}" aria-label="Open ${esc(title)}">Open →</a></section>`;
   }
 
-  function integrationDashboard25() {
+  function integrationDashboard25(detail = false) {
     const today = todayISO();
     const ledger = data.budgetV23?.financialLedger;
     const expenses = Array.isArray(ledger?.expenses) ? ledger.expenses : [];
@@ -6707,7 +6708,19 @@ document.addEventListener('click', event => {
       ['trips',trips.length,'Komende reizen zonder gekoppeld spaardoel'],
       ['home',home.length,'Woningklussen met verstreken of huidige datum zonder gekoppelde taak']
     ].filter(row=>row[1]>0);
-    return `<section class="dashboard-page-widget25 card" data-widget18="integration"><div><p class="eyebrow">SAMENHANG</p><h3>Aandachtspunten</h3>${rows.length?rows.map(([page,count,label])=>`<div class="list-item"><div class="item-main"><strong>${count}</strong><small>${esc(label)}</small></div><a class="secondary" href="#/${page}" data-v19-go="${page}">Open</a></div>`).join(''):'<p>Geen aandachtspunten voor deze koppelingen.</p>'}<p class="muted">Een ontbrekende koppeling betekent niet dat een uitgave of taak nog niet is verwerkt.</p></div></section>`;
+    const count = rows.reduce((sum, row) => sum + row[1], 0);
+    if (!detail) return `<section class="dashboard-page-widget25 card" data-widget18="integration">
+      <div><p class="eyebrow">SAMENHANG</p><h3>Aandachtspunten</h3>
+      <p>${count ? rows.map(([page,n]) => esc(sections[page].label) + ' (' + n + ')').join(' · ') : 'Geen openstaande aandachtspunten.'}</p></div>
+      <a class="secondary" href="#/attention">Bekijk overzicht</a></section>`;
+    return `<section class="card st-attention"><p class="eyebrow">Samenhang</p>
+      <h2>${count === 1 ? '1 aandachtspunt' : count + ' aandachtspunten'}</h2>
+      ${rows.map(([page,n,label]) => `<div class="st-attention-row">
+        <div><strong>${esc(sections[page].label)} (${n})</strong><p>${esc(label)}</p></div>
+        <a class="secondary" href="#/${page}" aria-label="Open ${esc(sections[page].label)}">Open</a>
+      </div>`).join('')}
+      <p class="muted">${count ? 'Controleer eerst of de uitgave of taak al is verwerkt.' : 'Alles is bijgewerkt. Er zijn geen openstaande aandachtspunten.'}</p>
+    </section>`;
   }
 
   const dashboardBuilders25 = {
@@ -8697,6 +8710,11 @@ document.addEventListener('click', event => {
   });
 
   function render25(...args) {
+    if (current === 'attention') {
+      document.querySelector('#view').innerHTML = integrationDashboard25(true);
+      updateSyncBadge();
+      return;
+    }
     if (current === 'tasks' || current === 'programs') {
       document.querySelector('#view').innerHTML = (current === 'tasks' ? planningModuleNav('tasks') : activitiesModuleNav('programs')) + renderCollection25(current);
       document.querySelector('#pageTitle').textContent = sections[current].label;

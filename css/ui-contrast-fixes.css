@@ -587,3 +587,30 @@ body.st-shell #view .st-dashboard-meal-link{min-height:var(--st-control-min);ali
 body.st-shell #view .meal18{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 body.st-shell #view :is(.st-mobile-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress{height:var(--st-progress-height);max-width:100%}
 body.st-shell #view .stats18 button{min-height:var(--st-control-min);overflow-wrap:anywhere}
+
+/* Vandaag: keep action widths independent of the text column. */
+body.st-shell #stCrumbs .st-module-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 }
+body.st-shell #stCrumbs .st-module-nav button { min-width:0; min-height:44px; padding-inline:6px; white-space:normal }
+body.st-shell .dashboard-page-widget25 > div { min-width:0; width:100% }
+body.st-shell .st-attention-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding-block:16px; border-bottom:1px solid var(--line) }
+body.st-shell .st-attention-row p { margin:4px 0 0; line-height:1.5 }
+body.st-shell .st-attention-row a.secondary,
+body.st-shell [data-widget18="integration"] a.secondary { display:flex; align-items:center; justify-content:center; min-height:44px; padding:8px 16px; text-decoration:none; border-radius:999px }
+@media(max-width:600px){
+  body.st-shell #stCrumbs .st-module-nav { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  body.st-shell #stCrumbs .st-module-nav button:last-child { grid-column:1/-1 }
+  body.st-shell .st-attention-row { grid-template-columns:minmax(0,1fr) }
+  body.st-shell [data-widget18="integration"] { flex-direction:column; align-items:stretch }
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell .st26-page .st26-balance small,
+html:root[data-theme20="dark"] body.st-glass20.st-shell :is(.st-attention-row,[data-widget18="integration"]) a.secondary { -webkit-text-fill-color:#f1f5ff!important; color:#f1f5ff!important; opacity:1!important }
+html:root[data-theme20="dark"] body.st-glass20.st-shell #view .st-attention :is(p:not(.eyebrow),h2,strong),
+html:root[data-theme20="dark"] body.st-glass20.st-shell #stCrumbs .st-module-nav button.secondary {
+  color:#e1e9f5!important; -webkit-text-fill-color:currentColor!important;
+}
+html:root[data-theme20="dark"] body.st-glass20.st-shell:has(#view .st-attention) #pageTitle {
+  color:#f1f5ff!important; -webkit-text-fill-color:currentColor!important;
+}
+@media(max-width:370px){
+  body.st-shell:has(#view .st-attention) #pageTitle { font-size:clamp(1rem,5.5vw,1.25rem)!important }
+}

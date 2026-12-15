@@ -90,6 +90,34 @@ for (const width of [375, 768, 1280]) {
   if (shots) await page.screenshot({ path: path.join(shots, `voeding-${width}.png`), fullPage: false });
 
   await page.goto(base + '#/today'); await page.waitForTimeout(500);
+  const todayNav = page.locator('#stCrumbs .st-module-nav');
+  check(`${width}px: drie knoppen onder Vandaag`, await todayNav.locator('button').count() === 3);
+  await todayNav.locator('[data-view="attention"]').click();
+  await page.locator('.st-attention').waitFor();
+  check(`${width}px: actieve detailpagina`, page.url().endsWith('#/attention') &&
+    await todayNav.locator('[aria-current="page"]').innerText() === 'Aandachtspunten');
+  await page.reload();
+  await page.locator('.st-attention').waitFor();
+  // Render an isolated low-stock item even when the demo trip is in the past.
+  await page.evaluate(() => {
+    const original = data.stock;
+    try {
+      data.stock = [{id:'qa-stock',title:'QA melk',amount:0,min:2}];
+      render();
+    } finally { data.stock = original; }
+  });
+  const rows = page.locator('.st-attention-row');
+  check(`${width}px: tekst en knop hebben eigen ruimte`, await rows.evaluateAll(items =>
+    items.length > 0 && items.every(item => {
+      const text = item.querySelector('p').getBoundingClientRect();
+      const action = item.querySelector('a').getBoundingClientRect();
+      return text.width >= 160 && action.height >= 44 && (action.top >= text.bottom || action.left >= text.right);
+    })));
+  await rows.locator('a[href="#/stock"]').click();
+  check(`${width}px: voorraad openen`, page.url().endsWith('#/stock'));
+  await page.goBack();
+  await todayNav.locator('[data-view="today"]').click();
+  await page.locator('.dash18').waitFor();
   if (shots) await page.screenshot({ path: path.join(shots, `vandaag-${width}.png`), fullPage: false });
   check(`${width}px: premium stylesheet loaded`, await page.evaluate(() => [...document.styleSheets].some(s => s.href?.includes('css/premium.css?v=2'))));
   check(`${width}px: dashboard progress present`, await page.locator('.st-mobile-day-progress progress').isVisible());

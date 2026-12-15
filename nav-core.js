@@ -6,7 +6,7 @@
   // Vijf hoofdsecties in de vaste onderbalk; elke bestaande pagina-sleutel staat in precies één sectie.
   // 'meer' is de overzichtspagina met tegels (alleen navigatie, geen eigen gegevens).
   const SECTIONS = [
-    { key: 'vandaag', icon: 'home', label: 'Vandaag', pages: [['today', 'Dashboard'], ['weather', 'Weer']] },
+    { key: 'vandaag', icon: 'home', label: 'Vandaag', pages: [['today', 'Dashboard'], ['weather', 'Weer'], ['attention', 'Aandachtspunten']] },
     { key: 'financien', icon: 'wallet', label: 'Financiën', pages: [['budget19', 'Financiën']] },
     { key: 'auto', icon: 'car', label: 'Auto', pages: [['auto24', 'Auto']] },
     { key: 'doelen', icon: 'target', label: 'Doelen', pages: [['challenges', 'Challenges']] },
