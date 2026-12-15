@@ -252,6 +252,8 @@ test('S11. bronbestanden: account-sync en app.js gebruiken uitsluitend scoped re
 test('S12. centrale lijst omvat alle financiële onderdelen die app.js gebruikt (data.budget*)', () => {
   const app = fs.readFileSync(__dirname + '/app.js', 'utf8');
   const used = [...new Set([...app.matchAll(/data\.(budget\w*)/g)].map(m => m[1]))];
-  assert.ok(used.length >= 4);
+  // De oude budgetpagina is weg. Ook opgeslagen sleutels blijven financieel beschermd.
+  for (const key of ['budget219', 'budgetV22', 'budgetV23']) assert.ok(used.includes(key), key);
+  for (const key of ['budget', 'budget19']) assert.ok(FC.isFinancialSection(key), key);
   for (const s of used) assert.ok(FC.isFinancialSection(s), s + ' ontbreekt in FINANCIAL_SECTIONS');
 });

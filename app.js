@@ -1098,11 +1098,20 @@ function tripItemRow(item) {
   return `<div class="list-item ${item.done ? 'is-done' : ''}">${item.checkable ? `<button class="check ${item.done ? 'done' : ''}" data-toggle="trips:${item.id}" aria-label="${item.done ? 'Opnieuw openen' : 'Afronden'}">${item.done ? '✓' : ''}</button>` : ''}<div class="trip-date">${hasDate ? `<strong>${parseDate(item.date).getDate()}</strong><small>${fmtDate(item.date, { month: 'short' })}</small>` : '<strong>–</strong><small>datum</small>'}</div><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong><small>${esc(item.type)}${item.checkable ? ' · Afvinken' : ''}${item.note ? ` · ${esc(item.note)}` : ''}</small></div>${hasDate?`<button class="secondary" data-trip-agenda="${esc(item.id)}">${data.planning.some(p=>p.tripItemId===item.id)?'Agenda bijwerken':'Naar agenda'}</button>`:''}<button class="delete" data-delete="trips:${item.id}" aria-label="${esc(item.title)} verwijderen">×</button></div>`;
 }
 
+function syncTimeLabel(value) {
+  if (!value) return 'Nog niet gesynchroniseerd';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Nog niet gesynchroniseerd';
+  const today = new Date();
+  const sameDay = date.toDateString() === today.toDateString();
+  return `${sameDay ? 'Vandaag' : date.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })} om ${date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
 function renderSettings() {
   const configured = syncConfigured();
   return `<div class="settings-grid">
     <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Apparaten</p><h2>Versleutelde synchronisatie</h2></div><span class="tag ${configured ? 'green' : ''}">${configured ? 'Verbonden' : 'Code invullen'}</span></div><p>Vul op elk apparaat dezelfde geheime huishoudcode in. De overige verbindingsgegevens zijn al ingesteld. De oude code-sync is in deze client gepauzeerd; oude servertoegang blijft bestaan tot DB-1.</p>
-      <form id="syncForm" class="form-grid compact-form"><div class="field"><label for="syncHouseholdCode">${ACTIVE_IDENTITY.mode === 'account' ? 'Geheime huishoudcode van dit huishouden (minimaal 12 tekens)' : 'Geheime huishoudcode (minimaal 12 tekens)'}</label><input id="syncHouseholdCode" name="householdCode" type="password" value="${esc(syncConfig.householdCode)}" minlength="12" autocomplete="off" placeholder="Jullie gedeelde geheime code"></div><div class="button-row"><button class="primary" type="submit">Bewaren en verbinden</button>${configured ? '<button class="secondary" type="button" data-sync-now>Nu synchroniseren</button>' : ''}</div></form>
+      <form id="syncForm" class="form-grid compact-form"><div class="field"><label for="syncHouseholdCode">${ACTIVE_IDENTITY.mode === 'account' ? 'Geheime huishoudcode van dit huishouden (minimaal 12 tekens)' : 'Geheime huishoudcode (minimaal 12 tekens)'}</label><input id="syncHouseholdCode" name="householdCode" type="password" value="${esc(syncConfig.householdCode)}" minlength="12" autocomplete="off" placeholder="Jullie gedeelde geheime code"></div><div class="button-row"><button class="primary" type="submit">Bewaren en verbinden</button>${configured ? '<button class="secondary" type="button" data-sync-now>Nu synchroniseren</button>' : ''}</div></form><div class="sync-detail"><strong>Automatische synchronisatie</strong><p>Wijzigingen worden na ongeveer 1,2 seconde verzonden. Als de app open is, controleert hij daarnaast elke 30 seconden op nieuwere gegevens van je andere apparaten.</p><p><strong>Laatst gesynchroniseerd:</strong> ${esc(syncTimeLabel(syncConfig.lastSyncedAt))}</p><p class="muted small">De knop “Nu synchroniseren” blijft alleen als noodknop; normaal hoef je die niet te gebruiken.</p></div>
     </section>
     ${renderCalendarSettings()}
     ${renderSyncConflictCard()}
@@ -2327,7 +2336,6 @@ if (syncConfigured()) syncNow();
   const baseFormConfig = formConfig;
   const baseOpenAdd = openAdd;
   const baseRenderTrips = renderTrips;
-  const baseRenderSettings = renderSettings;
   const baseUpdateSyncBadge = updateSyncBadge;
 
   const nowIso = () => new Date().toISOString();
@@ -2354,15 +2362,6 @@ if (syncConfigured()) syncNow();
     });
     (data.trips || []).forEach(normalisePriority);
     if (persist) writeDataToStorage();
-  }
-
-  function syncTimeLabel(value) {
-    if (!value) return 'Nog niet gesynchroniseerd';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return 'Nog niet gesynchroniseerd';
-    const today = new Date();
-    const sameDay = date.toDateString() === today.toDateString();
-    return `${sameDay ? 'Vandaag' : date.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })} om ${date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}`;
   }
 
   function priorityBadge(item) {
@@ -2437,13 +2436,6 @@ if (syncConfigured()) syncNow();
     let html = baseRenderTrips();
     html = html.replace(/(<button class="delete" data-delete-trip-folder="([^"]+)"[^>]*>×<\/button>)/g, '<div class="travel-edit-actions"><button class="text-btn" data-edit-trip-folder="$2" aria-label="Reismap bewerken">✎</button>$1</div>');
     html = html.replace(/(<button class="delete" data-delete-trip-section="([^"]+)"[^>]*>×<\/button>)/g, '<div class="travel-edit-actions"><button class="text-btn" data-edit-trip-section="$2" aria-label="Map bewerken">✎</button>$1</div>');
-    return html;
-  };
-
-  renderSettings = function renderSettingsV11() {
-    let html = baseRenderSettings();
-    const detail = `<div class="sync-detail"><strong>Automatische synchronisatie</strong><p>Wijzigingen worden na ongeveer 1,2 seconde verzonden. Als de app open is, controleert hij daarnaast elke 30 seconden op nieuwere gegevens van je andere apparaten.</p><p><strong>Laatst gesynchroniseerd:</strong> ${esc(syncTimeLabel(syncConfig.lastSyncedAt))}</p><p class="muted small">De knop “Nu synchroniseren” blijft alleen als noodknop; normaal hoef je die niet te gebruiken.</p></div>`;
-    html = html.replace('</form>\n    </section>', `</form>${detail}\n    </section>`);
     return html;
   };
 
@@ -5380,14 +5372,7 @@ console.info('Samen Thuis update 16.0 geladen');
 
   // ---- SCROLL PRESERVATION ----
   let lastRenderedPage16=null;
-  let savedPage16=null;
-  let savedY16=0;
   let restoreToken16=0;
-
-  function captureScroll16() {
-    savedPage16=current;
-    savedY16=window.scrollY || document.documentElement.scrollTop || 0;
-  }
 
   function restoreScroll16(page,y) {
     const token=++restoreToken16;
@@ -5412,21 +5397,11 @@ console.info('Samen Thuis update 16.0 geladen');
     if(samePage && y>0) restoreScroll16(page,y);
   };
 
-  // Capture before interactions that commonly re-render the same page:
-  // edit/delete/complete/import/save/bulk controls.
-  document.addEventListener('pointerdown',e=>{
-    const actionable=e.target.closest(
-      'button, input[type="checkbox"], select, [data-edit], [data-delete], [data-action], [data-v13-card], [data-v14-card], [data-v15-distribute], [data-v15-price-commit], [data-v16-done]'
-    );
-    if(actionable) captureScroll16();
-  },true);
-
   document.addEventListener('click',e=>{
     const done=e.target.closest('[data-v16-done]');
     if(done) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      captureScroll16();
       toggleChoreOccurrence(done.dataset.v16Done,today16());
       return;
     }
@@ -5441,10 +5416,11 @@ console.info('Samen Thuis update 16.0 geladen');
 ;
 
 /* ===== v18 CLEAN DASHBOARD ===== */
+const afterPageRender = [];
 (() => {
 'use strict';
 if(window.__ST_V18__) return; window.__ST_V18__=true;
-const oldRender18=render, WC='stWeatherV18', LOC={name:'Rotterdam',lat:51.9225,lon:4.47917};
+const WC='stWeatherV18', LOC={name:'Rotterdam',lat:51.9225,lon:4.47917};
 const wi=c=>({0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',51:'🌦️',53:'🌦️',55:'🌧️',61:'🌦️',63:'🌧️',65:'🌧️',71:'🌨️',73:'🌨️',75:'❄️',77:'❄️',80:'🌦️',81:'🌧️',82:'⛈️',85:'🌨️',86:'🌨️',95:'⛈️',96:'⛈️',99:'⛈️'})[c]||'🌤️';
 function wt(c){if(c===0)return'Zonnig';if(c<=2)return'Licht bewolkt';if(c===3)return'Bewolkt';if(c<=48)return'Mistig';if(c<=57)return'Motregen';if(c<=67)return'Regen';if(c<=77)return'Sneeuw';if(c<=86)return'Buien';return'Onweer'}
 function outfit(w){let f=Math.round(w.current?.apparent_temperature??15),r=+(w.daily?.precipitation_probability_max?.[0]||0),wind=+(w.current?.wind_speed_10m||0),a=f<=5?['Winterjas','warme trui']:f<=11?['Jas','trui of vest']:f<=16?['Lichte jas of vest','lange broek']:f<=22?['T-shirt','lichte broek']:['Luchtige kleding','korte broek'];if(r>=40)a.push('regenjas of paraplu');if(wind>=30)a.push('winddichte laag');if((w.current?.weather_code||99)<=1&&f>=18)a.push('zonnebril');return a}
@@ -5471,8 +5447,25 @@ async function weather18(force=false){
  let o=document.querySelector('[data-outfit18]');if(o)o.innerHTML=`<span>👕</span><div><strong>Wat trek je aan?</strong><p>${outfit(w).map(esc).join(' · ')}</p><small>Gebaseerd op temperatuur, regen en wind.</small></div>`
  }catch(_){box.innerHTML='<strong>Weer tijdelijk niet beschikbaar</strong><p><button class="text-btn" data-wr18>Opnieuw proberen</button></p>'}
 }
-function enhance18(){if(current!=='today')return;let v=document.querySelector('#view');if(!v||v.querySelector('[data-dash18]'))return;v.insertAdjacentHTML('afterbegin',html18());v.querySelectorAll('.dash18 button[data-view]').forEach(button=>{button.type='button';button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const page=button.dataset.view;if(typeof window.SamenThuisGo==='function')window.SamenThuisGo(page);else navigate(page);});});let w=v.querySelector('.welcome');if(w)w.style.display='none';weather18()}
-render=function(...a){let r=oldRender18(...a);requestAnimationFrame(enhance18);return r};
+function enhance18() {
+  if (current !== 'today') return;
+  const view = document.querySelector('#view');
+  if (!view || view.querySelector('[data-dash18]')) return;
+  view.insertAdjacentHTML('afterbegin', html18());
+  const dashboard = view.querySelector('[data-dash18]');
+  dashboard.querySelectorAll('button[data-view]').forEach(button => { button.type = 'button'; });
+  dashboard.addEventListener('click', event => {
+    const button = event.target.closest('button[data-view]');
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    navigate(button.dataset.view);
+  });
+  const welcome = view.querySelector('.welcome');
+  if (welcome) welcome.style.display = 'none';
+  weather18();
+}
+afterPageRender.push(enhance18);
 document.addEventListener('click',e=>{if(e.target.closest('[data-wr18]'))weather18(true)});
 requestAnimationFrame(enhance18);
 })();
@@ -5527,29 +5520,11 @@ function go19(view,focusId=''){
 window.SamenThuisGo=go19;
 
 function nav19(){
+  if (window.__ST_SHELL__) return;
   const desktop=document.querySelector('.sidebar nav,.side-nav,.nav-list');
   if(desktop){
     desktop.innerHTML=pages19.map(([id,label,icon])=>`<button class="${current===id?'active':''}" data-v19-go="${esc(id)}"><span>${esc(icon)}</span>${esc(label)}</button>`).join('');
   }
-  const mobile=document.querySelector('.mobile-nav,.bottom-nav');
-  if(mobile){
-    const direct=(ui19.mobileNav||DEFAULTUI19.mobileNav).slice(0,4);
-    mobile.innerHTML=direct.map(id=>{const p=pages19.find(x=>x[0]===id)||pages19[0];return `<button class="${current===id?'active':''}" data-v19-go="${esc(p[0])}"><span>${esc(p[2])}</span><small>${esc(p[1])}</small></button>`}).join('')+
-      `<button data-v19-more><span>•••</span><small>Meer</small></button>`;
-  }
-}
-function more19(){
-  let old=document.querySelector('[data-v19-moremenu]');if(old){old.remove();return}
-  const direct=new Set(ui19.mobileNav||DEFAULTUI19.mobileNav);
-  document.body.insertAdjacentHTML('beforeend',`<div class="more19" data-v19-moremenu><div class="more19-sheet"><div class="more19-head"><strong>Alle pagina's</strong><button data-v19-more>×</button></div>${pages19.filter(p=>!direct.has(p[0])).map(p=>`<button data-v19-go="${esc(p[0])}"><span>${esc(p[2])}</span><b>${esc(p[1])}</b></button>`).join('')}</div></div>`);
-}
-function budgetPage19(){
-  const b=data.budget||data.budget19||{income:0,expenses:[]};
-  const expenses=Array.isArray(b.expenses)?b.expenses:[];
-  const total=expenses.reduce((s,x)=>s+Number(x.amount||0),0), income=Number(b.income||0);
-  return `<div class="page19"><div class="page19-head"><div><p class="eyebrow">GELD</p><h1>Budget</h1><p>Inkomsten, uitgaven en doelen op één plek.</p></div><button class="primary" data-v19-budget-add>+ Toevoegen</button></div>
-  <div class="budget19-grid"><section class="card"><small>Inkomen</small><h2>€ ${income.toLocaleString('nl-NL')}</h2></section><section class="card"><small>Uitgaven</small><h2>€ ${total.toLocaleString('nl-NL')}</h2></section><section class="card"><small>Resterend</small><h2>€ ${(income-total).toLocaleString('nl-NL')}</h2></section></div>
-  <section class="card"><div class="card-head"><h2>Uitgaven</h2></div>${expenses.length?expenses.map((x,i)=>`<div class="row19"><div><strong>${esc(x.title||x.category||'Uitgave')}</strong><small>${esc(x.category||'')}</small></div><b>€ ${Number(x.amount||0).toLocaleString('nl-NL')}</b><button data-v19-budget-edit="${i}">Bewerk</button></div>`).join(''):'<p class="muted">Nog geen budgetposten. Gebruik + Toevoegen.</p>'}</section></div>`;
 }
 function extraPage19(){
  const tools=[
@@ -5602,15 +5577,6 @@ function settingsPanel19(){
   <section class="personalization-pane25" role="tabpanel" id="settings-pane-preview" aria-labelledby="settings-tab-preview" data-settings-pane="preview" hidden><div class="preview-head25"><div><h3>Live voorbeeld</h3><p class="muted">Wijzigingen zijn meteen zichtbaar in de app en dit voorbeeld.</p></div><button type="button" class="secondary" data-personal-reset>Standaard herstellen</button></div><div class="live-preview25"><nav><span class="preview-logo25">S</span><strong>Samen Thuis</strong><span class="preview-current25">Vandaag</span><span>Agenda</span></nav><article><span class="preview-icon25">✦</span><h4>Een fijn thuis, samen ingericht</h4><p>Dit is een voorbeeld van tekst, kaarten, kleuren en typografie.</p><div><button type="button" class="primary">Primaire knop</button><button type="button" class="secondary">Secundaire knop</button><a href="#settings">Voorbeeldlink</a></div><small>Succesvol bijgewerkt · Voorbeeldmelding</small></article></div></section>
  </section>`);
 }
-function editBudget19(index=null){
- data.budget ||= {income:0,expenses:[]}; data.budget.expenses ||= [];
- const old=index===null?{}:data.budget.expenses[index];
- const title=prompt('Naam',old.title||'');if(title===null)return;
- const amount=prompt('Bedrag (€)',old.amount??'');if(amount===null)return;
- const category=prompt('Categorie',old.category||'Overig');if(category===null)return;
- const item={...old,id:old.id||uid(),title,amount:Number(String(amount).replace(',','.'))||0,category};
- if(index===null)data.budget.expenses.push(item);else data.budget.expenses[index]=item;save();render();
-}
 function crossLinks19(){
   if(current!=='today')return;
   const v=document.querySelector('#view');if(!v)return;
@@ -5620,19 +5586,24 @@ function crossLinks19(){
   v.querySelectorAll('[data-outfit18],[data-outfit-v18]').forEach(x=>{x.dataset.v19Tool='weather'});
 }
 const baseRender19=render;
-render=function(...args){
- let r;
- if(current==='budget19'){document.querySelector('#view').innerHTML=budgetPage19();r=undefined}
- else if(current==='extra19'){document.querySelector('#view').innerHTML=extraPage19();r=undefined}
- else r=baseRender19(...args);
- requestAnimationFrame(()=>{nav19();settingsPanel19();crossLinks19();applyUi19()});
- return r;
+afterPageRender.push(() => {
+  nav19();
+  settingsPanel19();
+  crossLinks19();
+  applyUi19();
+});
+render = function (...args) {
+  let result;
+  if (current === 'extra19') document.querySelector('#view').innerHTML = extraPage19();
+  else result = baseRender19(...args);
+  for (const enhance of afterPageRender) {
+    requestAnimationFrame(enhance);
+  }
+  return result;
 };
+
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-v19-go]');if(g){e.preventDefault();go19(g.dataset.v19Go);return}
- if(e.target.closest('[data-v19-more]')){e.preventDefault();more19();return}
- if(e.target.closest('[data-v19-budget-add]')){editBudget19();return}
- const be=e.target.closest('[data-v19-budget-edit]');if(be){editBudget19(Number(be.dataset.v19BudgetEdit));return}
  const tool=e.target.closest('[data-v19-tool]');if(tool){
    const t=tool.dataset.v19Tool;   if(t==='weather'){go19('today');return}
    if(t==='floor'){go19('groceries');return}
@@ -5947,78 +5918,15 @@ function beautifySettings20(){
   if(density){ density.value=ui20.density; density.onchange=()=>{ui20.density=density.value;save20()}; }
 }
 
-function dock20(){
-  const mobile = document.querySelector('.mobile-nav,.bottom-nav');
-  if(!mobile) return;
-  mobile.classList.add('glass-dock20');
-  const buttons = [...mobile.querySelectorAll('button')];
-  buttons.forEach(b => b.classList.add('glass-dock-item20'));
-
-  // Make the middle action a prominent glass + button without changing navigation data.
-  let add = mobile.querySelector('[data-v20-add]');
-  if(!add){
-    add = document.createElement('button');
-    add.type='button';
-    add.dataset.v20Add='';
-    add.className='glass-dock-item20 glass-add20';
-    add.innerHTML='<span>＋</span><small>Toevoegen</small>';
-    const more = mobile.querySelector('[data-v19-more]');
-    mobile.insertBefore(add, more || null);
-  }
-}
 function enhance20(){
   document.body.classList.add('st-glass20');
   apply20();
   beautifySettings20();
-  dock20();
+  document.querySelectorAll('.sync-info,[class*="info-box"],[class*="sync-info"]').forEach(el => el.classList.add('surface21'));
 }
-
-const previousRender20 = typeof render === 'function' ? render : null;
-if(previousRender20){
-  render = function(...args){
-    const result = previousRender20(...args);
-    requestAnimationFrame(enhance20);
-    return result;
-  };
-}
-
-document.addEventListener('click', e => {
-  if(e.target.closest('[data-v20-add]')){
-    const topAdd = [...document.querySelectorAll('button')].find(b =>
-      !b.closest('.mobile-nav,.bottom-nav') && /toevoegen|\+\s*toevoegen/i.test(b.textContent || '')
-    );
-    if(topAdd) topAdd.click();
-    else {
-      const generic = document.querySelector('[data-add],[data-action="add"],.add-btn');
-      generic?.click();
-    }
-  }
-});
+afterPageRender.push(enhance20);
 requestAnimationFrame(enhance20);
 })();
-
-/* ===== v21 TRUE GLASS DOCK ===== */
-(()=>{'use strict';if(window.__ST21)return;window.__ST21=1;
-const pages=[['today','⌂','Today'],['planning','▦','Agenda'],['meals','♨','Weekmenu'],['groceries','✓','Boodschappen'],['chores','⌁','Huishouden'],['stock','▤','Voorraad'],['trips','✈','Reizen'],['ideas','♡','Date ideeën'],['home','⌂','Woning'],['budget19','€','Budget'],['extra19','＋','Extra'],['settings','⚙','Instellingen']],direct=['today','planning','meals','groceries'];
-function go(id){if(window.SamenThuisGo)SamenThuisGo(id);else{current=id;render()}}
-function dock(){
- document.querySelectorAll('.mobile-nav,.bottom-nav').forEach(x=>x.classList.add('old21'));
- let n=document.querySelector('#dock21');if(!n){n=document.createElement('nav');n.id='dock21';n.className='dock21';document.body.append(n)}
- n.innerHTML=direct.map(id=>{let p=pages.find(x=>x[0]===id);return`<button data-go21="${id}" class="${current===id?'on':''}"><span>${p[1]}</span><small>${p[2]}</small></button>`}).join('')+`<button data-more21 class="${direct.includes(current)?'':'on'}"><span>•••</span><small>Meer</small></button>`;
- document.querySelectorAll('.sync-info,[class*="info-box"],[class*="sync-info"]').forEach(x=>x.classList.add('surface21'));
-}
-function sheet(){document.querySelector('#sheet21')?.remove();let w=document.createElement('div');w.id='sheet21';w.className='sheetwrap21';w.innerHTML=`<button class="shade21" data-close21></button><section class="sheet21"><header><div><small>SNEL NAAR</small><strong>Alle pagina's</strong></div><button data-close21>×</button></header><div>${pages.filter(p=>!direct.includes(p[0])).map(p=>`<button data-go21="${p[0]}" class="${current===p[0]?'on':''}"><span>${p[1]}</span><b>${p[2]}</b></button>`).join('')}</div></section>`;document.body.append(w)}
-const rr=render;render=function(...a){let x=rr(...a);requestAnimationFrame(dock);return x};
-document.addEventListener('click',e=>{let g=e.target.closest('[data-go21]');if(g){e.preventDefault();document.querySelector('#sheet21')?.remove();go(g.dataset.go21);return}if(e.target.closest('[data-more21]')){e.preventDefault();sheet();return}if(e.target.closest('[data-close21]'))document.querySelector('#sheet21')?.remove()});
-requestAnimationFrame(dock);
-})();
-
-/* Samen Thuis v21.6 · build 2026-09-16 22:xx · app.js volledig opnieuw uitgegeven */
-
-/* v21.7 fresh build: 2026-09-16 20:58:16 +0000 */
-
-/* v21.8 build 2026-09-16 21:01:28 +0000 */
-
 
 /* =========================================================
    SAMEN THUIS v23 — GEÏNTEGREERDE MOBIELE NAVIGATIE + BUDGET
@@ -6256,7 +6164,6 @@ function applySavingsProposal23(){
 function mobileNav23(){
  // The active shell owns navigation; do not rebuild or scroll the hidden legacy dock.
  if(document.body.classList.contains('st-shell')) return;
- document.querySelectorAll('#dock21,#dock219,.dock21,.dock219,[data-v19-moremenu]').forEach(x=>x.remove());
  document.querySelectorAll('.mobile-nav,.bottom-nav').forEach(x=>x.classList.add('legacy-mobile23'));
  let nav=document.querySelector('#mobileNav23');
  if(!nav){nav=document.createElement('nav');nav.id='mobileNav23';nav.className='mobile-nav23';nav.setAttribute('aria-label','Pagina navigatie');document.body.append(nav)}
