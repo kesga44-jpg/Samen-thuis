@@ -1013,6 +1013,15 @@ function renderHome() {
   }).join('') || empty('Bewaar onderhoud, garanties en woninginformatie')}</div>`;
 }
 
+function tripSavingsHTML(folder) {
+  const goals = data.budgetV23?.goals || [];
+  const goal = goals.find(g => g.tripFolderId === folder.id);
+  if (!goal) return `<button class="secondary" data-trip-savings="${esc(folder.id)}">Spaardoel koppelen</button>`;
+  const saved = Number(window.SamenThuisSavings?.balance(goal) ?? goal.current) || 0;
+  const target = Number(goal.target) || 0;
+  return `<div class="st-trip-progress"><strong>${esc(goal.title)}</strong><span>€ ${esc(saved.toFixed(2))} van € ${esc(target.toFixed(2))} gespaard</span>${target>0?`<progress aria-label="Spaardoel reis" max="${target}" value="${Math.max(0,Math.min(saved,target))}"></progress>`:''}</div>`;
+}
+
 function renderTrips() {
   const today=todayISO();
   const past=f=>Boolean((f.endDate||f.startDate)&&(f.endDate||f.startDate)<today);
@@ -1031,7 +1040,7 @@ function renderTrips() {
       const completed = actions.filter(item => item.done).length;
       const period = folder.startDate ? `${fmtDate(folder.startDate, { day: 'numeric', month: 'short', year: 'numeric' })}${folder.endDate ? ` – ${fmtDate(folder.endDate, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` : 'Datum nog niet bepaald';
       return `<section class="card trip-folder"><div class="trip-folder-head"><div><p class="eyebrow">${esc(period)}</p><h2>${esc(folder.name)}</h2>${folder.note ? `<p>${esc(folder.note)}</p>` : ''}</div><button class="delete" data-delete-trip-folder="${folder.id}" aria-label="Reismap ${esc(folder.name)} verwijderen">×</button></div>
-        ${actions.length ? `<div class="st-trip-progress"><span>${completed} van ${actions.length} acties afgerond</span><progress aria-label="Reisvoorbereiding" max="${actions.length}" value="${completed}"></progress></div>` : ''}<div class="trip-subfolder-grid">${sections.map(section => {
+        ${tripSavingsHTML(folder)}${actions.length ? `<div class="st-trip-progress"><span>${completed} van ${actions.length} acties afgerond</span><progress aria-label="Reisvoorbereiding" max="${actions.length}" value="${completed}"></progress></div>` : ''}<div class="trip-subfolder-grid">${sections.map(section => {
           const items = data.trips.filter(item => item.tripSectionId === section.id).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
           return `<section class="trip-subfolder"><div class="trip-subfolder-head"><h3>${esc(section.name)}</h3><button class="delete" data-delete-trip-section="${section.id}" aria-label="Map ${esc(section.name)} verwijderen">×</button></div><div class="list">${items.map(tripItemRow).join('') || '<p class="muted trip-section-empty">Deze map is leeg</p>'}</div><button class="text-btn trip-add-item" data-add-to-trip-section="${section.id}">＋ Onderdeel</button></section>`;
         }).join('') || empty('Maak een map binnen deze reis')}</div>
@@ -6852,6 +6861,23 @@ document.addEventListener('click', event => {
       }
       syncGoalMirrors25(ledger); save(); render(); toast('Kassabon geboekt');
     } catch (error) { toast(error.message || 'Boeken mislukt'); }
+  });
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-trip-savings]');
+    if (!button) return;
+    const folder = data.tripFolders.find(f => f.id === button.dataset.tripSavings);
+    if (!folder) return;
+    const budget = ledgerBudget25();
+    if (budget.goals.some(g => g.tripFolderId === folder.id)) return;
+    const choices = budget.goals.filter(g => !g.tripFolderId && g.scope !== 'personal');
+    const raw = prompt('Kies bestaand gezamenlijk spaardoel voor '+folder.name+':\\n'+choices.map((g,i)=>(i+1)+'. '+g.title).join('\\n'), '');
+    if (raw === null) return;
+    const goal = choices[Number(raw)-1];
+    if (!goal) { toast('Maak eerst een gezamenlijk spaardoel aan in Financiën of kies een geldig nummer'); return; }
+    if (!confirm('Koppel '+goal.title+' aan '+folder.name+'? Er wordt geen geld verplaatst.')) return;
+    goal.tripFolderId = folder.id;
+    save(); render(); toast('Spaardoel gekoppeld');
   });
 
   function mountFinance25() {
