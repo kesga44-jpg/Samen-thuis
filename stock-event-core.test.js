@@ -41,3 +41,20 @@ test('invalid appended event leaves previous state intact',()=>{
  assert.equal(state.events.length,0);
 });
 test('unknown state version rejected',()=>assert.throws(()=>restoreState({version:2,baselineId:'b',baseline,events:[]}),/Invalid stock state/));
+
+const {mergeStates}=require('./stock-event-core');
+const snapshot=(events=[],baselineId='b')=>({version:1,baselineId,baseline,events});
+test('offline changes merge symmetrically and replay once',()=>{
+ const a=snapshot([event('a',2)]),b=snapshot([event('b',2)]);
+ const merged=mergeStates(a,b);
+ assert.deepEqual(merged,mergeStates(b,a));
+ assert.deepEqual(merged,mergeStates(merged,a));
+ assert.equal(project(merged.baseline,merged.events)[0].amount,9);
+});
+test('different baseline or event payload rejects merge',()=>{
+ assert.throws(()=>mergeStates(snapshot(),snapshot([],'other')),/Baseline conflict/);
+ assert.throws(()=>mergeStates(snapshot([event('a',2)]),snapshot([event('a',3)])),/Event conflict/);
+});
+test('independent consumption cannot silently create negative stock',()=>{
+ assert.throws(()=>mergeStates(snapshot([event('a',-3)]),snapshot([event('b',-3)])),/Invalid combined balance/);
+});
