@@ -701,6 +701,9 @@ function setupNav() {
 }
 
 function navigate(view) {
+  if (window.__ST_SHELL__ && window.NavCore?.sectionOf(view) && typeof window.SamenThuisGo === 'function') {
+    return window.SamenThuisGo(view);
+  }
   if (!sections[view]) return;
   current = view;
   setupNav();
