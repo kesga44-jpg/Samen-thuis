@@ -111,6 +111,11 @@ for (const width of [375, 768, 1280]) {
   await page.locator('.dash18 .st-dashboard-meal-link').click(); await page.waitForTimeout(300);
   check(`${width}px: meal shortcut opens weekmenu`, await page.locator('.st-meal-week').isVisible());
   await page.goto(base + '#/today'); await page.reload({waitUntil:'load'}); await page.locator('.dash18 .stats18 button[data-view="chores"]').waitFor({state:'visible'});
+  check(`${width}px: quote hidden by default`, !(await page.locator('.quote-card').isVisible()));
+  await page.goto(base + '#/settings/voorkeuren');
+  await page.locator('[data-dashboard-visible="quote"]').check();
+  await page.goto(base + '#/today');
+  await page.locator('.quote-card').waitFor({state:'visible'});
   const quote = await page.locator('.quote-card').count() ? await page.locator('.quote-card').innerText() : '';
   check(`${width}px: BrainyQuote RSS wordt in de productiekaart getoond`, /Stay curious & kind\./.test(quote) && /Jane Doe/.test(quote));
   check(`${width}px: quote heeft een bronlink en geen geïnjecteerde HTML`, await page.locator('.quote-card a[href="https://www.brainyquote.com/link/quotebr.rss"]').count() === 1 && await page.locator('.quote-card img, .quote-card script').count() === 0 && !(await page.evaluate(() => window.__brainyQuoteXss)));
