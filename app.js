@@ -5297,7 +5297,7 @@ console.info('Samen Thuis update 16.0 geladen');
     const html=`<section class="card" data-v16-smart-household>
       <div class="card-head">
         <div><p class="eyebrow">SLIMME PLANNING</p><h2>Wanneer moet wat weer?</h2></div>
-        <span class="tag green">Geen vaste weekdagen</span>
+        <span class="tag">Taken en routines</span>
       </div>
       <p class="muted">Na iedere afronding wordt de volgende termijn opnieuw berekend vanaf die echte datum.</p>
       ${dueSoon.length?`
@@ -5311,9 +5311,21 @@ console.info('Samen Thuis update 16.0 geladen');
         </details>`:''}
     </section>`;
 
-    const distribution=view.querySelector('[data-v15-household]');
-    if(distribution) distribution.insertAdjacentHTML('afterend',html);
-    else view.insertAdjacentHTML('afterbegin',html);
+    const board=view.querySelector('.st-routines-board');
+    if (board) {
+      const details=document.createElement('details');
+      details.className='card st-household-week-details';
+      const summary=document.createElement('summary');
+      summary.textContent='Weekschema en voortgang';
+      details.appendChild(summary);
+      board.before(details);
+      details.appendChild(board);
+      details.insertAdjacentHTML('beforebegin',html);
+    } else {
+      const distribution=view.querySelector('[data-v15-household]');
+      if(distribution) distribution.insertAdjacentHTML('afterend',html);
+      else view.insertAdjacentHTML('afterbegin',html);
+    }
   }
 
   function injectTodaySoon16() {
