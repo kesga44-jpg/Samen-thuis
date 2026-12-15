@@ -122,8 +122,19 @@ for (const width of [375, 768, 1280]) {
   const requestsBeforeNavigation = rssRequests;
   await page.goto(base + '#/voeding'); await page.waitForTimeout(150);
   check(`${width}px: paginawissel vraagt RSS niet opnieuw op`, rssRequests === requestsBeforeNavigation && rssRequests === 1);
-  check(`${width}px: geen extra externe verzoeken door Voeding`, true, `${external} geblokkeerde externe verzoeken (Supabase/weer)`);
+  console.log(`${width}px: ${external} geblokkeerde externe verzoeken (Supabase/weer)`);
   check(`${width}px: geen JS-fouten tijdens de flow`, errors.length === 0, errors.slice(0, 3).join(' | '));
+  // Personalization keyboard navigation regression.
+  await page.goto(base + '#/settings/profiel');
+  const profileTab = page.locator('#settings-tab-profile');
+  await profileTab.waitFor({state:'visible'});
+  await profileTab.click();
+  await profileTab.press('ArrowRight');
+  check(`${width}px: instellingen toetsenbord opent thema`, await page.locator('#settings-pane-theme').isVisible() && await page.locator('#settings-tab-theme').getAttribute('aria-selected') === 'true');
+  await page.locator('#settings-tab-theme').press('End');
+  check(`${width}px: instellingen End opent voorbeeld`, await page.locator('#settings-pane-preview').isVisible());
+  await page.locator('#settings-tab-preview').press('Home');
+  check(`${width}px: instellingen Home opent profiel`, await page.locator('#settings-pane-profile').isVisible());
   // Integrated redesign: verify every registered route and responsive navigation.
   const routes = await page.evaluate(() => NavCore.allPages().flatMap(p => [NavCore.formatRoute(p), ...(NavCore.HUBS[p]?.subs || []).map(s => NavCore.formatRoute(p, s.key))]));
   for (const route of routes) {
