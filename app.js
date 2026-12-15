@@ -1073,12 +1073,28 @@ function basicRow(title, subtitle, tag, color = '') {
   return `<div class="list-item"><div class="item-main"><strong>${esc(title)}</strong><small>${esc(subtitle)}</small></div>${tag ? `<span class="tag ${color}">${esc(tag)}</span>` : ''}</div>`;
 }
 
+function groceryOfferHint(item) {
+  const key = normalizeProductKey(item.title);
+  if (!key) return '';
+  const today = todayISO();
+  const matches = (data.offers25 || []).filter(o =>
+    o.validFrom && o.validTo && o.validFrom <= today && o.validTo >= today &&
+    normalizeProductKey(o.name || '') === key);
+  if (!matches.length) return '';
+  return matches.slice(0,3).map(o => {
+    const price = o.price != null && o.price !== '' && Number.isFinite(Number(o.price)) && Number(o.price)>=0 && (!o.currency || o.currency==='EUR')
+      ? new Intl.NumberFormat('nl-NL',{style:'currency',currency:'EUR'}).format(Number(o.price)) : '';
+    const conditions = [o.packaging || o.size,o.promotionText,o.validUntilEstimated?'einddatum geschat':''].filter(Boolean).join(' · ');
+    return `<small class="muted">Aanbieding: ${esc(o.store || 'Winkel')}${price?' · '+esc(price):''}${conditions?' · '+esc(conditions):''} · t/m ${esc(o.validTo)} (eerder opgehaald)</small>`;
+  }).join('');
+}
+
 function groceryRow(item) {
   const matches = data.stock.filter(s => normalizeProductKey(s.title) === normalizeProductKey(item.title));
   const stockItem = matches.length === 1 ? matches[0] : null;
   const receipt = item.stockReceipt;
   const receive = item.done && stockItem && !receipt ? `<button class="secondary" data-grocery-receive="${esc(item.id)}">Naar voorraad</button>` : receipt ? '<small class="muted">Voorraad bijgewerkt</small>' : '';
-  return `<div class="list-item"><button class="check ${item.done ? 'done' : ''}" data-toggle="groceries:${item.id}" aria-label="Afvinken">${item.done ? '✓' : ''}</button><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong></div><button class="delete" data-delete="groceries:${item.id}" aria-label="Verwijderen">×</button>${receive}</div>`;
+  return `<div class="list-item"><button class="check ${item.done ? 'done' : ''}" data-toggle="groceries:${item.id}" aria-label="Afvinken">${item.done ? '✓' : ''}</button><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong>${!item.done?groceryOfferHint(item):''}</div><button class="delete" data-delete="groceries:${item.id}" aria-label="Verwijderen">×</button>${receive}</div>`;
 }
 
 function openAdd(preselectedTripFolderId = '', preselectedTripSectionId = '') {
