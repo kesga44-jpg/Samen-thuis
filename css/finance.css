@@ -97,3 +97,5 @@ body.st-shell .st-fin-hub-summary a{min-height:var(--st-control-min,44px);displa
 .st-chart-key{display:inline-flex;align-items:center;gap:6px}
 .st-chart-key::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--st-series-income)}
 .st-chart-key.expense::before{background:var(--st-series-expense)}
+
+.st-fuel-line{display:block;width:100%;height:auto;color:var(--st-component-accent,var(--blue));margin-block:12px}.st-fuel-line .st-chart-grid{stroke:var(--line);stroke-width:1;fill:none}.st-fuel-price-chart progress{width:100%;accent-color:var(--st-component-accent,var(--blue))}
