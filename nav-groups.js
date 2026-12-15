@@ -100,6 +100,19 @@
   function tile(href, ico, title, desc) {
     return `<a class="st-tile" href="${esc(href)}"><span class="st-tile-ico">${icon(ico)}</span><span class="st-tile-text"><strong>${esc(title)}</strong>${desc ? `<small>${esc(desc)}</small>` : ''}</span></a>`;
   }
+  const pageLabels = {
+    voeding: {'weekmenu':'Weekmenu', 'recepten':'Recepten', 'producten':'Producten', 'uitwisselen':'Uitwisselen'},
+    budget19: {'inkomstenverdeling':'Verdeling', 'dashboard':'Dashboard', 'transacties':'Transacties', 'budgetten':'Budgetten', 'vaste-lasten':'Vaste lasten', 'spaardoelen':'Spaardoelen', 'beleggen':'Beleggen', 'overzichten':'Overzichten'},
+    sportcoach: {'profielen':'Profielen', 'schemas':'Schema’s', 'oefeningen':'Oefeningen', 'planning':'Planning', 'geschiedenis':'Geschiedenis', 'voortgang':'Voortgang'}
+  };
+  function pageButtons(page, active) {
+    const hub = NC.HUBS[page];
+    if (!pageLabels[page]) return '';
+    return `<nav class="card button-row st-module-nav st-page-links" aria-label="${esc(hub.title)}">${hub.subs.map(item => {
+      const current = item.key === active;
+      return `<a href="${hashFor(page,item.key)}" class="st-tile ${current?'primary':'secondary'}" ${current?'aria-current="page"':''} title="${esc(item.label+' — '+item.desc)}">${esc(pageLabels[page][item.key] || item.label)}</a>`;
+    }).join('')}</nav>`;
+  }
   function hubHtml(page) {
     if (page === 'meer') {
       return `<div class="st-hub">${NC.MORE_GROUPS.map(g => `<section class="st-group"><h2>${esc(g.title)}</h2><div class="st-tiles">${g.tiles.map(([p, i, l, d]) => tile(hashFor(p), i, l, d)).join('')}</div></section>`).join('')}</div>`;
@@ -113,6 +126,7 @@
         overview = `<section class="st-fin-hub-summary card"><p class="eyebrow">Maandplanning · ingestelde bedragen</p><div class="st-fin-hub-metrics">${metrics.map(([label,value])=>`<div><small>${esc(label)}</small><strong>${esc(eur23(value))}</strong></div>`).join("")}</div><a href="${hashFor(page,"dashboard")}">Bekijk financieel dashboard</a><p class="muted">Dit is een begroting, geen actueel banksaldo.</p></section>`;
       } catch (_) { /* Keep navigation available if budget data is unavailable. */ }
     }
+    if (pageLabels[page]) return pageButtons(page,null) + overview;
     return `<div class="st-hub">${overview}<section class="st-group"><div class="st-tiles">${hub.subs.map(s => tile(hashFor(page, s.key), s.icon, s.label, s.desc)).join('')}</div></section></div>`;
   }
 
@@ -205,11 +219,17 @@
     if (add) { let can = false; try { can = !hubMode && !s && typeof formConfig === 'function' && !!formConfig(page); } catch (_) {} add.style.display = can ? '' : 'none'; }
 
     const crumbs = NC.crumbs(page, s);
-    const tabs = section.key === 'vandaag' ? moduleNav(page, section.pages, 'Vandaag') : '';
+    const tabs = section.key === 'vandaag' ? moduleNav(page, section.pages, 'Vandaag') : (s ? pageButtons(page,s) : '');
     const trailHtml = crumbs.length > 1 ? `<nav class="st-trail" aria-label="Kruimelpad">${crumbs.map((c, i) => i === crumbs.length - 1 ? `<strong aria-current="page">${esc(c.label)}</strong>` : `<a href="${hashFor(c.page, c.sub)}">${esc(c.label)}</a>`).join('<span aria-hidden="true">›</span>')}</nav>` : '';
     const searchBar = (page === 'today' || page === 'meer') ? `<button type="button" class="st-searchbar" data-st-search aria-label="Zoeken in Samen Thuis">${icon('search')}<span>Zoek in agenda, financiën, sport en meer…</span><kbd>Ctrl K</kbd></button>` : '';
     const bar = ensureBar();
-    bar.innerHTML = `${searchBar}${trailHtml}${tabs}`;
+    const hub = ensureHub();
+    if (bar.nextElementSibling !== hub) hub.before(bar);
+    const markup = `${trailHtml}${tabs}${searchBar}`;
+    if (bar.dataset.markup !== markup) {
+      bar.innerHTML = markup;
+      bar.dataset.markup = markup;
+    }
     bar.hidden = !bar.innerHTML;
     paintNav();
   }

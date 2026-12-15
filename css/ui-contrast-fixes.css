@@ -614,3 +614,38 @@ html:root[data-theme20="dark"] body.st-glass20.st-shell:has(#view .st-attention)
 @media(max-width:370px){
   body.st-shell:has(#view .st-attention) #pageTitle { font-size:clamp(1rem,5.5vw,1.25rem)!important }
 }
+
+body.st-shell [data-wx-extras] { display:grid; gap:16px; min-width:0 }
+body.st-shell [data-wx-extras] .list-item { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px }
+body.st-shell #view .st-module-nav { margin-block:0 12px }
+@media(max-width:600px){
+  body.st-shell .topbar .st-titles #pageTitle {
+    font-size:clamp(1.05rem,4.7vw,1.35rem);
+    white-space:normal; overflow-wrap:anywhere; text-overflow:clip; overflow:visible;
+  }
+  body.st-shell .topbar { gap:6px }
+  body.st-shell .topbar .top-actions { gap:4px }
+  body.st-shell .topbar .top-actions button { padding-inline:6px; min-width:44px }
+  body.st-shell .weather-page25 .card-head { flex-wrap:wrap; gap:8px }
+}
+body.st-shell :is(#stHub,#stCrumbs) .st-page-links {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0 0 12px;
+}
+body.st-shell :is(#stHub,#stCrumbs) .st-page-links a.st-tile {
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  text-decoration:none; padding:8px 4px; min-height:44px; min-width:0;
+  border:0; border-radius:999px; font-size:.9rem; font-weight:500;
+  background:color-mix(in srgb,var(--ink) 10%,var(--paper)); color:var(--ink);
+  overflow-wrap:anywhere; -webkit-text-fill-color:currentColor!important;
+}
+html[data-theme20="dark"] body.st-shell :is(#stHub,#stCrumbs) .st-page-links a.st-tile.secondary,
+html[data-theme20="dark"] body.st-shell #view .st-module-nav button.secondary,
+html[data-theme20="dark"] body.st-shell #view .weather-page25 :is(h2,p,small,strong,li,span,.small-note) {
+  color:#e1e9f5!important; -webkit-text-fill-color:currentColor!important;
+}
+body.st-shell :is(#stHub,#stCrumbs) .st-page-links a.st-tile.primary {
+  background:var(--st-active,#7054d8)!important; color:white!important;
+}
+@media(max-width:767px){
+  body.st-shell :is(#stHub,#stCrumbs) .st-page-links { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
