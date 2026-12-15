@@ -4812,17 +4812,15 @@ console.info('Samen Thuis update 15.0 geladen');
   function bestRefs15(title='') {
     const q=norm15(title);
     if(!q) return [];
-    const exact=[], loose=[];
+    const exact=[], related=[];
+    const contains = (label, product) => (' '+label+' ').includes(' '+product+' ');
     for(const r of data.priceReferences||[]) {
       const p=norm15(r.product);
       if(!p) continue;
-      if(q===p || q.includes(p) || p.includes(q)) exact.push(r);
-      else {
-        const words=p.split(' ').filter(w=>w.length>3);
-        if(words.length && words.some(w=>q.includes(w))) loose.push(r);
-      }
+      if(q===p) exact.push(r);
+      else if(contains(q,p) || contains(p,q)) related.push(r);
     }
-    return (exact.length?exact:loose).sort((a,b)=>(a.floorPrice??999)-(b.floorPrice??999));
+    return (exact.length?exact:related).sort((a,b)=>(a.floorPrice??999)-(b.floorPrice??999));
   }
 
   function priceBadge15(ref) {
@@ -4862,7 +4860,7 @@ console.info('Samen Thuis update 15.0 geladen');
     if(!['groceries','stock'].includes(current)) return;
     const view=document.querySelector('#view');
     if(!view || view.querySelector('[data-v15-price-card]')) return;
-    view.insertAdjacentHTML('afterbegin',renderPriceReferenceCard15());
+    view.insertAdjacentHTML('beforeend',renderPriceReferenceCard15());
   }
 
   function householdStats15() {
@@ -4876,7 +4874,8 @@ console.info('Samen Thuis update 15.0 geladen');
     const view=document.querySelector('#view');
     if(!view || view.querySelector('[data-v15-household]')) return;
     const c=householdStats15();
-    view.insertAdjacentHTML('afterbegin',`
+    const nav=view.querySelector('.st-module-nav');
+    (nav || view).insertAdjacentHTML(nav ? 'afterend' : 'afterbegin',`
       <section class="card" data-v15-household>
         <div class="card-head">
           <div><p class="eyebrow">VERDELING</p><h2>Huishoudtaken</h2></div>
@@ -6356,7 +6355,7 @@ function stats24(){
   <div class="projection24"><article class="card"><small>Geschatte jaarlijkse brandstofkosten</small><strong>${euro24(annual)}</strong><p>Gebaseerd op de geselecteerde periode.</p></article><article class="card"><small>Brandstofkosten per kilometer</small><strong>${all.perKm?euro24(all.perKm)+'/km':'—'}</strong><p>Op basis van de volledige geregistreerde historie van de geselecteerde auto’s.</p></article></div>
   <section class="card records24"><h3>Records</h3><div><span>🏆 Beste verbruik</span><b>${best?best.l100.toFixed(1)+' L/100km':'—'}</b></div><div><span>↗ Slechtste verbruik</span><b>${worst?worst.l100.toFixed(1)+' L/100km':'—'}</b></div><div><span>🏷 Laagste literprijs</span><b>${cheapest?euro24(cheapest.pricePerLiter)+'/L':'—'}</b></div><div><span>⛽ Grootste tankbeurt</span><b>${biggest?num24(biggest.liters).toFixed(1)+' L':'—'}</b></div><div><span>🔥 Langste reeks</span><b>${streak24()||'—'}${streak24()?` maand${streak24()===1?'':'en'}`:''}</b></div></section>`
 }
-function autoPage24(){ensureCar24();const month=todayISO().slice(0,7),fills=entries24().filter(x=>String(x.date||'').slice(0,7)===month),cost=fills.reduce((sum,x)=>sum+num24(x.total),0),priced=fills.filter(x=>num24(x.total)>0&&num24(x.liters)>0),pricedLiters=priced.reduce((sum,x)=>sum+num24(x.liters),0);return `<div class="auto24"><header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Auto</h1><p>Tankbeurten, voertuigen en verbruik in één overzicht.</p></div></header><div class="st-auto-overview"><div><small>Brandstof deze maand</small><strong>${euro24(cost)}</strong></div><div><small>Tankbeurten deze maand</small><strong>${fills.length}</strong></div><div><small>Gemiddelde literprijs deze maand</small><strong>${pricedLiters>0?euro24(priced.reduce((sum,x)=>sum+num24(x.total),0)/pricedLiters)+'/L':'—'}</strong></div></div><section class="card st-auto-apk"><h3>APK-overzicht</h3>${(data.cars||[]).length?(data.cars||[]).slice().sort((a,b)=>(a.apkExpiry||'9999').localeCompare(b.apkExpiry||'9999')).map(c=>`<div><strong>${esc(c.name||c.plate||'Voertuig')}</strong><span>${c.apkExpiry?esc(fmtDate(c.apkExpiry)):'Geen APK-datum bekend'}${c.apkExpiry&&c.apkExpiry<todayISO()?' · Verlopen':c.apkExpiry===todayISO()?' · Verloopt vandaag':c.apkExpiry&&c.apkExpiry<=new Date(Date.now()+30*86400000).toISOString().slice(0,10)?' · Binnen 30 dagen':''}</span></div>`).join(''):'<p class="muted">Nog geen voertuigen geregistreerd.</p>'}</section>${tabs24()}<section class="auto-body24">${autoTab24==='fills'?fillRows24():autoTab24==='add'?fillForm24():autoTab24==='cars'?cars24():stats24()}</section></div>`}
+function autoPage24(){ensureCar24();const month=todayISO().slice(0,7),fills=entries24().filter(x=>String(x.date||'').slice(0,7)===month),cost=fills.reduce((sum,x)=>sum+num24(x.total),0),priced=fills.filter(x=>num24(x.total)>0&&num24(x.liters)>0),pricedLiters=priced.reduce((sum,x)=>sum+num24(x.liters),0);return `<div class="auto24">${tabs24()}<header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Auto</h1><p>Tankbeurten, voertuigen en verbruik in één overzicht.</p></div></header><div class="st-auto-overview"><div><small>Brandstof deze maand</small><strong>${euro24(cost)}</strong></div><div><small>Tankbeurten deze maand</small><strong>${fills.length}</strong></div><div><small>Gemiddelde literprijs deze maand</small><strong>${pricedLiters>0?euro24(priced.reduce((sum,x)=>sum+num24(x.total),0)/pricedLiters)+'/L':'—'}</strong></div></div><section class="card st-auto-apk"><h3>APK-overzicht</h3>${(data.cars||[]).length?(data.cars||[]).slice().sort((a,b)=>(a.apkExpiry||'9999').localeCompare(b.apkExpiry||'9999')).map(c=>`<div><strong>${esc(c.name||c.plate||'Voertuig')}</strong><span>${c.apkExpiry?esc(fmtDate(c.apkExpiry)):'Geen APK-datum bekend'}${c.apkExpiry&&c.apkExpiry<todayISO()?' · Verlopen':c.apkExpiry===todayISO()?' · Verloopt vandaag':c.apkExpiry&&c.apkExpiry<=new Date(Date.now()+30*86400000).toISOString().slice(0,10)?' · Binnen 30 dagen':''}</span></div>`).join(''):'<p class="muted">Nog geen voertuigen geregistreerd.</p>'}</section><section class="auto-body24">${autoTab24==='fills'?fillRows24():autoTab24==='add'?fillForm24():autoTab24==='cars'?cars24():stats24()}</section></div>`}
 function plate24(v=''){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
 function rdwDate24(v){const x=String(v||'').replace(/\D/g,'');return x.length===8?`${x.slice(0,4)}-${x.slice(4,6)}-${x.slice(6,8)}`:''}
 function apkAgenda24(c){
@@ -6415,7 +6414,7 @@ function level24(v){v=num24(v);return v>=50?'Hoog':v>=10?'Verhoogd':v>0?'Laag':'
 function aqiText24(v){v=num24(v);return v<=20?'Goed':v<=40?'Redelijk':v<=60?'Matig':v<=80?'Slecht':'Zeer slecht'}
 async function air24(force=false){if(current!=='today')return;const dash=document.querySelector('[data-dash18]');if(!dash)return;let card=dash.querySelector('[data-air24]');if(!card){card=document.createElement('section');card.className='air24';card.dataset.air24='';card.dataset.widget18='air';const grid=dash.querySelector('.dg18');grid?.append(card)}if(!card)return;card.innerHTML='<strong>Pollen & luchtkwaliteit</strong><p class="muted">Open-Meteo ophalen…</p>';try{const loc=window.SamenThuisWeatherLocation25?.()||{place:'Rotterdam',lat:51.9225,lon:4.47917},key=`${loc.lat},${loc.lon}`;let q=null;if(!force)try{const c=JSON.parse(localStorage.getItem(AQ24)||'null');if(c&&c.key===key&&Date.now()-c.t<1800000)q=c.q}catch(_){}if(!q){const u=new URL('https://air-quality-api.open-meteo.com/v1/air-quality');u.searchParams.set('latitude',String(loc.lat));u.searchParams.set('longitude',String(loc.lon));u.searchParams.set('current','european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,ragweed_pollen');u.searchParams.set('timezone','Europe/Amsterdam');const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw 0;q=await r.json();localStorage.setItem(AQ24,JSON.stringify({t:Date.now(),key,q}))}const c=q.current||{};const known=v=>typeof v==='number'&&Number.isFinite(v);const measurement=v=>known(v)?v.toFixed(1):'Niet beschikbaar';const pol=[['Gras',c.grass_pollen],['Berk',c.birch_pollen],['Els',c.alder_pollen],['Bijvoet',c.mugwort_pollen],['Ambrosia',c.ragweed_pollen]].sort((a,b)=>num24(b[1])-num24(a[1]));card.innerHTML=`<div class="air-head24"><div><small>OPEN-METEO · ${esc(loc.place.toUpperCase())}</small><h3>Pollen & luchtkwaliteit</h3></div><button data-air24-refresh>↻</button></div><div class="aqi24"><span class="aqi-badge24">AQI ${known(c.european_aqi)?Math.round(c.european_aqi):'–'}</span><div><strong>${known(c.european_aqi)?aqiText24(c.european_aqi):'Niet beschikbaar'}</strong><small>PM2.5 ${measurement(c.pm2_5)} · PM10 ${measurement(c.pm10)} µg/m³</small></div></div><div class="pollen-grid24">${pol.map(([n,v])=>`<div><span>${n}</span><b>${known(v)?level24(v):'Niet beschikbaar'}</b><small>${known(v)?measurement(v)+' korrels/m³':'–'}</small></div>`).join('')}</div><p class="air-note24">Indicatie van omgevingswaarden; geen persoonlijk medisch advies. Bron: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0).</p>`}catch(_){card.innerHTML='<strong>Pollen & luchtkwaliteit</strong><p>Gegevens tijdelijk niet beschikbaar. <button class="text-btn" data-air24-refresh>Opnieuw</button></p>'}}
 const baseRender24=render;render=function(...args){if(current==='auto24'){document.querySelector('#view').innerHTML=autoPage24();updateSyncBadge();if(!document.body.classList.contains('st-shell'))requestAnimationFrame(nav24);return}const r=baseRender24(...args);requestAnimationFrame(()=>{if(!document.body.classList.contains('st-shell'))nav24();air24()});return r};
-document.addEventListener('click',e=>{if(e.target.closest('[data-v24-auto]')){current='auto24';render();return}const t=e.target.closest('[data-auto24-tab]');if(t){autoTab24=t.dataset.auto24Tab;render();return}const ed=e.target.closest('[data-auto24-edit]');if(ed){autoTab24='add';document.querySelector('#view').innerHTML=`<div class="auto24"><header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Tankbeurt bewerken</h1></div></header>${tabs24()}<section class="auto-body24">${fillForm24(data.fuelEntries.find(x=>x.id===ed.dataset.auto24Edit))}</section></div>`;return}const del=e.target.closest('[data-auto24-delete]');if(del&&confirm('Tankbeurt verwijderen?')){data.fuelEntries=data.fuelEntries.filter(x=>x.id!==del.dataset.auto24Delete);save();autoTab24='fills';render();return}const ca=e.target.closest('[data-auto24-car]');if(ca){editCar24(ca.dataset.auto24Car);return}if(e.target.closest('[data-auto24-newcar]')){editCar24();return}const dc=e.target.closest('[data-auto24-deletecar]');if(dc){deleteCar24(dc.dataset.auto24Deletecar);return}const p=e.target.closest('[data-auto24-period]');if(p){statsPeriod24=p.dataset.auto24Period;render();return}if(e.target.closest('[data-auto24-allcars]')){statsCars24=[];render();return}const sc=e.target.closest('[data-auto24-statcar]');if(sc){const id=sc.dataset.auto24Statcar;const currentIds=selectedCars24();if(sc.checked){statsCars24=[...new Set([...currentIds,id])]}else{statsCars24=currentIds.filter(x=>x!==id);if(!statsCars24.length){sc.checked=true;toast('Selecteer minimaal één auto');return}}render();return}if(e.target.closest('[data-air24-refresh]'))air24(true)});
+document.addEventListener('click',e=>{if(e.target.closest('[data-v24-auto]')){current='auto24';render();return}const t=e.target.closest('[data-auto24-tab]');if(t){autoTab24=t.dataset.auto24Tab;render();return}const ed=e.target.closest('[data-auto24-edit]');if(ed){autoTab24='add';document.querySelector('#view').innerHTML=`<div class="auto24">${tabs24()}<header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Tankbeurt bewerken</h1></div></header>${tabs24()}<section class="auto-body24">${fillForm24(data.fuelEntries.find(x=>x.id===ed.dataset.auto24Edit))}</section></div>`;return}const del=e.target.closest('[data-auto24-delete]');if(del&&confirm('Tankbeurt verwijderen?')){data.fuelEntries=data.fuelEntries.filter(x=>x.id!==del.dataset.auto24Delete);save();autoTab24='fills';render();return}const ca=e.target.closest('[data-auto24-car]');if(ca){editCar24(ca.dataset.auto24Car);return}if(e.target.closest('[data-auto24-newcar]')){editCar24();return}const dc=e.target.closest('[data-auto24-deletecar]');if(dc){deleteCar24(dc.dataset.auto24Deletecar);return}const p=e.target.closest('[data-auto24-period]');if(p){statsPeriod24=p.dataset.auto24Period;render();return}if(e.target.closest('[data-auto24-allcars]')){statsCars24=[];render();return}const sc=e.target.closest('[data-auto24-statcar]');if(sc){const id=sc.dataset.auto24Statcar;const currentIds=selectedCars24();if(sc.checked){statsCars24=[...new Set([...currentIds,id])]}else{statsCars24=currentIds.filter(x=>x!==id);if(!statsCars24.length){sc.checked=true;toast('Selecteer minimaal één auto');return}}render();return}if(e.target.closest('[data-air24-refresh]'))air24(true)});
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-fuel24-form]');if(!f)return;e.preventDefault();const fd=new FormData(f),lit=num24(fd.get('liters'));let total=num24(fd.get('total')),price=num24(fd.get('pricePerLiter'));if(!total&&price&&lit)total=price*lit;if(!price&&total&&lit)price=total/lit;const old=data.fuelEntries.find(x=>x.id===f.dataset.editId)||{};const item={...old,id:old.id||id24(),carId:String(fd.get('carId')),date:String(fd.get('date')),odometer:num24(fd.get('odometer')),liters:lit,total,pricePerLiter:price,fuelGrade:String(fd.get('fuelGrade')),station:String(fd.get('station')||''),partialFill:fd.has('partialFill'),missedPrevious:fd.has('missedPrevious'),note:String(fd.get('note')||'')};if(old.id)Object.assign(old,item);else data.fuelEntries.push(item);save();autoTab24='fills';render();toast('Tankbeurt opgeslagen')});
 ensureCar24();save({touch:false,sync:false});requestAnimationFrame(()=>{if(!document.body.classList.contains('st-shell'))nav24();air24()});
 })();
@@ -6443,10 +6442,22 @@ const IMPORT243={
 };
 
 function esc243(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-import-mode]');
+ if(!button || button.hasAttribute('aria-current'))return;
+ importTarget243=button.dataset.importMode;
+ importFile243=null;
+ render();
+});
 function renderImport243(){
- if(importTarget243==='universal'&&window.__samenThuisUniversalImport)return `<div class="import243"><header class="import-head243"><div><p class="eyebrow">SAMEN THUIS · IMPORT</p><h1>Importeren</h1><p>Kies een bestand of typ zelf tekst. <label class="field" style="display:inline-block"><span>Andere importsoort:</span><select data-import243-target>${Object.entries(IMPORT243).map(([k,v])=>`<option value="${k}" ${k===importTarget243?'selected':''}>${esc243(v.label)}</option>`).join('')}</select></label></p></div></header>${window.__samenThuisUniversalImport.html()}</div>`;
+ const universal=importTarget243==='universal'&&window.__samenThuisUniversalImport;
+ const switcher=`<nav class="card button-row st-module-nav" aria-label="Importeren">
+   <button type="button" class="${universal?'primary':'secondary'}" data-import-mode="universal" ${universal?'aria-current="page"':''}>Universeel</button>
+   <button type="button" class="${universal?'secondary':'primary'}" data-import-mode="planning" ${universal?'':'aria-current="page"'}>Per onderdeel</button>
+ </nav>`;
+ if(universal)return switcher+`<div class="import243">${window.__samenThuisUniversalImport.html()}</div>`;
  const x=IMPORT243[importTarget243]||IMPORT243.backup;
- return `<div class="import243">
+ return switcher+`<div class="import243">
  <header class="import-head243"><div><p class="eyebrow">SAMEN THUIS · IMPORT</p><h1>Importeren</h1><p>Alle imports op één plek. Kies eerst waarvoor de informatie bedoeld is; hieronder staat precies welk formaat wordt verwacht.</p></div></header>
  <section class="card import-main243">
   <div class="form-grid">
@@ -8153,29 +8164,13 @@ document.addEventListener('click', event => {
     const condition = weatherCode25[now.weather_code] || 'Onbekend';
     const location = weatherLocation25();
     return `<section class="card weather-current25"><div class="card-head"><div><p class="eyebrow">${esc(location.place)}</p><h2>Weer</h2></div><button type="button" class="secondary" data-weather-refresh>↻ Vernieuwen</button></div><p class="weather-now"><strong>${Math.round(now.temperature_2m)}°C</strong> ${esc(condition)}</p><p class="muted">Voelt als ${Math.round(now.apparent_temperature)}° · wind ${Math.round(now.wind_speed_10m)} km/u · luchtvochtigheid ${Math.round(now.relative_humidity_2m)}%</p></section>
-      <section class="card"><h3>Kledingadvies</h3><div class="st-weather-metrics">${outfit(forecast).map(item=>`<div>${esc(item)}</div>`).join('')}</div></section>
-      <section class="card" data-weather-air25><h3>Luchtkwaliteit & pollen</h3><p class="muted">Gegevens laden…</p></section>
+      <div data-wx-extras></div>
       ${chart25('Komende 7 dagen', dailyLabels, daily.temperature_2m_max, daily.temperature_2m_min, daily.precipitation_sum, 'Maximaal en minimaal temperatuurverloop met verwachte neerslag.')}
       ${chart25('Komende 24 uur', hourlyLabels, hourlyTemps, [], hourlyRain, 'Uurlijkse temperatuur en neerslag.')}
       <section class="card weather-days25"><div class="card-head"><h2>7-daagse verwachting</h2></div><ul class="weather-list25">${days}</ul></section>
       <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">LOCATIE</p><h2>Weerlocatie aanpassen</h2></div></div><form class="form-grid weather-location25" data-weather-location><label class="field">Plaats<input name="place" maxlength="80" value="${esc(location.place)}" required></label><label class="field">Breedtegraad<input name="lat" type="number" step="any" min="-90" max="90" value="${location.lat}" required></label><label class="field">Lengtegraad<input name="lon" type="number" step="any" min="-180" max="180" value="${location.lon}" required></label><div class="button-row"><button class="primary" type="submit">Locatie opslaan</button><button class="secondary" type="button" data-weather-geolocate>Mijn locatie</button></div></form><p class="small-note">Weergegevens worden lokaal 30 minuten gecachet. Locatie-instellingen worden met de bestaande appgegevens gesynchroniseerd.</p></section>
       <p class="small-note weather-cache-note25" data-weather-cache-note></p>
       <p class="small-note weather-attribution">Weerdata: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0).</p>`;
-  }
-
-  async function loadWeatherAir25(box, location) {
-    const target=box.querySelector('[data-weather-air25]');
-    if(!target)return;
-    try {
-      const url=new URL('https://air-quality-api.open-meteo.com/v1/air-quality');
-      url.search=new URLSearchParams({latitude:String(location.lat),longitude:String(location.lon),current:'european_aqi,pm2_5,pm10,grass_pollen,birch_pollen,alder_pollen,mugwort_pollen,ragweed_pollen',timezone:'Europe/Amsterdam'}).toString();
-      const response=await fetch(url);
-      if(!response.ok)throw Error('Air quality unavailable');
-      const c=(await response.json()).current||{};
-      if(!target.isConnected)return;
-      const val=(v,unit='')=>Number.isFinite(v)?v.toFixed(1)+' '+unit:'Niet beschikbaar';
-      target.innerHTML='<h3>Luchtkwaliteit & pollen</h3><div class="st-weather-metrics">'+[['Europese AQI',Number.isFinite(c.european_aqi)?Math.round(c.european_aqi)+' · '+aqiText24(c.european_aqi):'Niet beschikbaar'],['PM2.5',val(c.pm2_5,'µg/m³')],['PM10',val(c.pm10,'µg/m³')],...([['Gras',c.grass_pollen],['Berk',c.birch_pollen],['Els',c.alder_pollen],['Bijvoet',c.mugwort_pollen],['Ambrosia',c.ragweed_pollen]].map(([label,v])=>[label,val(v,'korrels/m³')]))].map(([label,value])=>'<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('')+'</div><p class="small-note">Bron: Open-Meteo (CC BY 4.0). Omgevingswaarden, geen persoonlijk medisch advies.</p>';
-    } catch (_) {if(target.isConnected)target.innerHTML='<h3>Luchtkwaliteit & pollen</h3><p class="muted">Tijdelijk niet beschikbaar. Vernieuw de weerpagina om opnieuw te proberen.</p>';}
   }
 
   async function loadWeatherPage25(force = false) {
@@ -8186,7 +8181,9 @@ document.addEventListener('click', event => {
       const result = await getForecast25(force);
       if (!box.isConnected) return;
       box.innerHTML = weatherMarkup25(result.data);
-      void loadWeatherAir25(box, weatherLocation25());
+      const extras = box.querySelector('[data-wx-extras]');
+      window.SamenThuisWeatherExtras(extras, result.data, weatherLocation25(), force)
+        .catch(() => { if (extras.isConnected) extras.textContent = 'Aanvullende weergegevens tijdelijk niet beschikbaar.'; });
       const note = box.querySelector('[data-weather-cache-note]');
       if (note) note.textContent = `${result.stale ? 'Offline of tijdelijk niet bereikbaar · laatst opgeslagen verwachting' : 'Bijgewerkt'} · ${new Date(result.savedAt).toLocaleString('nl-NL')}`;
     } catch (error) {
