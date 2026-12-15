@@ -1322,6 +1322,15 @@ function applyStockChanges(changes) {
     if (!Number.isFinite(current) || current < 0 || !Number.isFinite(amount) || amount < 0) return false;
     next.set(item,amount);
   }
+  // Shadow validation only: legacy stock remains authoritative.
+  if (typeof window !== 'undefined' && window.SamenThuisStockEvents && next.size) {
+    try {
+      const baseline=[...next.keys()].map(item=>({id:item.id,unit:item.unit,amount:Number(item.amount)}));
+      const deltas=changes.filter(c=>c.delta!==0).map(c=>({stockId:c.stockId,unit:baseline.find(item=>item.id===c.stockId).unit,delta:c.delta}));
+      const projected=window.SamenThuisStockEvents.project(baseline,deltas.length?[{id:'preview',changes:deltas}]:[]);
+      if(projected.some(item=>Math.abs(item.amount-next.get(data.stock.find(s=>s.id===item.id)))>1e-9)) console.warn('Stock shadow validation mismatch');
+    } catch(error) { console.warn('Stock shadow validation unavailable'); }
+  }
   for (const [item,amount] of next) item.amount = amount;
   return true;
 }
