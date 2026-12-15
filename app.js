@@ -6060,6 +6060,8 @@ function applySavingsProposal23(){
  save();render();
 }
 function mobileNav23(){
+ // The active shell owns navigation; do not rebuild or scroll the hidden legacy dock.
+ if(document.body.classList.contains('st-shell')) return;
  document.querySelectorAll('#dock21,#dock219,.dock21,.dock219,[data-v19-moremenu]').forEach(x=>x.remove());
  document.querySelectorAll('.mobile-nav,.bottom-nav').forEach(x=>x.classList.add('legacy-mobile23'));
  let nav=document.querySelector('#mobileNav23');
