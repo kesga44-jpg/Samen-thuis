@@ -170,6 +170,7 @@
       <div class="st26-cardhead"><div><span class="st26-tag">${esc(c.category)}</span><h3>${esc(c.title)}</h3><p>${esc(c.person)} · ${esc(c.frequency)} · ${c.points} punten per keer</p></div><button type="button" data-st26-edit="${esc(c.id)}" aria-label="Challenge bewerken">Bewerk</button></div>
       ${c.description?`<p>${esc(c.description)}</p>`:''}
       <div class="st26-stats"><span>${streak} ${streak===1?'dag':'dagen'} streak</span><span>✓ ${(c.checkins||[]).length}/${c.target} keer</span><span>${total} punten verdiend</span></div>
+      <div class="st26-progress-label"><span>Doelvoortgang</span><strong>${Math.round(pct)}%</strong></div>
       <div class="st26-progress" role="progressbar" aria-label="Challengevoortgang" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
       <div class="st26-actions"><button type="button" class="st26-primary" data-st26-check="${esc(c.id)}" ${done?'disabled':''}>${done?'Vandaag afgevinkt':'✓ Challenge afvinken'} ${done?'':'(+'+c.points+')'}</button><button type="button" data-st26-delete="${esc(c.id)}">Verwijderen</button></div>
     </article>`;
