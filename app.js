@@ -6867,31 +6867,35 @@ document.addEventListener('click', event => {
     return ledger;
   }
 
+  function bookLinkedExpense25(fields, successMessage) {
+    if (!ledgerCore25) return;
+    const budget = ledgerBudget25(), pots = ledgerPots25(budget), ledger = ledgerState25(budget,pots);
+    if (ledger.expenses.some(x => x.externalId === fields.externalId)) { toast('Deze uitgave is al gekoppeld'); return; }
+    const choices = pots.filter(p => p.kind !== 'goal' && p.kind !== 'investment');
+    if (!choices.length) { toast('Maak eerst een budgetpotje aan'); return; }
+    const raw = prompt('Kies budgetpotje:\n' + choices.map((p,i)=>(i+1)+'. '+p.label).join('\n'), '');
+    if (raw === null) return;
+    const pot = choices[Number(raw)-1];
+    if (!pot) { toast('Kies een geldig potje'); return; }
+    const input = {...fields,potId:pot.id};
+    if (!confirm('Boek '+moneyLedger25(Math.round(input.amount*100))+' op '+pot.label+'? Controleer of deze uitgave niet al handmatig is geboekt.')) return;
+    try {
+      try { ledgerCore25.addExpense(ledger,input,pots); }
+      catch (error) {
+        if (error.code !== 'INSUFFICIENT_FUNDS') throw error;
+        if (!confirm(error.message+' Toch registreren?')) return;
+        ledgerCore25.addExpense(ledger,input,pots,{allowOverdraw:true});
+      }
+      syncGoalMirrors25(ledger); save(); render(); toast(successMessage);
+    } catch (error) { toast(error.message || 'Boeken mislukt'); }
+  }
+
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-fuel-ledger]');
     if (!button || !ledgerCore25) return;
     const fuel = (data.fuelEntries || []).find(x => x.id === button.dataset.fuelLedger);
     if (!fuel || !Number.isFinite(Number(fuel.total)) || Number(fuel.total)<=0) return;
-    const budget = ledgerBudget25(), pots = ledgerPots25(budget), ledger = ledgerState25(budget,pots);
-    const externalId = 'fuel:' + fuel.id;
-    if (ledger.expenses.some(x => x.externalId === externalId)) { toast('Tankbeurt staat al in financiën'); return; }
-    const choices = pots.filter(p => p.kind !== 'goal' && p.kind !== 'investment');
-    if (!choices.length) { toast('Maak eerst een budgetpotje aan'); return; }
-    const raw = prompt('Kies het potje voor deze tankbeurt:\n' + choices.map((p,i)=>(i+1)+'. '+p.label).join('\n'), '');
-    if (raw === null) return;
-    const pot = choices[Number(raw)-1];
-    if (!pot) { toast('Kies een geldig potje'); return; }
-    const fields = {amount:Number(fuel.total),date:fuel.date,category:'Tanken',description:'Tankbeurt · '+(fuel.station || 'Tankstation'),potId:pot.id,externalId,link:{module:'auto',id:fuel.id}};
-    if (!confirm('Boek '+moneyLedger25(Math.round(fields.amount*100))+' op '+pot.label+'? Controleer of deze uitgave niet al handmatig is geboekt.')) return;
-    try {
-      try { ledgerCore25.addExpense(ledger,fields,pots); }
-      catch (error) {
-        if (error.code !== 'INSUFFICIENT_FUNDS') throw error;
-        if (!confirm(error.message+' Toch registreren?')) return;
-        ledgerCore25.addExpense(ledger,fields,pots,{allowOverdraw:true});
-      }
-      syncGoalMirrors25(ledger); save(); render(); toast('Tankbeurt geboekt in financiën');
-    } catch (error) { toast(error.message || 'Boeken mislukt'); }
+    bookLinkedExpense25({amount:Number(fuel.total),date:fuel.date,category:'Tanken',description:'Tankbeurt · '+(fuel.station || 'Tankstation'),externalId:'fuel:'+fuel.id,link:{module:'auto',id:fuel.id}},'Tankbeurt geboekt in financiën');
   });
 
   document.addEventListener('click', event => {
@@ -6902,30 +6906,13 @@ document.addEventListener('click', event => {
     if (!Number.isFinite(amount) || amount <= 0) { toast('Vul een geldig bedrag in'); return; }
     const date = prompt('Datum kassabon (JJJJ-MM-DD)', todayISO());
     if (date === null) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) { toast('Kies een geldige datum'); return; }
     const shop = prompt('Winkel', '');
     if (shop === null || !shop.trim()) return;
     const receipt = prompt('Bonnummer (verplicht voor controle op dubbele boekingen)', '');
     if (receipt === null || !receipt.trim()) return;
-    const budget = ledgerBudget25(), pots = ledgerPots25(budget), ledger = ledgerState25(budget,pots);
     const externalId = 'grocery:' + JSON.stringify([date,shop.trim().toLowerCase(),receipt.trim().toLowerCase()]);
-    if (ledger.expenses.some(x => x.externalId === externalId)) { toast('Deze kassabon is al geboekt'); return; }
-    const choices = pots.filter(p => p.kind !== 'goal' && p.kind !== 'investment');
-    if (!choices.length) { toast('Maak eerst een budgetpotje aan'); return; }
-    const selected = prompt('Kies budgetpotje:\n' + choices.map((p,i)=>(i+1)+'. '+p.label).join('\n'), '');
-    if (selected === null) return;
-    const pot = choices[Number(selected)-1];
-    if (!pot) { toast('Kies een geldig potje'); return; }
-    const fields = {amount,date,category:'Boodschappen',description:'Kassabon · '+shop.trim(),potId:pot.id,externalId};
-    if (!confirm('Boek '+moneyLedger25(Math.round(amount*100))+' op '+pot.label+'? Controleer of de bon niet al handmatig is geboekt.')) return;
-    try {
-      try { ledgerCore25.addExpense(ledger,fields,pots); }
-      catch (error) {
-        if (error.code !== 'INSUFFICIENT_FUNDS') throw error;
-        if (!confirm(error.message+' Toch registreren?')) return;
-        ledgerCore25.addExpense(ledger,fields,pots,{allowOverdraw:true});
-      }
-      syncGoalMirrors25(ledger); save(); render(); toast('Kassabon geboekt');
-    } catch (error) { toast(error.message || 'Boeken mislukt'); }
+    bookLinkedExpense25({amount,date,category:'Boodschappen',description:'Kassabon · '+shop.trim(),externalId},'Kassabon geboekt');
   });
 
   document.addEventListener('click', event => {
