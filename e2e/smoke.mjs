@@ -195,6 +195,28 @@ for (const width of [375, 768, 1280]) {
   await context.close();
 }
 
+// Accessibility: reduced motion and stable focus during repeated chrome rendering.
+{
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await context.route(url => !url.href.startsWith(base), route => route.abort());
+  await page.goto(base, { waitUntil: 'load' });
+  const link = page.locator('#stNav a').first();
+  await link.waitFor({state:'visible'});
+  await link.focus();
+  const stable = await page.evaluate(async () => {
+    const node = document.activeElement;
+    if (typeof render !== 'function') return false;
+    render();
+    await new Promise(resolve => setTimeout(resolve, 350));
+    return node.isConnected && document.activeElement === node;
+  });
+  check('accessibility: focus remains on unchanged navigation after render', stable);
+  const motion = await link.evaluate(el => getComputedStyle(el).transitionDuration.split(',').every(v => parseFloat(v) === 0));
+  check('accessibility: navigation respects reduced motion', motion);
+  await context.close();
+}
+
 // Offline: na eerste bezoek moet de app zonder server laden (service worker).
 {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
