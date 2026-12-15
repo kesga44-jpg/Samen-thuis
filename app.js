@@ -1051,7 +1051,7 @@ function renderTrips() {
 
 function tripItemRow(item) {
   const hasDate = Boolean(item.date);
-  return `<div class="list-item ${item.done ? 'is-done' : ''}">${item.checkable ? `<button class="check ${item.done ? 'done' : ''}" data-toggle="trips:${item.id}" aria-label="${item.done ? 'Opnieuw openen' : 'Afronden'}">${item.done ? '✓' : ''}</button>` : ''}<div class="trip-date">${hasDate ? `<strong>${parseDate(item.date).getDate()}</strong><small>${fmtDate(item.date, { month: 'short' })}</small>` : '<strong>–</strong><small>datum</small>'}</div><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong><small>${esc(item.type)}${item.checkable ? ' · Afvinken' : ''}${item.note ? ` · ${esc(item.note)}` : ''}</small></div><button class="delete" data-delete="trips:${item.id}" aria-label="${esc(item.title)} verwijderen">×</button></div>`;
+  return `<div class="list-item ${item.done ? 'is-done' : ''}">${item.checkable ? `<button class="check ${item.done ? 'done' : ''}" data-toggle="trips:${item.id}" aria-label="${item.done ? 'Opnieuw openen' : 'Afronden'}">${item.done ? '✓' : ''}</button>` : ''}<div class="trip-date">${hasDate ? `<strong>${parseDate(item.date).getDate()}</strong><small>${fmtDate(item.date, { month: 'short' })}</small>` : '<strong>–</strong><small>datum</small>'}</div><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong><small>${esc(item.type)}${item.checkable ? ' · Afvinken' : ''}${item.note ? ` · ${esc(item.note)}` : ''}</small></div>${hasDate?`<button class="secondary" data-trip-agenda="${esc(item.id)}">${data.planning.some(p=>p.tripItemId===item.id)?'Agenda bijwerken':'Naar agenda'}</button>`:''}<button class="delete" data-delete="trips:${item.id}" aria-label="${esc(item.title)} verwijderen">×</button></div>`;
 }
 
 function renderSettings() {
@@ -2019,6 +2019,22 @@ document.addEventListener('click', event => {
     if (data.meals.some(m => m.date === date && m.type === meal.type && normalizeProductKey(m.title) === normalizeProductKey(meal.title))) { toast('Maaltijd staat al ingepland'); return; }
     data.meals.push({id:id(),date,title:meal.title,type:meal.type || 'Avondeten',ingredients:meal.ingredients,persons:meal.persons,note:meal.note || ''});
     save(); render(); toast('Maaltijd ingepland'); return;
+  }
+  const tripAgenda = event.target.closest('[data-trip-agenda]');
+  if (tripAgenda) {
+    const item = data.trips.find(t => t.id === tripAgenda.dataset.tripAgenda);
+    if (!item || !/^\d{4}-\d{2}-\d{2}$/.test(item.date || '') || !Number.isFinite(Date.parse(item.date)) || new Date(item.date).toISOString().slice(0,10)!==item.date) { toast('Voeg eerst een geldige datum toe'); return; }
+    const calendars = data.calendars.filter(c => c.person === 'Samen');
+    if (!calendars.length) { toast('Maak eerst een gezamenlijke agenda aan'); return; }
+    const raw = prompt('Kies gezamenlijke agenda:\\n'+calendars.map((c,i)=>(i+1)+'. '+c.name).join('\\n'), '1');
+    if (raw === null) return;
+    const calendar = calendars[Number(raw)-1];
+    if (!calendar) { toast('Kies een geldige agenda'); return; }
+    const existing = data.planning.find(p => p.tripItemId === item.id);
+    if (!confirm((existing?'Werk agenda-item bij: ':'Voeg toe aan agenda: ')+item.title+' · '+item.date+'?')) return;
+    const entry = {id:existing?.id || id(),title:item.title,date:item.date,time:'',endTime:'',person:'Samen',calendarId:calendar.id,tripItemId:item.id};
+    if (existing) Object.assign(existing,entry); else data.planning.push(entry);
+    save(); render(); toast('Reisonderdeel in agenda'); return;
   }
   const consume = event.target.closest('[data-meal-consume]');
   if (consume) {
