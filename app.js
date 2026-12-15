@@ -864,18 +864,25 @@ function todayGreeting() {
   return name ? greeting + ', ' + name : greeting;
 }
 
-function renderToday() {
-  const todayChores = occurrencesForDate(todayISO());
-  const pending = todayChores.filter(({ chore }) => !isChoreDone(chore, todayISO()));
+function dashboardSnapshot(date = todayISO()) {
+  const todayChores = occurrencesForDate(date);
+  const pending = todayChores.filter(({chore}) => !isChoreDone(chore,date));
   const low = data.stock.filter(item => Number(item.amount) <= Number(item.min));
   const unbought = data.groceries.filter(item => !item.done);
-  const meal = data.meals.find(item => item.date === todayISO() && item.type === 'Avondeten');
-  const todayPlanning = data.planning.filter(item => item.date === todayISO() && calendarById(item.calendarId).visible !== false);
+  const meal = data.meals.find(item => item.date === date && item.type === 'Avondeten');
+  const visiblePlanning = data.planning.filter(item => calendarById(item.calendarId).visible !== false);
+  const todayPlanning = visiblePlanning.filter(item => item.date === date);
+  const upcoming = visiblePlanning.filter(item => item.date >= date).sort(sortPlanning);
+  return {todayChores,pending,low,unbought,meal,todayPlanning,upcoming};
+}
+
+function renderToday() {
+  const {todayChores,pending,low,unbought,meal,todayPlanning,upcoming} = dashboardSnapshot();
   return `<section class="card welcome st-today-welcome"><div><p class="eyebrow welcome-eyebrow">JULLIE DAG</p><h2 data-today-greeting>${esc(todayGreeting())}</h2><p class="st-today-date">${fmtDate(todayISO(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><p>${meal ? `Vanavond staat <strong>${esc(meal.title)}</strong> op het menu.` : 'Plan samen wat er vanavond op tafel komt.'}</p></div><div class="st-day-progress"><div><span>Huishoudtaken afgerond</span><strong>${todayChores.length - pending.length} / ${todayChores.length}</strong></div><progress aria-label="Huishoudtaken afgerond" max="${Math.max(1, todayChores.length)}" value="${todayChores.length - pending.length}"></progress></div></section>
     <div class="stat-row st-today-stats" data-widget18="todayStats">${[['chores','Huishoudtaken',pending.length,'Open vandaag'],['groceries','Boodschappen',unbought.length,'Op de lijst'],['stock','Voorraad',low.length,'Bijna op'],['planning','Agenda',todayPlanning.length,'Vandaag']].map(([page,label,count,detail]) => `<button type="button" class="stat st-metric" data-view="${page}"><span>${label}</span><strong>${count}</strong><small>${detail} <span aria-hidden="true">→</span></small></button>`).join('')}</div>
     <div class="grid two st-today-priorities" data-dashboard-group>
       <section class="card" data-widget18="todayChores"><div class="card-head"><h2>Vandaag in huis</h2><button class="text-btn" data-view="chores">Hele week</button></div><div class="list">${todayChores.length ? todayChores.map(({ chore }) => choreOccurrenceRow(chore, todayISO())).join('') : empty('Vandaag geen huishoudtaken')}</div></section>
-      <section class="card" data-widget18="todayAgenda"><div class="card-head"><h2>Op de agenda</h2><button class="text-btn" data-view="planning">Week bekijken</button></div><div class="list">${data.planning.filter(item => item.date >= todayISO() && calendarById(item.calendarId).visible !== false).sort(sortPlanning).slice(0, 5).map(item => basicRow(item.title, `${fmtDate(item.date)} · ${item.time || 'Hele dag'}`, calendarById(item.calendarId).name)).join('') || empty('Nog niets gepland')}</div></section>
+      <section class="card" data-widget18="todayAgenda"><div class="card-head"><h2>Op de agenda</h2><button class="text-btn" data-view="planning">Week bekijken</button></div><div class="list">${upcoming.slice(0, 5).map(item => basicRow(item.title, `${fmtDate(item.date)} · ${item.time || 'Hele dag'}`, calendarById(item.calendarId).name)).join('') || empty('Nog niets gepland')}</div></section>
       <section class="card" data-widget18="todayGroceries"><div class="card-head"><h2>Boodschappen</h2><button class="text-btn" data-view="groceries">Open lijst</button></div><div class="list">${unbought.slice(0, 5).map(groceryRow).join('') || empty('De lijst is leeg')}</div></section>
       <section class="card" data-widget18="lowStock"><div class="card-head"><h2>Bijna op</h2><button class="text-btn" data-view="stock">Voorraad bekijken</button></div><div class="list">${low.slice(0, 5).map(item => basicRow(item.title, `${item.amount} ${esc(item.unit)} in huis`, 'Aanvullen', 'red')).join('') || empty('Voorraad is op peil')}</div></section>
     </div>
@@ -5421,13 +5428,8 @@ const wi=c=>({0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️
 function wt(c){if(c===0)return'Zonnig';if(c<=2)return'Licht bewolkt';if(c===3)return'Bewolkt';if(c<=48)return'Mistig';if(c<=57)return'Motregen';if(c<=67)return'Regen';if(c<=77)return'Sneeuw';if(c<=86)return'Buien';return'Onweer'}
 function outfit(w){let f=Math.round(w.current?.apparent_temperature??15),r=+(w.daily?.precipitation_probability_max?.[0]||0),wind=+(w.current?.wind_speed_10m||0),a=f<=5?['Winterjas','warme trui']:f<=11?['Jas','trui of vest']:f<=16?['Lichte jas of vest','lange broek']:f<=22?['T-shirt','lichte broek']:['Luchtige kleding','korte broek'];if(r>=40)a.push('regenjas of paraplu');if(wind>=30)a.push('winddichte laag');if((w.current?.weather_code||99)<=1&&f>=18)a.push('zonnebril');return a}
 function data18(){
- let chores=0,totalChores=0;try{const occurrences=occurrencesForDate(todayISO());totalChores=occurrences.length;chores=occurrences.filter(({chore})=>!isChoreDone(chore,todayISO())).length}catch(_){totalChores=(data.chores||[]).length;chores=(data.chores||[]).filter(x=>!x.done).length}
- const groceries=(data.groceries||[]).filter(x=>!x.done).length;
- const low=(data.stock||[]).filter(x=>{let a=+(x.amount??0),m=+(x.min??x.minimum??0);return m>0&&a<=m}).length;
- const dinner=(data.meals||[]).find(x=>x.date===todayISO()&&/avond/i.test(x.type||x.mealType||''));
- let agenda=[];try{agenda=(data.planning||[]).filter(x=>x.date>=todayISO()&&calendarById(x.calendarId).visible!==false).sort(typeof sortPlanning==='function'?sortPlanning:(a,b)=>`${a.date}${a.time||''}`.localeCompare(`${b.date}${b.time||''}`)).slice(0,4)}catch(_){}
- let todayAgendaCount=0;try{todayAgendaCount=(data.planning||[]).filter(x=>x.date===todayISO()&&calendarById(x.calendarId).visible!==false).length}catch(_){}
- return{chores,groceries,low,dinner,agenda,totalChores,todayAgendaCount}
+ const s=dashboardSnapshot();
+ return {chores:s.pending.length,totalChores:s.todayChores.length,groceries:s.unbought.length,low:s.low.length,dinner:s.meal,agenda:s.upcoming.slice(0,4),todayAgendaCount:s.todayPlanning.length};
 }
 function html18(){
  const s=data18(),date=new Intl.DateTimeFormat('nl-NL',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
