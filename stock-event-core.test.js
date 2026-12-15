@@ -26,3 +26,18 @@ test('source directions are enforced',()=>{
  assert.throws(()=>buildEvent('meal','m1',[{stockId:'milk',unit:'pack',delta:1}]),/Invalid direction/);
  assert.throws(()=>buildEvent('receipt','g1',[{stockId:'milk',unit:'pack',delta:-1}]),/Invalid direction/);
 });
+
+const {restoreState,appendEvent}=require('./stock-event-core');
+test('stock state survives JSON round trip without changing original',()=>{
+ const state={version:1,baselineId:'baseline-1',baseline,events:[]};
+ const next=appendEvent(state,event('a',2));
+ const restored=restoreState(JSON.parse(JSON.stringify(next)));
+ assert.equal(project(restored.baseline,restored.events)[0].amount,7);
+ assert.equal(state.events.length,0);
+});
+test('invalid appended event leaves previous state intact',()=>{
+ const state={version:1,baselineId:'baseline-1',baseline,events:[]};
+ assert.throws(()=>appendEvent(state,event('a',-6)),/Invalid combined balance/);
+ assert.equal(state.events.length,0);
+});
+test('unknown state version rejected',()=>assert.throws(()=>restoreState({version:2,baselineId:'b',baseline,events:[]}),/Invalid stock state/));
