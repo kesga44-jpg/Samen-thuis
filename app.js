@@ -5282,7 +5282,7 @@ async function weather18(force=false){
  let o=document.querySelector('[data-outfit18]');if(o)o.innerHTML=`<span>👕</span><div><strong>Wat trek je aan?</strong><p>${outfit(w).map(esc).join(' · ')}</p><small>Gebaseerd op temperatuur, regen en wind.</small></div>`
  }catch(_){box.innerHTML='<strong>Weer tijdelijk niet beschikbaar</strong><p><button class="text-btn" data-wr18>Opnieuw proberen</button></p>'}
 }
-function enhance18(){if(current!=='today')return;let v=document.querySelector('#view');if(!v||v.querySelector('[data-dash18]'))return;v.insertAdjacentHTML('afterbegin',html18());let w=v.querySelector('.welcome');if(w)w.style.display='none';weather18()}
+function enhance18(){if(current!=='today')return;let v=document.querySelector('#view');if(!v||v.querySelector('[data-dash18]'))return;v.insertAdjacentHTML('afterbegin',html18());v.querySelectorAll('.dash18 button[data-view]').forEach(button=>{button.type='button';button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const page=button.dataset.view;if(typeof window.SamenThuisGo==='function')window.SamenThuisGo(page);else navigate(page);});});let w=v.querySelector('.welcome');if(w)w.style.display='none';weather18()}
 render=function(...a){let r=oldRender18(...a);requestAnimationFrame(enhance18);return r};
 document.addEventListener('click',e=>{if(e.target.closest('[data-wr18]'))weather18(true)});
 requestAnimationFrame(enhance18);
