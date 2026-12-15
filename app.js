@@ -1021,11 +1021,21 @@ function choreTemplateRow(chore) {
   return `<div class="list-item"><div class="item-main"><strong>${esc(chore.title)}</strong><small>Vanaf ${fmtDate(chore.due)} · ${esc(repeatLabel(chore))}${chore.notes ? ` · ${esc(chore.notes)}` : ''}</small></div><button class="delete" data-delete="chores:${chore.id}" aria-label="Verwijderen">×</button></div>`;
 }
 
+function stockHistoryHTML(item) {
+  const state=data.stockEventState;
+  const api=window.SamenThuisStockEvents;
+  if(!state || !api || !Array.isArray(state.baseline) || !state.baseline.some(row=>row.id===item.id)) return '';
+  try {
+    const rows=api.productHistory(state,item.id);
+    const labels={receipt:'Boodschappen',meal:'Maaltijdverbruik',manual:'Voorraadcorrectie'};
+    return `<details class="st-stock-history"><summary>Voorraadgeschiedenis (${rows.length})</summary>${rows.length?rows.slice(0,20).map(row=>`<div class="list-item"><div class="item-main"><strong>${esc(labels[row.kind]||'Voorraadmutatie')}</strong><small>${esc(row.occurredAt?new Date(row.occurredAt).toLocaleString('nl-NL'):'Datum onbekend')}</small></div><strong>${row.delta>0?'+':''}${esc(String(row.delta))} ${esc(row.unit)}</strong></div>`).join(''):'<p class="muted">Nog geen mutaties geregistreerd.</p>'}${rows.length>20?'<p class="muted">De laatste 20 mutaties worden getoond.</p>':''}</details>`;
+  } catch(error) { return '<p class="muted">Voorraadgeschiedenis tijdelijk niet beschikbaar.</p>'; }
+}
 function renderStock() {
   const sorted = [...data.stock].sort((a, b) => Number(Number(b.amount) <= Number(b.min)) - Number(Number(a.amount) <= Number(a.min)));
   return foodModuleNav('stock') + `<section class="card st-food-summary"><div><p class="eyebrow">Voorraad</p><h2>${sorted.filter(item=>Number(item.amount)<=Number(item.min)).length} producten aanvullen</h2><p>${sorted.length} producten geregistreerd</p></div></section><div class="grid three st-stock-grid">${sorted.map(item => {
     const low = Number(item.amount) <= Number(item.min);
-    return `<section class="card st-stock-item"><div class="card-head"><span class="tag ${low ? 'red' : 'green'}">${low ? 'Aanvullen' : 'Op peil'}</span><button class="delete" data-delete="stock:${item.id}" aria-label="Verwijder ${esc(item.title)}">×</button></div><h2>${esc(item.title)}</h2><p class="muted">${esc(item.category)}</p><div class="stock-controls"><button class="secondary" data-stock="${item.id}:-1" aria-label="Verminder voorraad ${esc(item.title)}">−</button><strong>${item.amount} <small>${esc(item.unit)}</small></strong><button class="secondary" data-stock="${item.id}:1" aria-label="Verhoog voorraad ${esc(item.title)}">＋</button></div><small class="stock-min">Minimum: ${item.min}</small>${low?`<button class="secondary" data-stock-shop="${esc(item.id)}">Op boodschappenlijst</button>`: ''}${Number(item.min)>0?`<progress class="st-stock-level" aria-label="Voorraad ten opzichte van minimum" max="${Number(item.min)}" value="${Math.max(0,Math.min(Number(item.amount)||0,Number(item.min)))}"></progress>`:''}</section>`;
+    return `<section class="card st-stock-item"><div class="card-head"><span class="tag ${low ? 'red' : 'green'}">${low ? 'Aanvullen' : 'Op peil'}</span><button class="delete" data-delete="stock:${item.id}" aria-label="Verwijder ${esc(item.title)}">×</button></div><h2>${esc(item.title)}</h2><p class="muted">${esc(item.category)}</p><div class="stock-controls"><button class="secondary" data-stock="${item.id}:-1" aria-label="Verminder voorraad ${esc(item.title)}">−</button><strong>${item.amount} <small>${esc(item.unit)}</small></strong><button class="secondary" data-stock="${item.id}:1" aria-label="Verhoog voorraad ${esc(item.title)}">＋</button></div><small class="stock-min">Minimum: ${item.min}</small>${low?`<button class="secondary" data-stock-shop="${esc(item.id)}">Op boodschappenlijst</button>`: ''}${Number(item.min)>0?`<progress class="st-stock-level" aria-label="Voorraad ten opzichte van minimum" max="${Number(item.min)}" value="${Math.max(0,Math.min(Number(item.amount)||0,Number(item.min)))}"></progress>`:''}${stockHistoryHTML(item)}</section>`;
   }).join('') || empty('Voeg producten toe die jullie willen bijhouden')}</div>`;
 }
 
