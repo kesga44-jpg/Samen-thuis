@@ -74,3 +74,9 @@ require('node:test')('Auto in hoofdnavigatie en Sport uitsluitend onder Meer',()
   assert.equal(N.MORE_GROUPS.flatMap(g=>g.tiles).filter(t=>t[0]==='sportcoach').length,1);
   assert.equal(N.MORE_GROUPS.flatMap(g=>g.tiles).filter(t=>t[0]==='auto24').length,0);
 });
+
+test('deep links normalize casing and fall back to the hub for unknown subpages', () => {
+  assert.deepEqual(N.parseRoute('#/SETTINGS/ACCOUNT'), { page: 'settings', sub: 'account' });
+  assert.deepEqual(N.parseRoute('#/Budget19/unknown'), { page: 'budget19', sub: null });
+  assert.equal(N.parseRoute('#/UNKNOWN'), null);
+});

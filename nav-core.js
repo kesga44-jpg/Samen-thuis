@@ -92,9 +92,11 @@
   // Route in de URL: #/pagina of #/pagina/subpagina. Onbekende pagina's geven null, onbekende subpagina's vallen terug op de hub.
   function parseRoute(hash) {
     const m = /^#?\/?([a-z0-9]+)(?:\/([a-z0-9-]+))?\/?$/i.exec(String(hash || '').trim());
-    if (!m || !sectionOf(m[1])) return null;
-    const sub = m[2] && subOf(m[1], m[2]) ? m[2] : null;
-    return { page: m[1], sub };
+    if (!m) return null;
+    const page = m[1].toLowerCase();
+    const candidate = m[2] ? m[2].toLowerCase() : null;
+    if (!sectionOf(page)) return null;
+    return { page, sub: candidate && subOf(page, candidate) ? candidate : null };
   }
   function formatRoute(page, sub) { return `#/${page}${sub ? '/' + sub : ''}`; }
 
