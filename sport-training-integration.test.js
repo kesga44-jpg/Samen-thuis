@@ -19,9 +19,12 @@ test('SportCoach is uitgesloten van huishoudsync en generieke JSON-back-ups/rest
   // Opdracht 7: ook apparaatinstellingen blijven bij herstel de huidige (SportCoach blijft lokaal).
   assert.match(app, /preserveLocal: \(\) => \(\{ sportCoach: clone\(data\?\.sportCoach\), settings: clone\(data\?\.settings\) \}\)/);
   assert.match(app, /Een afzonderlijke veilige SportCoach-export is nog niet beschikbaar/);
-  const conflictCard = app.slice(app.indexOf('function renderSyncConflictCard'), app.indexOf('// Basis voor automatisch samenvoegen'));
+  const cardStart = app.indexOf('function renderSyncConflictCard');
+  const conflictStart = app.indexOf("document.addEventListener('click', event => {", cardStart);
+  assert.ok(cardStart >= 0 && conflictStart > cardStart, 'conflictkaart en listener bestaan');
+  const conflictCard = app.slice(cardStart, conflictStart);
   assert.doesNotMatch(conflictCard, /data-sync-conflict-choice=/);
-  const conflictStart = app.indexOf("document.addEventListener('click', event => {", app.indexOf('async function uploadSyncData'));
+  assert.doesNotMatch(app, /function uploadSyncData\s*\(/, 'oude uploadfunctie verwijderd');
   const conflictListener = app.slice(conflictStart, app.indexOf('/* v25', conflictStart));
   assert.match(conflictListener, /bewaarde conflict is niet gewijzigd of toegepast/);
   assert.doesNotMatch(conflictListener, /data = selection\.data|save\(\{ touch: false/);

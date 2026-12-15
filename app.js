@@ -6497,32 +6497,6 @@ function renderSyncConflictCard() {
   return `<section class="card settings-card sync-conflict"><div class="card-head"><div><p class="eyebrow">OUDE SYNCHRONISATIE</p><h2>Bewaard conflict niet toegepast</h2></div><span class="tag">Lokaal bewaard</span></div><p>De oude code-sync is gepauzeerd. Een eerder opgeslagen conflict en de bijbehorende lokale kopie blijven ongewijzigd bewaard; deze app past geen van beide versies automatisch toe. Los dit pas op via een afzonderlijk goedgekeurde gegevensovergang.</p></section>`;
 }
 
-async function uploadSyncData(baseUrl, householdId, expectedRemoteRow = null) {
-  const payload = await encryptData(data, syncConfig.householdCode);
-  const row = { id: householdId, payload, updated_at: data.meta.updatedAt };
-  let upload;
-  if (expectedRemoteRow) {
-    const filters = new URLSearchParams({
-      id: `eq.${householdId}`,
-      updated_at: expectedRemoteRow.updated_at ? `eq.${expectedRemoteRow.updated_at}` : 'is.null'
-    });
-    upload = await fetch(`${baseUrl}/rest/v1/household_data?${filters}`, {
-      method: 'PATCH',
-      headers: { ...supabaseHeaders(), Prefer: 'return=representation' },
-      body: JSON.stringify(row)
-    });
-    if (!upload.ok) throw new Error(`Opslaan gaf ${upload.status}`);
-    const updatedRows = await upload.json();
-    if (!SamenThuisCore.conditionalUpdateSucceeded(updatedRows)) throw new Error('De andere versie is ondertussen bijgewerkt. Synchroniseer opnieuw om de wijzigingen te vergelijken.');
-    return;
-  }
-  upload = await fetch(`${baseUrl}/rest/v1/household_data?on_conflict=id`, {
-    method: 'POST', headers: { ...supabaseHeaders(), Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify(row)
-  });
-  if (!upload.ok) throw new Error(`Opslaan gaf ${upload.status}`);
-}
-
 document.addEventListener('click', event => {
   const choice = event.target.closest('[data-sync-conflict-choice]');
   if (!choice) return;
