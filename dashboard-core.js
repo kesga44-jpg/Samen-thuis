@@ -38,7 +38,7 @@
     const defaultsVisible = defaultVisibleIds ? new Set(defaultVisibleIds) : valid;
     const aliases = { overview: 'household' };
     const order = Array.isArray(saved?.order)
-      ? saved.order.map(id => aliases[id] || id).filter(id => valid.has(id))
+      ? saved.order.map(id => valid.has(id) ? id : Object.hasOwn(aliases, id) ? aliases[id] : id).filter(id => valid.has(id))
       : [];
     return {
       order: [...new Set([...order, ...base.order])],
