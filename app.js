@@ -901,7 +901,7 @@ function renderWeekControls(start, type) {
 
 function renderPlanning() {
   const days = weekDates(agendaWeekStart);
-  return `<div class="calendar-toolbar st-planning-toolbar">
+  return planningModuleNav('planning') + `<div class="calendar-toolbar st-planning-toolbar">
       ${renderWeekControls(agendaWeekStart, 'agenda')}
       <div class="calendar-filters" aria-label="Agenda's tonen">${data.calendars.map(calendar => `<button class="calendar-filter ${calendar.visible !== false ? 'active' : ''}" data-calendar-toggle="${calendar.id}"><i style="background:${esc(calendar.color)}"></i>${esc(calendar.name)}</button>`).join('')}</div>
     </div>
@@ -926,9 +926,14 @@ function renderMeals() {
     <details class="card import-card st-meal-import"><summary>Osta-schema importeren</summary><div><p class="eyebrow">Osta</p><h2>Schema snel overnemen</h2><p>Plak het schema uit Osta. Regels zoals <strong>Maandag: Pasta</strong> vullen het weekmenu. Een blok met <strong># Grocery List</strong> gaat direct naar Boodschappen.</p></div><textarea id="ostaImportText" placeholder="Maandag: curry\nDinsdag: risotto\n\n# Grocery List\n250 g spinazie"></textarea><div class="button-row"><button class="primary" data-import-osta>Osta importeren</button><button class="secondary" data-pick-file="ostaImportFile">Bestand kiezen</button></div></details>`;
 }
 
+function moduleNav(active, pages, label) {
+  return '<nav class="card button-row st-module-nav" aria-label="'+esc(label)+'">'+pages.map(([page,title])=>'<button type="button" class="'+(page===active?'primary':'secondary')+'" data-view="'+page+'"'+(page===active?' aria-current="page"':'')+'>'+esc(title)+'</button>').join('')+'</nav>';
+}
 function foodModuleNav(active) {
-  const pages = [['groceries','Boodschappen'],['offers','Aanbiedingen'],['stock','Voorraad'],['meals','Weekmenu']];
-  return '<nav class="card button-row st-food-module-nav" aria-label="Voeding en boodschappen">'+pages.map(([page,label])=>'<button type="button" class="'+(page===active?'primary':'secondary')+'" data-view="'+page+'"'+(page===active?' aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>';
+  return moduleNav(active,[['groceries','Boodschappen'],['offers','Aanbiedingen'],['stock','Voorraad'],['meals','Weekmenu']],'Voeding en boodschappen');
+}
+function planningModuleNav(active) {
+  return moduleNav(active,[['planning','Agenda'],['tasks','Taken'],['chores','Huishouden'],['home','Woning']],'Planning en werkzaamheden');
 }
 
 function renderGroceries() {
@@ -997,7 +1002,7 @@ function renderChores() {
   const occurrences = days.flatMap(date => occurrencesForDate(date));
   const completed = occurrences.filter(({ chore, date }) => isChoreDone(chore, date)).length;
   const percentage = occurrences.length ? Math.round(completed / occurrences.length * 100) : 0;
-  return `<section class="household-board st-routines-board">
+  return planningModuleNav('chores') + `<section class="household-board st-routines-board">
       <div class="household-board-head"><div><p class="eyebrow">Hele weekschema</p><h2>Alle huishoudactiviteiten</h2><p>${completed} van ${occurrences.length} activiteiten afgerond</p></div>${renderWeekControls(householdWeekStart, 'household')}</div>
       <div class="progress" role="progressbar" aria-label="Afgeronde huishoudactiviteiten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percentage}"><span style="width:${percentage}%"></span></div>
       <div class="st-household-summary">${['Kees','Daphne','Samen'].map(person=>{const assigned=occurrences.filter(({chore})=>chore.person===person);const done=assigned.filter(({chore,date})=>isChoreDone(chore,date)).length;return `<div class="st-household-person"><span>${esc(householdPersonName(person))}</span><strong>${assigned.length-done} <small>open</small></strong><progress aria-label="Afgerond: ${esc(householdPersonName(person))}" max="${Math.max(1,assigned.length)}" value="${done}"></progress><small>${done} van ${assigned.length} afgerond</small></div>`;}).join('')}</div>
@@ -1035,7 +1040,7 @@ function renderHome() {
   const overdue=dated.filter(item=>item.due<today);
   const upcoming=dated.filter(item=>item.due>=today&&item.due<=limit.toISOString().slice(0,10));
   const attention=[...overdue,...upcoming];
-  return `<section class="card st-home-summary"><h2>Woningoverzicht</h2><div class="st-weather-metrics"><div><small>Datum verstreken</small><strong>${overdue.length}</strong></div><div><small>Komende 30 dagen</small><strong>${upcoming.length}</strong></div><div><small>Garanties</small><strong>${data.home.filter(item=>item.category==='Garantie').length}</strong></div></div><h3>Onderhoud & klussen</h3>${attention.length?attention.map(item=>`<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(fmtDate(item.due))} · ${item.due<today?'Datum verstreken':item.category}</small></div></div>`).join(''):'<p class="muted">Geen gedateerde werkzaamheden binnen deze periode.</p>'}<p class="small-note">Op basis van geregistreerde datums; controleer zelf of werkzaamheden al zijn uitgevoerd.</p></section><div class="grid two st-home-grid">${['Onderhoud', 'Klus', 'Garantie', 'Woninginfo', 'Handleiding'].map(category => {
+  return planningModuleNav('home') + `<section class="card st-home-summary"><h2>Woningoverzicht</h2><div class="st-weather-metrics"><div><small>Datum verstreken</small><strong>${overdue.length}</strong></div><div><small>Komende 30 dagen</small><strong>${upcoming.length}</strong></div><div><small>Garanties</small><strong>${data.home.filter(item=>item.category==='Garantie').length}</strong></div></div><h3>Onderhoud & klussen</h3>${attention.length?attention.map(item=>`<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(fmtDate(item.due))} · ${item.due<today?'Datum verstreken':item.category}</small></div></div>`).join(''):'<p class="muted">Geen gedateerde werkzaamheden binnen deze periode.</p>'}<p class="small-note">Op basis van geregistreerde datums; controleer zelf of werkzaamheden al zijn uitgevoerd.</p></section><div class="grid two st-home-grid">${['Onderhoud', 'Klus', 'Garantie', 'Woninginfo', 'Handleiding'].map(category => {
     const items = data.home.filter(item => item.category === category).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
     if (!items.length) return '';
     return `<section class="card"><div class="card-head"><h2>${category}</h2><span class="tag">${items.length}</span></div><div class="list">${items.map(item => `<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(item.note)}${item.due ? ` · ${fmtDate(item.due)}` : ''}</small></div>${['Onderhoud','Klus'].includes(item.category)&&item.due?`<button class="secondary" data-home-chore="${esc(item.id)}">${data.chores.some(c=>c.homeItemId===item.id)?'Taak gekoppeld':'Naar taken'}</button>`:''}<button class="delete" data-delete="home:${item.id}">×</button></div>`).join('')}</div></section>`;
