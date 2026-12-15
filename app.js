@@ -734,6 +734,23 @@ function render() {
 })();
 
 const empty = message => `<div class="empty">${esc(message)}</div>`;
+function saveLinkedAgenda({sourceField,sourceId,title,date,confirmation=''}) {
+  if (!['tripItemId','billAgendaKey'].includes(sourceField) || !sourceId) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) { toast('Kies een geldige datum'); return; }
+  const calendars = data.calendars.filter(c => c.person === 'Samen');
+  if (!calendars.length) { toast('Maak eerst een gezamenlijke agenda aan'); return; }
+  const existing = data.planning.find(p => p[sourceField] === sourceId);
+  const preferred = Math.max(0,calendars.findIndex(c=>c.id===existing?.calendarId))+1;
+  const raw = prompt('Kies gezamenlijke agenda:\n'+calendars.map((c,i)=>(i+1)+'. '+c.name).join('\n'),String(preferred));
+  if (raw === null) return;
+  const calendar = calendars[Number(raw)-1];
+  if (!calendar) { toast('Kies een geldige agenda'); return; }
+  if (!confirm((existing?'Werk agenda-item bij: ':'Voeg toe aan agenda: ')+title+' · '+date+'? '+confirmation)) return;
+  const entry = {id:existing?.id || id(),title,date,time:existing?.time || '',endTime:existing?.endTime || '',person:'Samen',personSource:'manual',calendarId:calendar.id,[sourceField]:sourceId};
+  if (existing) Object.assign(existing,entry); else data.planning.push(entry);
+  save(); render(); toast('Agenda bijgewerkt');
+}
+
 function calendarById(calendarId) {
   const active = data.calendars.find(calendar => calendar.id === calendarId);
   if (active) return active;
@@ -2040,17 +2057,7 @@ document.addEventListener('click', event => {
   if (tripAgenda) {
     const item = data.trips.find(t => t.id === tripAgenda.dataset.tripAgenda);
     if (!item || !/^\d{4}-\d{2}-\d{2}$/.test(item.date || '') || !Number.isFinite(Date.parse(item.date)) || new Date(item.date).toISOString().slice(0,10)!==item.date) { toast('Voeg eerst een geldige datum toe'); return; }
-    const calendars = data.calendars.filter(c => c.person === 'Samen');
-    if (!calendars.length) { toast('Maak eerst een gezamenlijke agenda aan'); return; }
-    const raw = prompt('Kies gezamenlijke agenda:\\n'+calendars.map((c,i)=>(i+1)+'. '+c.name).join('\\n'), '1');
-    if (raw === null) return;
-    const calendar = calendars[Number(raw)-1];
-    if (!calendar) { toast('Kies een geldige agenda'); return; }
-    const existing = data.planning.find(p => p.tripItemId === item.id);
-    if (!confirm((existing?'Werk agenda-item bij: ':'Voeg toe aan agenda: ')+item.title+' · '+item.date+'?')) return;
-    const entry = {id:existing?.id || id(),title:item.title,date:item.date,time:'',endTime:'',person:'Samen',calendarId:calendar.id,tripItemId:item.id};
-    if (existing) Object.assign(existing,entry); else data.planning.push(entry);
-    save(); render(); toast('Reisonderdeel in agenda'); return;
+    saveLinkedAgenda({sourceField:'tripItemId',sourceId:item.id,title:item.title,date:item.date}); return;
   }
   const homeChore = event.target.closest('[data-home-chore]');
   if (homeChore) {
@@ -6941,18 +6948,7 @@ document.addEventListener('click', event => {
     if (!bill || bill.scope === 'personal' || bill.active === false) return;
     const occurrence = window.SamenThuisFinance.reservationOverview(ledger,[bill],date.slice(0,7),todayISO()).items[0]?.due.find(d => d.date === date);
     if (!occurrence || occurrence.paid) { toast('Geen open betaling op deze datum'); return; }
-    const calendars = data.calendars.filter(c => c.person === 'Samen');
-    if (!calendars.length) { toast('Maak eerst een gezamenlijke agenda aan'); return; }
-    const raw = prompt('Kies gezamenlijke agenda:\\n'+calendars.map((c,i)=>(i+1)+'. '+c.name).join('\\n'),'1');
-    if (raw === null) return;
-    const calendar = calendars[Number(raw)-1];
-    if (!calendar) { toast('Kies een geldige agenda'); return; }
-    const key = JSON.stringify([bill.id,date]);
-    const existing = data.planning.find(p => p.billAgendaKey === key);
-    if (!confirm('Betalingsherinnering voor '+bill.name+' op '+date+' opslaan? Dit registreert geen betaling.')) return;
-    const entry = {id:existing?.id || id(),title:'Betaling gepland: '+bill.name,date,time:'',endTime:'',person:'Samen',personSource:'manual',calendarId:calendar.id,billAgendaKey:key};
-    if (existing) Object.assign(existing,entry); else data.planning.push(entry);
-    save(); render(); toast('Betalingsherinnering opgeslagen');
+    saveLinkedAgenda({sourceField:'billAgendaKey',sourceId:JSON.stringify([bill.id,date]),title:'Betaling gepland: '+bill.name,date,confirmation:'Dit registreert geen betaling.'});
   });
 
   function mountFinance25() {
