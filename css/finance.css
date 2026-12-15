@@ -88,3 +88,18 @@ body.st-shell .st-fin-hub-summary a{min-height:var(--st-control-min,44px);displa
 .st-fin-month-pair i{width:36%;border-radius:3px 3px 0 0;background:var(--st-accent,var(--blue))}
 .st-fin-month-pair i.expense{background:var(--st-warning-text,#b77939)}
 .st-fuel-price-chart{display:grid;gap:12px;font-variant-numeric:tabular-nums}
+
+/* Finance: keep amounts intact and charts readable at narrow widths. */
+body.st-shell .fin-table-wrap{min-width:0;max-width:100%;overscroll-behavior-inline:contain}
+body.st-shell .fin-table :is(th,td):not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+body.st-shell .fin-row{grid-template-columns:minmax(0,1fr) auto}
+body.st-shell .fin-row>div{min-width:0;overflow-wrap:anywhere}
+body.st-shell .fin-row .fin-actions{grid-column:1/-1}
+body.st-shell .st-fin-month-group{align-content:start}
+@media(max-width:480px){
+  body.st-shell .st-fin-month-columns{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 8px}
+  body.st-shell .st-fin-month-group small{font-size:.75rem}
+  body.st-shell .st-ledger-bar{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
+  body.st-shell .st-ledger-bar progress{grid-column:1/-1;grid-row:2}
+}
+@media(min-width:700px){body.st-shell .fin-row{grid-template-columns:minmax(0,1fr) auto auto}body.st-shell .fin-row .fin-actions{grid-column:auto}}
