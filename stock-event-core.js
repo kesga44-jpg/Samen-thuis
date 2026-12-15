@@ -100,5 +100,21 @@ function previewManual(operationId,stock,targetAmount) {
   const event=buildEvent('manual',operationId,[{stockId:stock.id,unit:stock.unit,delta:Number(after-before)/SCALE}]);
   return {event,amount:project([stock],[event])[0].amount};
 }
-return {project,buildEvent,restoreState,appendEvent,mergeStates,previewReceipt,previewMeal,previewManual};
+// Read-only history: event order is not a chronological guarantee.
+function productHistory(raw,stockId) {
+  const state=restoreState(raw);
+  if(!state.baseline.some(item=>item.id===stockId)) throw new Error('Unknown stock item');
+  const seen=new Set(), rows=[];
+  for(const event of state.events){
+    if(seen.has(event.id)) continue;
+    seen.add(event.id);
+    const changes=event.changes.filter(c=>c.stockId===stockId);
+    if(!changes.length) continue;
+    const delta=changes.reduce((sum,c)=>sum+ticks(c.delta),0n);
+    if(delta>BigInt(Number.MAX_SAFE_INTEGER)||delta< -BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Unsupported history quantity');
+    rows.push({eventId:event.id,kind:event.kind||'unknown',sourceId:event.sourceId||null,unit:changes[0].unit,delta:Number(delta)/SCALE});
+  }
+  return rows;
+}
+return {project,buildEvent,restoreState,appendEvent,mergeStates,previewReceipt,previewMeal,previewManual,productHistory};
 });
