@@ -6213,7 +6213,11 @@ function fuelPriceTrend24(entries){
  if(!rows.length)return '<p class="muted">Nog geen tankbeurten met prijs en liters.</p>';
  const points=rows.map(x=>({date:x.date,price:num24(x.total)/num24(x.liters)}));
  const max=Math.max(...points.map(x=>x.price));
- return '<div class="st-fuel-price-chart">'+points.map(x=>'<div class="st-allocation-row"><div><span>'+esc(fmtDate(x.date))+'</span><strong>'+euro24(x.price)+'/L</strong></div><progress max="'+max+'" value="'+x.price+'" aria-label="'+esc(x.date+' literprijs')+'"></progress></div>').join('')+'</div>';
+ const min=Math.min(...points.map(x=>x.price)),span=Math.max(.01,max-min);
+ const start=Date.parse(points[0].date),end=Date.parse(points[points.length-1].date);
+ const coords=points.map((x,i)=>[16+288*(end>start?(Date.parse(x.date)-start)/(end-start):i/Math.max(1,points.length-1)),112-96*(x.price-min)/span]);
+ const line=points.length>1&&coords.every(pair=>pair.every(Number.isFinite))?'<p class="muted">Literprijs in €/L · '+euro24(min)+' – '+euro24(max)+'</p><svg class="st-fuel-line" viewBox="0 0 320 128" aria-hidden="true"><path d="M16 16H304 M16 64H304 M16 112H304" class="st-chart-grid"/><polyline points="'+coords.map(pair=>pair.join(',')).join(' ')+'" fill="none" stroke="currentColor" stroke-width="2.5"/>'+coords.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="currentColor"/>').join('')+'</svg>':'';
+ return line+'<div class="st-fuel-price-chart">'+points.map(x=>'<div class="st-allocation-row"><div><span>'+esc(fmtDate(x.date))+'</span><strong>'+euro24(x.price)+'/L</strong></div><progress max="'+max+'" value="'+x.price+'" aria-label="'+esc(x.date+' literprijs')+'"></progress></div>').join('')+'</div>';
 }
 function stats24(){
   const e=statRows24(),cost=e.reduce((s,x)=>s+num24(x.total),0),lit=e.reduce((s,x)=>s+num24(x.liters),0),all=calcSelected24(),selectedEntries=statsEntriesAll24();
