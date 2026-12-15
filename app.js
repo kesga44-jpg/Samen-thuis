@@ -8768,7 +8768,7 @@ document.addEventListener('click', event => {
 
   function render25(...args) {
     if (current === 'tasks' || current === 'programs') {
-      document.querySelector('#view').innerHTML = renderCollection25(current);
+      document.querySelector('#view').innerHTML = (current === 'tasks' ? planningModuleNav('tasks') : '') + renderCollection25(current);
       document.querySelector('#pageTitle').textContent = sections[current].label;
       document.querySelector('#addBtn').style.display = 'none';
       document.querySelectorAll('[data-nav23], [data-v19-go]').forEach(button => {
