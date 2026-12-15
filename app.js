@@ -6497,22 +6497,6 @@ function renderSyncConflictCard() {
   return `<section class="card settings-card sync-conflict"><div class="card-head"><div><p class="eyebrow">OUDE SYNCHRONISATIE</p><h2>Bewaard conflict niet toegepast</h2></div><span class="tag">Lokaal bewaard</span></div><p>De oude code-sync is gepauzeerd. Een eerder opgeslagen conflict en de bijbehorende lokale kopie blijven ongewijzigd bewaard; deze app past geen van beide versies automatisch toe. Los dit pas op via een afzonderlijk goedgekeurde gegevensovergang.</p></section>`;
 }
 
-// Basis voor automatisch samenvoegen in de oude code-sync: de gegevens zoals ze na de laatste geslaagde synchronisatie
-// waren (alleen op dit apparaat, gekoppeld aan het huishouden). Past dit niet in de opslag, dan blijft het oude gedrag.
-const LEGACY_SYNC_BASE_KEY = 'samenThuisSyncBaseV1';
-function loadLegacySyncBase(householdId) {
-  try { const v = JSON.parse(localStorage.getItem(LEGACY_SYNC_BASE_KEY) || 'null'); return v && v.householdId === householdId ? v.data : null; }
-  catch { return null; }
-}
-function loadLegacySyncBaseAny() {
-  try { const v = JSON.parse(localStorage.getItem(LEGACY_SYNC_BASE_KEY) || 'null'); return v ? v.data : undefined; }
-  catch { return undefined; }
-}
-function storeLegacySyncBase(householdId, value) {
-  try { localStorage.setItem(LEGACY_SYNC_BASE_KEY, JSON.stringify({ householdId, at: new Date().toISOString(), data: value })); }
-  catch { try { localStorage.removeItem(LEGACY_SYNC_BASE_KEY); } catch {} }
-}
-
 async function uploadSyncData(baseUrl, householdId, expectedRemoteRow = null) {
   const payload = await encryptData(data, syncConfig.householdCode);
   const row = { id: householdId, payload, updated_at: data.meta.updatedAt };
