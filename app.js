@@ -7943,6 +7943,7 @@ document.addEventListener('click', event => {
     const polyline = values => values.every(Number.isFinite)
       ? `<polyline points="${values.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')}"/>` : '';
     const bars = rain.map((value, index) => {
+      if (!Number.isFinite(value) || value < 0) return '';
       const barY = rainY(value);
       return `<rect x="${(x(index) - Math.min(18, innerWidth / labels.length * .28)).toFixed(1)}" y="${barY.toFixed(1)}" width="${Math.min(36, innerWidth / labels.length * .56).toFixed(1)}" height="${(top + innerHeight - barY).toFixed(1)}" rx="3"/>`;
     }).join('');
@@ -7957,9 +7958,13 @@ document.addEventListener('click', event => {
     return `<section class="card weather-chart25"><div class="card-head"><h2>${esc(title)}</h2></div><div class="weather-svg25"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}"><line x1="${left}" y1="${top + innerHeight}" x2="${width - right}" y2="${top + innerHeight}"/><g class="weather-rain25">${bars}</g><g class="weather-low25">${polyline(low || [])}</g><g class="weather-high25">${polyline(high)}</g>${axis}${valueLabels(high, -7)}${hasLow ? valueLabels(low, 15) : ''}<g class="weather-pts25">${points}</g>${ticks}<text x="${left}" y="${height - 2}">— temperatuur °C · ▮ neerslag mm</text></svg></div><p class="small-note">${esc(suffix)}</p></section>`;
   }
 
+  function weatherValue25(value, decimals, unit) {
+    return Number.isFinite(value) ? value.toFixed(decimals)+unit : 'Niet beschikbaar';
+  }
+
   function weatherMarkup25(forecast) {
     const { current: now, daily, hourly } = forecast;
-    const days = daily.time.map((date, index) => `<li class="list-item weather-day25"><strong>${esc(new Date(`${date}T12:00:00`).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'short' }))}</strong><span>${esc(weatherCode25[daily.weather_code[index]] || 'Onbekend')}</span><span>${Math.round(daily.temperature_2m_min[index])}° – ${Math.round(daily.temperature_2m_max[index])}°</span><span>${Math.round(daily.precipitation_probability_max[index] || 0)}% · ${Number(daily.precipitation_sum[index] || 0).toFixed(1)} mm</span></li>`).join('');
+    const days = daily.time.map((date, index) => `<li class="list-item weather-day25"><strong>${esc(new Date(`${date}T12:00:00`).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'short' }))}</strong><span>${esc(weatherCode25[daily.weather_code[index]] || 'Onbekend')}</span><span>${weatherValue25(daily.temperature_2m_min[index],0,'°')} – ${weatherValue25(daily.temperature_2m_max[index],0,'°')}</span><span>${weatherValue25(daily.precipitation_probability_max[index],0,'%')} · ${weatherValue25(daily.precipitation_sum[index],1,' mm')}</span></li>`).join('');
     const today = todayISO();
     const start = Math.max(0, hourly.time.findIndex(time => time >= `${today}T${new Date().getHours().toString().padStart(2, '0')}:00`));
     const indices = Array.from({ length: 24 }, (_, index) => start + index).filter(index => index < hourly.time.length);
