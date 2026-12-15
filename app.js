@@ -991,7 +991,7 @@ function renderStock() {
   const sorted = [...data.stock].sort((a, b) => Number(Number(b.amount) <= Number(b.min)) - Number(Number(a.amount) <= Number(a.min)));
   return `<section class="card st-food-summary"><div><p class="eyebrow">Voorraad</p><h2>${sorted.filter(item=>Number(item.amount)<=Number(item.min)).length} producten aanvullen</h2><p>${sorted.length} producten geregistreerd</p></div></section><div class="grid three st-stock-grid">${sorted.map(item => {
     const low = Number(item.amount) <= Number(item.min);
-    return `<section class="card st-stock-item"><div class="card-head"><span class="tag ${low ? 'red' : 'green'}">${low ? 'Aanvullen' : 'Op peil'}</span><button class="delete" data-delete="stock:${item.id}" aria-label="Verwijder ${esc(item.title)}">×</button></div><h2>${esc(item.title)}</h2><p class="muted">${esc(item.category)}</p><div class="stock-controls"><button class="secondary" data-stock="${item.id}:-1" aria-label="Verminder voorraad ${esc(item.title)}">−</button><strong>${item.amount} <small>${esc(item.unit)}</small></strong><button class="secondary" data-stock="${item.id}:1" aria-label="Verhoog voorraad ${esc(item.title)}">＋</button></div><small class="stock-min">Minimum: ${item.min}</small>${Number(item.min)>0?`<progress class="st-stock-level" aria-label="Voorraad ten opzichte van minimum" max="${Number(item.min)}" value="${Math.max(0,Math.min(Number(item.amount)||0,Number(item.min)))}"></progress>`:''}</section>`;
+    return `<section class="card st-stock-item"><div class="card-head"><span class="tag ${low ? 'red' : 'green'}">${low ? 'Aanvullen' : 'Op peil'}</span><button class="delete" data-delete="stock:${item.id}" aria-label="Verwijder ${esc(item.title)}">×</button></div><h2>${esc(item.title)}</h2><p class="muted">${esc(item.category)}</p><div class="stock-controls"><button class="secondary" data-stock="${item.id}:-1" aria-label="Verminder voorraad ${esc(item.title)}">−</button><strong>${item.amount} <small>${esc(item.unit)}</small></strong><button class="secondary" data-stock="${item.id}:1" aria-label="Verhoog voorraad ${esc(item.title)}">＋</button></div><small class="stock-min">Minimum: ${item.min}</small>${low?`<button class="secondary" data-stock-shop="${esc(item.id)}">Op boodschappenlijst</button>`: ''}${Number(item.min)>0?`<progress class="st-stock-level" aria-label="Voorraad ten opzichte van minimum" max="${Number(item.min)}" value="${Math.max(0,Math.min(Number(item.amount)||0,Number(item.min)))}"></progress>`:''}</section>`;
   }).join('') || empty('Voeg producten toe die jullie willen bijhouden')}</div>`;
 }
 
@@ -1995,6 +1995,17 @@ document.addEventListener('click', event => {
   if (choreDate) {
     const [choreId, date] = choreDate.dataset.choreDate.split(':');
     toggleChoreOccurrence(choreId, date); return;
+  }
+  const stockShop = event.target.closest('[data-stock-shop]');
+  if (stockShop) {
+    const item = data.stock.find(candidate => candidate.id === stockShop.dataset.stockShop);
+    if (!item || Number(item.amount) > Number(item.min)) return;
+    const key = normalizeProductKey(item.title);
+    if (data.groceries.some(candidate => !candidate.done && normalizeProductKey(candidate.title) === key)) {
+      toast('Staat al op de boodschappenlijst'); return;
+    }
+    data.groceries.push({ id: id(), title: item.title, category: categorizeProduct(item.title), done: false });
+    save(); render(); toast('Toegevoegd aan boodschappen'); return;
   }
   const stock = event.target.closest('[data-stock]');
   if (stock) {
