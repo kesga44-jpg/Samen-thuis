@@ -579,3 +579,11 @@ body.st-shell :is(.st-mobile-day-progress,.st-day-progress,.st-household-person,
 body.st-shell :is(.st-mobile-day-progress,.st-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress::-moz-progress-bar{background:var(--st-accent,var(--blue));border-radius:4px}
 @media(prefers-reduced-motion:reduce){body.st-shell :is(.dash18 .stats18 button,.st-metric,.st-agenda-day,.st-tile,.st-nav a){transition:none;animation:none}}
 :root[data-animations="off"] body.st-shell :is(.dash18 .stats18 button,.st-metric,.st-agenda-day,.st-tile,.st-nav a){transition:none;animation:none}
+
+/* ST-24 shared component contract for dashboard and overview cards. */
+body.st-shell #view :is(.today18,.agenda18,.st-fin-hub-summary,.st-home-summary,.st-trip-hero,.st-auto-apk){border-radius:var(--st-card-radius);padding:var(--st-card-padding);border:1px solid var(--st-component-border);min-width:0;box-sizing:border-box}
+body.st-shell #view :is(.today18,.agenda18) .ct18{gap:var(--st-card-gap);flex-wrap:wrap}
+body.st-shell #view .st-dashboard-meal-link{min-height:var(--st-control-min);align-self:flex-start;text-align:left;white-space:normal;color:var(--st-component-accent)}
+body.st-shell #view .meal18{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+body.st-shell #view :is(.st-mobile-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress{height:var(--st-progress-height);max-width:100%}
+body.st-shell #view .stats18 button{min-height:var(--st-control-min);overflow-wrap:anywhere}
