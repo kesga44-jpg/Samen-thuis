@@ -1065,7 +1065,11 @@ function basicRow(title, subtitle, tag, color = '') {
 }
 
 function groceryRow(item) {
-  return `<div class="list-item"><button class="check ${item.done ? 'done' : ''}" data-toggle="groceries:${item.id}" aria-label="Afvinken">${item.done ? '✓' : ''}</button><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong></div><button class="delete" data-delete="groceries:${item.id}" aria-label="Verwijderen">×</button></div>`;
+  const matches = data.stock.filter(s => normalizeProductKey(s.title) === normalizeProductKey(item.title));
+  const stockItem = matches.length === 1 ? matches[0] : null;
+  const receipt = item.stockReceipt;
+  const receive = item.done && stockItem && !receipt ? `<button class="secondary" data-grocery-receive="${esc(item.id)}">Naar voorraad</button>` : receipt ? '<small class="muted">Voorraad bijgewerkt</small>' : '';
+  return `<div class="list-item"><button class="check ${item.done ? 'done' : ''}" data-toggle="groceries:${item.id}" aria-label="Afvinken">${item.done ? '✓' : ''}</button><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong></div><button class="delete" data-delete="groceries:${item.id}" aria-label="Verwijderen">×</button>${receive}</div>`;
 }
 
 function openAdd(preselectedTripFolderId = '', preselectedTripSectionId = '') {
@@ -1995,6 +1999,23 @@ document.addEventListener('click', event => {
   if (choreDate) {
     const [choreId, date] = choreDate.dataset.choreDate.split(':');
     toggleChoreOccurrence(choreId, date); return;
+  }
+  const receive = event.target.closest('[data-grocery-receive]');
+  if (receive) {
+    const item = data.groceries.find(g => g.id === receive.dataset.groceryReceive);
+    if (!item || !item.done || item.stockReceipt) return;
+    const matches = data.stock.filter(s => normalizeProductKey(s.title) === normalizeProductKey(item.title));
+    if (matches.length !== 1) return;
+    const target = matches[0];
+    const raw = prompt('Hoeveel ' + (target.unit || 'eenheden') + ' toevoegen aan ' + target.title + '?', '1');
+    if (raw === null) return;
+    const quantity = Number(raw.trim().replace(',', '.'));
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(Number(target.amount))) {
+      toast('Vul een geldige positieve hoeveelheid in'); return;
+    }
+    target.amount = Number(target.amount) + quantity;
+    item.stockReceipt = { stockId: target.id, quantity, date: todayISO() };
+    save(); render(); toast('Voorraad bijgewerkt'); return;
   }
   const stockShop = event.target.closest('[data-stock-shop]');
   if (stockShop) {
