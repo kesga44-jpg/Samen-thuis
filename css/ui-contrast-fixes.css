@@ -587,3 +587,7 @@ body.st-shell #view .st-dashboard-meal-link{min-height:var(--st-control-min);ali
 body.st-shell #view .meal18{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 body.st-shell #view :is(.st-mobile-day-progress,.st-household-person,.st-food-summary,.st-trip-progress) progress{height:var(--st-progress-height);max-width:100%}
 body.st-shell #view .stats18 button{min-height:var(--st-control-min);overflow-wrap:anywhere}
+
+/* ST-25 shared progress presentation */
+body.st-shell #view .st26-progress-label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-variant-numeric:tabular-nums;color:var(--ink)}
+body.st-shell #view .st26-progress{height:var(--st-progress-height,7px);border-radius:999px;overflow:hidden}
