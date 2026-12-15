@@ -649,3 +649,43 @@ body.st-shell :is(#stHub,#stCrumbs) .st-page-links a.st-tile.primary {
 @media(max-width:767px){
   body.st-shell :is(#stHub,#stCrumbs) .st-page-links { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
+
+/* Let labels use the available line before breaking exceptionally long words. */
+body.st-shell .topbar .st-titles #pageTitle,
+body.st-shell #view :is(h1,h2,h3,h4,.item-main strong,.v16-smart-task strong) {
+  max-width:100%; min-width:0; word-break:normal; overflow-wrap:anywhere;
+  white-space:normal; text-overflow:clip; overflow:visible; text-wrap:balance;
+}
+body.st-shell #view .card-head {flex-wrap:wrap; gap:8px}
+body.st-shell #view .card-head > :first-child {min-width:0; max-width:100%}
+body.st-shell #view .v16-smart-task {background:var(--paper)!important}
+body.st-shell #view .v16-smart-task > div:first-child {flex-wrap:wrap}
+body.st-shell #view .v16-smart-task > div:first-child > div {flex:1 1 13rem; min-width:0}
+body.st-shell #view [data-v16-done] {flex:none; width:auto; white-space:normal!important}
+html[data-theme20="dark"] body.st-shell #view .v16-smart-task {
+  background:#102338!important; border-color:#41536a!important;
+}
+html[data-theme20="dark"] body.st-shell #view .v16-smart-task :is(strong,.muted,small),
+html[data-theme20="dark"] body.st-shell #view .v16-smart-task > div:nth-child(2) {
+  color:#e4edf9!important; -webkit-text-fill-color:currentColor!important;
+}
+@media(max-width:767px){
+  body.st-shell #view .st-planning-week .day {display:block; min-height:0; height:auto}
+  body.st-shell #view .st-agenda-day-heading {flex-wrap:wrap}
+  body.st-shell #view .st-agenda-day-heading :is(.day-name,.day-date,.st-agenda-day-meta) {
+    width:auto; white-space:normal; word-break:normal; overflow-wrap:normal;
+  }
+  body.st-shell #view .list-item:has(> .item-main):has(> button) {
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  }
+  body.st-shell #view .list-item > .item-main {flex:1 1 14rem; min-width:0; max-width:100%}
+  body.st-shell #view .list-item:has(> [data-home-chore]) > .item-main {flex-basis:100%}
+  body.st-shell #view .list-item > [data-home-chore] {width:auto; flex:1 1 auto}
+  body.st-shell #view :is(h1,h2,h3,h4,.item-main strong) {text-wrap:pretty}
+  body.st-shell #view .card-head h2 {font-size:clamp(1rem,4.7vw,1.3rem)}
+}
+body.st-shell .topbar.st-wide-title {flex-wrap:wrap!important}
+body.st-shell .topbar.st-wide-title .st-titles {order:3; flex:1 0 100%; max-width:100%}
+html[data-theme20="dark"] body.st-shell #view :is(.st-agenda-day-heading,.st-planning-week .day,.list-item .item-main) :is(.day-name,.day-date,.day-empty,.st-agenda-day-meta,small) {
+  color:#cad7e7!important; -webkit-text-fill-color:currentColor!important;
+}
