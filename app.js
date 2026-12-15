@@ -7022,7 +7022,12 @@ document.addEventListener('click', event => {
         }
         group.append(pair,ledgerNode25('small','',m.label));chart.append(group);
       }
-      history.append(chart,ledgerNode25('p','muted','Inkomsten en uitgaven · exacte bedragen hieronder'));
+      const legend=ledgerNode25('div','st-chart-legend');
+      for(const [kind,label] of [['income','Inkomsten'],['expense','Uitgaven']]){
+        const item=ledgerNode25('span','st-chart-key '+kind,label);
+        legend.append(item);
+      }
+      history.append(legend,chart,ledgerNode25('p','muted','Exacte maandbedragen hieronder'));
       months.forEach(m=>{
       const row=ledgerNode25('div','st-ledger-month');
       row.append(ledgerNode25('strong','',m.label));
