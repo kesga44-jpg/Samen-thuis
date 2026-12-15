@@ -1009,7 +1009,7 @@ function renderHome() {
   return `<section class="card st-home-summary"><h2>Woningoverzicht</h2><div class="st-weather-metrics"><div><small>Datum verstreken</small><strong>${overdue.length}</strong></div><div><small>Komende 30 dagen</small><strong>${upcoming.length}</strong></div><div><small>Garanties</small><strong>${data.home.filter(item=>item.category==='Garantie').length}</strong></div></div><h3>Onderhoud & klussen</h3>${attention.length?attention.map(item=>`<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(fmtDate(item.due))} · ${item.due<today?'Datum verstreken':item.category}</small></div></div>`).join(''):'<p class="muted">Geen gedateerde werkzaamheden binnen deze periode.</p>'}<p class="small-note">Op basis van geregistreerde datums; controleer zelf of werkzaamheden al zijn uitgevoerd.</p></section><div class="grid two st-home-grid">${['Onderhoud', 'Klus', 'Garantie', 'Woninginfo', 'Handleiding'].map(category => {
     const items = data.home.filter(item => item.category === category).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
     if (!items.length) return '';
-    return `<section class="card"><div class="card-head"><h2>${category}</h2><span class="tag">${items.length}</span></div><div class="list">${items.map(item => `<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(item.note)}${item.due ? ` · ${fmtDate(item.due)}` : ''}</small></div><button class="delete" data-delete="home:${item.id}">×</button></div>`).join('')}</div></section>`;
+    return `<section class="card"><div class="card-head"><h2>${category}</h2><span class="tag">${items.length}</span></div><div class="list">${items.map(item => `<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(item.note)}${item.due ? ` · ${fmtDate(item.due)}` : ''}</small></div>${['Onderhoud','Klus'].includes(item.category)&&item.due?`<button class="secondary" data-home-chore="${esc(item.id)}">${data.chores.some(c=>c.homeItemId===item.id)?'Taak gekoppeld':'Naar taken'}</button>`:''}<button class="delete" data-delete="home:${item.id}">×</button></div>`).join('')}</div></section>`;
   }).join('') || empty('Bewaar onderhoud, garanties en woninginformatie')}</div>`;
 }
 
@@ -2035,6 +2035,20 @@ document.addEventListener('click', event => {
     const entry = {id:existing?.id || id(),title:item.title,date:item.date,time:'',endTime:'',person:'Samen',calendarId:calendar.id,tripItemId:item.id};
     if (existing) Object.assign(existing,entry); else data.planning.push(entry);
     save(); render(); toast('Reisonderdeel in agenda'); return;
+  }
+  const homeChore = event.target.closest('[data-home-chore]');
+  if (homeChore) {
+    const item = data.home.find(h => h.id === homeChore.dataset.homeChore);
+    if (!item || !['Onderhoud','Klus'].includes(item.category) || !item.due) return;
+    if (data.chores.some(c => c.homeItemId === item.id)) { toast('Deze woningtaak is al gekoppeld'); return; }
+    const repeats = ['Eenmalig','Dagelijks','Wekelijks','Elke 2 weken','Maandelijks'];
+    const raw = prompt('Herhaling voor '+item.title+':\\n'+repeats.map((r,i)=>(i+1)+'. '+r).join('\\n'),'1');
+    if (raw === null) return;
+    const repeat = repeats[Number(raw)-1];
+    if (!repeat) { toast('Kies een geldige herhaling'); return; }
+    if (!confirm('Maak taak voor '+item.title+' vanaf '+item.due+' ('+repeat+')?')) return;
+    data.chores.push({id:id(),title:item.title,person:'Samen',due:item.due,repeat,secondWeekday:'',notes:item.note||'',completedDates:[],homeItemId:item.id});
+    save(); render(); toast('Woningtaak toegevoegd'); return;
   }
   const consume = event.target.closest('[data-meal-consume]');
   if (consume) {
