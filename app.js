@@ -898,7 +898,7 @@ function renderMeals() {
   const start = startOfWeek(todayISO());
   const days = weekDates(start);
   const dinner = data.meals.filter(item=>item.date===todayISO() && item.type==='Avondeten');
-  return `<section class="card st-meal-today"><p class="eyebrow">Vandaag op het menu</p><h2>${dinner.length?dinner.map(item=>esc(item.title)).join(' · '):'Nog geen avondeten gepland'}</h2><p class="muted">${fmtDate(todayISO(),{weekday:'long',day:'numeric',month:'long'})}</p><div class="button-row"><button class="secondary" data-open-add>Maaltijd toevoegen</button><button class="secondary" data-view="groceries">Boodschappenlijst</button></div></section><section class="card st-food-summary"><div><p class="eyebrow">Weekmenu</p><h2>${days.filter(day=>data.meals.some(item=>item.date===day && item.type==='Avondeten')).length} van 7 avonden gepland</h2><p>${fmtDate(start)} – ${fmtDate(days[6])}</p></div><progress aria-label="Avondmaaltijden gepland" max="7" value="${days.filter(day=>data.meals.some(item=>item.date===day && item.type==='Avondeten')).length}"></progress></section><div class="week st-meal-week">${days.map(day => `<section class="day ${day === todayISO() ? 'today' : ''}"><div class="day-name">${fmtDate(day, { weekday: 'long' })}</div><div class="day-date">${parseDate(day).getDate()}</div>${data.meals.filter(item => item.date === day).map(item => `<div class="meal"><small>${esc(item.type)}</small><strong>${esc(item.title)}</strong><button class="delete" data-delete="meals:${item.id}" aria-label="Verwijderen">×</button></div>`).join('') || '<p class="day-empty">Nog open</p>'}</section>`).join('')}</div>
+  return `<section class="card st-meal-today"><p class="eyebrow">Vandaag op het menu</p><h2>${dinner.length?dinner.map(item=>esc(item.title)).join(' · '):'Nog geen avondeten gepland'}</h2><p class="muted">${fmtDate(todayISO(),{weekday:'long',day:'numeric',month:'long'})}</p><div class="button-row"><button class="secondary" data-open-add>Maaltijd toevoegen</button><button class="secondary" data-view="groceries">Boodschappenlijst</button></div></section><section class="card st-food-summary"><div><p class="eyebrow">Weekmenu</p><h2>${days.filter(day=>data.meals.some(item=>item.date===day && item.type==='Avondeten')).length} van 7 avonden gepland</h2><p>${fmtDate(start)} – ${fmtDate(days[6])}</p></div><progress aria-label="Avondmaaltijden gepland" max="7" value="${days.filter(day=>data.meals.some(item=>item.date===day && item.type==='Avondeten')).length}"></progress></section><div class="week st-meal-week">${days.map(day => `<section class="day ${day === todayISO() ? 'today' : ''}"><div class="day-name">${fmtDate(day, { weekday: 'long' })}</div><div class="day-date">${parseDate(day).getDate()}</div>${data.meals.filter(item => item.date === day).map(item => `<div class="meal"><small>${esc(item.type)}</small><strong>${esc(item.title)}</strong>${!item.freezerId && item.date<=todayISO() ? (item.stockConsumption ? '<small>Voorraad verwerkt</small>' : `<button class="secondary" data-meal-consume="${esc(item.id)}">Voorraad afboeken</button>`) : ''}<button class="delete" data-delete="meals:${item.id}" aria-label="Verwijderen">×</button></div>`).join('') || '<p class="day-empty">Nog open</p>'}</section>`).join('')}</div>
     <details class="card import-card st-meal-import"><summary>Osta-schema importeren</summary><div><p class="eyebrow">Osta</p><h2>Schema snel overnemen</h2><p>Plak het schema uit Osta. Regels zoals <strong>Maandag: Pasta</strong> vullen het weekmenu. Een blok met <strong># Grocery List</strong> gaat direct naar Boodschappen.</p></div><textarea id="ostaImportText" placeholder="Maandag: curry\nDinsdag: risotto\n\n# Grocery List\n250 g spinazie"></textarea><div class="button-row"><button class="primary" data-import-osta>Osta importeren</button><button class="secondary" data-pick-file="ostaImportFile">Bestand kiezen</button></div></details>`;
 }
 
@@ -1999,6 +1999,31 @@ document.addEventListener('click', event => {
   if (choreDate) {
     const [choreId, date] = choreDate.dataset.choreDate.split(':');
     toggleChoreOccurrence(choreId, date); return;
+  }
+  const consume = event.target.closest('[data-meal-consume]');
+  if (consume) {
+    const meal = data.meals.find(m => m.id === consume.dataset.mealConsume);
+    if (!meal || meal.freezerId || meal.stockConsumption || meal.date > todayISO()) return;
+    const available = data.stock.filter(s => Number.isFinite(Number(s.amount)) && Number(s.amount)>0);
+    if (!available.length) { toast('Geen voorraad om af te boeken'); return; }
+    const changes = [];
+    for (const stock of available) {
+      const raw = prompt('Gebruikt voor ' + meal.title + ': ' + stock.title + ' (' + (stock.unit || 'eenheden') + ', beschikbaar: ' + stock.amount + '). 0 = niet gebruikt.', '0');
+      if (raw === null) return;
+      const quantity = Number(raw.trim().replace(',', '.'));
+      if (!Number.isFinite(quantity) || quantity < 0 || quantity > Number(stock.amount)) {
+        toast('Ongeldige hoeveelheid; niets afgeboekt'); return;
+      }
+      if (quantity > 0) changes.push({stockId:stock.id, quantity});
+    }
+    if (!changes.length) { toast('Geen voorraad geselecteerd'); return; }
+    if (!confirm('Voorraad afboeken voor ' + meal.title + '?')) return;
+    for (const change of changes) {
+      const stock = data.stock.find(s => s.id === change.stockId);
+      stock.amount = Number(stock.amount) - change.quantity;
+    }
+    meal.stockConsumption = {date:todayISO(), changes};
+    save(); render(); toast('Voorraad afgeboekt'); return;
   }
   const receive = event.target.closest('[data-grocery-receive]');
   if (receive) {
