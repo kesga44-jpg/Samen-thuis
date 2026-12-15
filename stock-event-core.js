@@ -42,4 +42,16 @@ function buildEvent(kind, sourceId, changes) {
   });
   return {id:kind+':'+encodeURIComponent(sourceId),kind,sourceId,changes:normalized};
 }
-module.exports={project,buildEvent};
+// Validate a complete persisted snapshot before accepting it.
+function restoreState(raw) {
+  if (!raw || raw.version!==1 || typeof raw.baselineId!=='string' || !raw.baselineId.trim() || !Array.isArray(raw.baseline) || !Array.isArray(raw.events)) throw new Error('Invalid stock state');
+  const state=JSON.parse(JSON.stringify(raw));
+  project(state.baseline,state.events);
+  return state;
+}
+function appendEvent(raw,event) {
+  const state=restoreState(raw);
+  state.events.push(event);
+  return restoreState(state);
+}
+module.exports={project,buildEvent,restoreState,appendEvent};
