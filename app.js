@@ -701,6 +701,9 @@ function setupNav() {
 }
 
 function navigate(view) {
+  if (window.__ST_SHELL__ && window.NavCore?.sectionOf(view) && typeof window.SamenThuisGo === 'function') {
+    return window.SamenThuisGo(view);
+  }
   if (!sections[view]) return;
   current = view;
   setupNav();
@@ -5252,19 +5255,18 @@ const wi=c=>({0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️
 function wt(c){if(c===0)return'Zonnig';if(c<=2)return'Licht bewolkt';if(c===3)return'Bewolkt';if(c<=48)return'Mistig';if(c<=57)return'Motregen';if(c<=67)return'Regen';if(c<=77)return'Sneeuw';if(c<=86)return'Buien';return'Onweer'}
 function outfit(w){let f=Math.round(w.current?.apparent_temperature??15),r=+(w.daily?.precipitation_probability_max?.[0]||0),wind=+(w.current?.wind_speed_10m||0),a=f<=5?['Winterjas','warme trui']:f<=11?['Jas','trui of vest']:f<=16?['Lichte jas of vest','lange broek']:f<=22?['T-shirt','lichte broek']:['Luchtige kleding','korte broek'];if(r>=40)a.push('regenjas of paraplu');if(wind>=30)a.push('winddichte laag');if((w.current?.weather_code||99)<=1&&f>=18)a.push('zonnebril');return a}
 function data18(){
- let chores=0;try{chores=occurrencesForDate(todayISO()).filter(({chore})=>!isChoreDone(chore,todayISO())).length}catch(_){chores=(data.chores||[]).filter(x=>!x.done).length}
+ let chores=0,totalChores=0;try{const occurrences=occurrencesForDate(todayISO());totalChores=occurrences.length;chores=occurrences.filter(({chore})=>!isChoreDone(chore,todayISO())).length}catch(_){totalChores=(data.chores||[]).length;chores=(data.chores||[]).filter(x=>!x.done).length}
  const groceries=(data.groceries||[]).filter(x=>!x.done).length;
  const low=(data.stock||[]).filter(x=>{let a=+(x.amount??0),m=+(x.min??x.minimum??0);return m>0&&a<=m}).length;
  const dinner=(data.meals||[]).find(x=>x.date===todayISO()&&/avond/i.test(x.type||x.mealType||''));
  let agenda=[];try{agenda=(data.planning||[]).filter(x=>x.date>=todayISO()&&calendarById(x.calendarId).visible!==false).sort(typeof sortPlanning==='function'?sortPlanning:(a,b)=>`${a.date}${a.time||''}`.localeCompare(`${b.date}${b.time||''}`)).slice(0,4)}catch(_){}
- const totalChores=occurrencesForDate(todayISO()).length;
- const todayAgendaCount=(data.planning||[]).filter(x=>x.date===todayISO()&&calendarById(x.calendarId).visible!==false).length;
+ let todayAgendaCount=0;try{todayAgendaCount=(data.planning||[]).filter(x=>x.date===todayISO()&&calendarById(x.calendarId).visible!==false).length}catch(_){}
  return{chores,groceries,low,dinner,agenda,totalChores,todayAgendaCount}
 }
 function html18(){
  const s=data18(),date=new Intl.DateTimeFormat('nl-NL',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
  return `<section class="dash18" data-dash18><header class="dh18"><div><p class="eyebrow">Jullie thuis, in één oogopslag</p><h2 data-today-greeting>${esc(todayGreeting())}</h2><p>${date}</p></div></header><div class="dg18">
- <section class="today18" data-widget18="household"><div class="ct18"><strong>Dagoverzicht</strong><span>${s.chores} open</span></div><div class="st-mobile-day-progress"><div><span>Huishoudtaken afgerond</span><strong>${s.totalChores-s.chores} / ${s.totalChores}</strong></div><progress aria-label="Huishoudtaken afgerond" max="${Math.max(1,s.totalChores)}" value="${Math.max(0,s.totalChores-s.chores)}"></progress></div><div class="stats18"><button data-view="chores"><b>${s.chores}</b><small>Huishouden</small></button><button data-view="groceries"><b>${s.groceries}</b><small>Boodschappen</small></button><button data-view="stock"><b>${s.low}</b><small>Voorraad aanvullen</small></button><button data-view="planning"><b>${s.todayAgendaCount}</b><small>Agenda vandaag</small></button></div><div class="meal18"><small>VANAVOND OP HET MENU</small><strong>${esc(s.dinner?.title||'Nog geen avondeten gepland')}</strong></div></section>
+ <section class="today18" data-widget18="household"><div class="ct18"><strong>Dagoverzicht</strong><span>${s.totalChores===0?'Geen taken gepland':s.chores===0?'Alles afgerond':s.chores+' open'}</span></div><div class="st-mobile-day-progress"><div><span>Huishoudtaken afgerond</span><strong>${s.totalChores-s.chores} / ${s.totalChores}</strong></div><progress aria-label="Huishoudtaken afgerond" max="${Math.max(1,s.totalChores)}" value="${Math.max(0,s.totalChores-s.chores)}"></progress></div><div class="stats18"><button data-view="chores"><b>${s.chores}</b><small>Open huishoudtaken</small></button><button data-view="groceries"><b>${s.groceries}</b><small>Open boodschappen</small></button><button data-view="stock"><b>${s.low}</b><small>Voorraad aanvullen</small></button><button data-view="planning"><b>${s.todayAgendaCount}</b><small>Agenda vandaag</small></button></div><div class="meal18"><small>VANAVOND OP HET MENU</small><strong>${esc(s.dinner?.title||'Nog geen avondeten gepland')}</strong><button type="button" class="text-btn st-dashboard-meal-link" data-view="meals">${s.dinner?'Bekijk weekmenu':'Plan avondeten'}</button></div></section>
  <section class="agenda18" data-widget18="agenda"><div class="ct18"><strong>Agenda</strong><button class="text-btn" data-view="planning">Bekijk agenda</button></div>${s.agenda.length?s.agenda.map(x=>`<div class="ar18"><time>${esc(x.date===todayISO()?(x.time||'Hele dag'):new Intl.DateTimeFormat('nl-NL',{weekday:'short',day:'numeric'}).format(parseDate(x.date)))}</time><div><strong>${esc(x.title)}</strong><small>${esc(x.person||'')}</small></div></div>`).join(''):'<p class="muted">Geen komende afspraken.</p>'}</section>
  <section class="weather18" data-weather18 data-widget18="weather">Weer ophalen…</section>
  <section class="outfit18" data-outfit18 data-widget18="outfit"><span>👕</span><div><strong>Wat trek je aan?</strong><p>Weeradvies laden…</p></div></section></div></section>`
@@ -5280,7 +5282,7 @@ async function weather18(force=false){
  let o=document.querySelector('[data-outfit18]');if(o)o.innerHTML=`<span>👕</span><div><strong>Wat trek je aan?</strong><p>${outfit(w).map(esc).join(' · ')}</p><small>Gebaseerd op temperatuur, regen en wind.</small></div>`
  }catch(_){box.innerHTML='<strong>Weer tijdelijk niet beschikbaar</strong><p><button class="text-btn" data-wr18>Opnieuw proberen</button></p>'}
 }
-function enhance18(){if(current!=='today')return;let v=document.querySelector('#view');if(!v||v.querySelector('[data-dash18]'))return;v.insertAdjacentHTML('afterbegin',html18());let w=v.querySelector('.welcome');if(w)w.style.display='none';weather18()}
+function enhance18(){if(current!=='today')return;let v=document.querySelector('#view');if(!v||v.querySelector('[data-dash18]'))return;v.insertAdjacentHTML('afterbegin',html18());v.querySelectorAll('.dash18 button[data-view]').forEach(button=>{button.type='button';button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const page=button.dataset.view;if(typeof window.SamenThuisGo==='function')window.SamenThuisGo(page);else navigate(page);});});let w=v.querySelector('.welcome');if(w)w.style.display='none';weather18()}
 render=function(...a){let r=oldRender18(...a);requestAnimationFrame(enhance18);return r};
 document.addEventListener('click',e=>{if(e.target.closest('[data-wr18]'))weather18(true)});
 requestAnimationFrame(enhance18);

@@ -9,7 +9,7 @@
 @media(max-width:700px){.sport-fields{grid-template-columns:1fr}.sport-source-select{grid-column:auto}.sport-program .card-head{align-items:flex-start;flex-direction:column}.sport-session-list{grid-template-columns:1fr}}
 @media(max-width:560px){.sport-library-item-head{display:grid}.sport-library-item-head .button-row{flex-wrap:wrap}.sport-category-form{grid-template-columns:1fr}.sport-plan{align-items:stretch}.sport-plan-move{width:100%}.sport-plan-move .field{flex:1}.sport-workout-set{grid-template-columns:45px repeat(2,minmax(65px,1fr));}.sport-workout-set .sport-check-label{grid-column:2/-1}.sport-review{grid-template-columns:1fr}}
 
-.st-sport-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:12px}.st-sport-metrics>div{display:grid;gap:6px;border:1px solid var(--line);border-radius:var(--user-radius,12px);padding:12px}.st-sport-metrics small{color:var(--muted)}.st-sport-metrics strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
+.st-sport-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:12px}.st-sport-metrics>div{display:grid;gap:6px;border:1px solid var(--st-component-border,var(--line));border-radius:var(--st-card-radius,var(--user-radius,12px));padding:var(--st-card-gap,12px)}.st-sport-metrics small{color:var(--muted)}.st-sport-metrics strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
 
 .st-endurance-history,.st-strength-trends{display:grid;gap:8px;margin-block:16px}.st-endurance-row{display:grid;gap:4px;padding-block:10px;border-bottom:1px solid var(--line)}.st-endurance-row small{color:var(--muted);overflow-wrap:anywhere}.st-strength-trends summary{cursor:pointer;padding-block:10px}.st-strength-trends progress{width:100%;accent-color:var(--st-accent,var(--blue))}
 
@@ -22,7 +22,7 @@ body.st-shell .sport-weekly-track{background:var(--line);height:12px}
 body.st-shell .sport-weekly-track span{background:var(--st-accent,var(--blue))}
 body.st-shell .sport-weekly-row{font-variant-numeric:tabular-nums;grid-template-columns:46px minmax(0,1fr) 88px;gap:6px}
 body.st-shell .st-sport-metrics>div{min-width:0;overflow-wrap:anywhere}
-body.st-shell .st-strength-trends summary{min-height:44px}
+body.st-shell .st-strength-trends summary{min-height:var(--st-control-min,44px)}
 
 /* ST-19: charts with exact values retained below. */
 .st-sport-columns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:14px 0;font-variant-numeric:tabular-nums}
