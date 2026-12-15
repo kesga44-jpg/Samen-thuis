@@ -31,4 +31,15 @@ function project(baseline, events) {
   for(const item of amounts.values()) if(item.amount<0n||item.amount>BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Invalid combined balance');
   return [...amounts.values()].map(item=>({...item,amount:Number(item.amount)/SCALE}));
 }
-module.exports={project};
+// Source identity is independent of device and retry.
+function buildEvent(kind, sourceId, changes) {
+  if (!['receipt','meal','manual'].includes(kind) || typeof sourceId !== 'string' || !sourceId.trim() || !Array.isArray(changes) || !changes.length) throw new Error('Invalid event source');
+  const normalized=changes.map(({stockId,unit,delta})=>{
+    if(typeof stockId!=='string'||!stockId.trim()||typeof unit!=='string'||!unit.trim()||!Number.isFinite(delta)||delta===0) throw new Error('Invalid change');
+    ticks(delta);
+    if((kind==='receipt'&&delta<0)||(kind==='meal'&&delta>0)) throw new Error('Invalid direction');
+    return {stockId,unit,delta};
+  });
+  return {id:kind+':'+encodeURIComponent(sourceId),kind,sourceId,changes:normalized};
+}
+module.exports={project,buildEvent};
