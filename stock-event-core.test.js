@@ -1,0 +1,13 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {project}=require('./stock-event-core');
+const baseline=[{id:'milk',unit:'pack',amount:5}];
+const event=(id,delta)=>({id,changes:[{stockId:'milk',unit:'pack',delta}]});
+test('distinct concurrent events both survive',()=>assert.equal(project(baseline,[event('a',2),event('b',2)])[0].amount,9));
+test('replay is idempotent',()=>assert.equal(project(baseline,[event('a',2),event('a',2)])[0].amount,7));
+test('different payload for same ID conflicts',()=>assert.throws(()=>project(baseline,[event('a',2),event('a',3)]),/Event conflict/));
+test('negative combined balance is rejected without changing baseline',()=>{
+ assert.throws(()=>project(baseline,[event('a',-3),event('b',-3)]),/Invalid combined balance/);
+ assert.equal(baseline[0].amount,5);
+});
+test('unit mismatch rejected',()=>assert.throws(()=>project(baseline,[{id:'a',changes:[{stockId:'milk',unit:'litre',delta:2}]}]),/Invalid change/));
