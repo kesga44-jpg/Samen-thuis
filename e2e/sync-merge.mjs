@@ -9,8 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-let chromium;
-try { ({ chromium } = require('playwright')); } catch { console.log('SKIP: playwright niet geïnstalleerd'); process.exit(0); }
+const engine = process.env.E2E_BROWSER || 'chromium';
+if (!['chromium', 'webkit'].includes(engine)) throw new Error(`Onbekende browser: ${engine}`);
+const browserType = require('playwright')[engine];
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -23,8 +24,10 @@ const base = `http://localhost:${server.address().port}/`;
 
 // Geheugentabel household_data met voorwaardelijke update op updated_at (zoals PostgREST-filter).
 const table = new Map();
+let requests = 0;
 async function supabase(route) {
   const req = route.request(); const url = new URL(req.url());
+  if (url.pathname.endsWith('/rest/v1/household_data')) requests++;
   const json = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
   if (!url.pathname.endsWith('/rest/v1/household_data')) return json(404, { message: 'niet nagebootst' });
@@ -43,7 +46,7 @@ async function supabase(route) {
 
 const results = []; let failed = 0;
 const check = (name, ok, detail = '') => { results.push(`${ok ? 'OK  ' : 'FOUT'} ${name}${detail ? ' — ' + detail : ''}`); if (!ok) failed++; };
-const browser = await chromium.launch();
+const browser = await browserType.launch();
 async function deviceFor(name) {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
   await context.route(/supabase\.co/, supabase);
@@ -59,15 +62,12 @@ async function deviceFor(name) {
 // De oude code-sync (household_data) is in de app gepauzeerd (pauseLegacySync); accountsynchronisatie vervangt haar.
 // Deze test controleert daarom dat de oude route niets meer verstuurt of overschrijft, in plaats van het samenvoegen
 // via household_data (dat gedrag bestaat niet meer en liet deze test sinds de pauze falen).
-let requests = 0;
 const groceries = d => d.page.evaluate(() => data.groceries.map(g => g.title).sort());
 const add = (d, title) => d.page.evaluate(t => { data.groceries.push({ id: 'e2e-' + t, title: t, category: 'Overig', done: false }); save({ sync: false }); }, title);
 const syncNowIn = async d => { const r = await d.page.evaluate(() => syncNow({ manual: true })); await d.page.waitForTimeout(500); return r; };
 
 const kees = await deviceFor('Kees');
-kees.context.on('request', r => { if (/household_data/.test(r.url())) requests++; });
 const daphne = await deviceFor('Daphne');
-daphne.context.on('request', r => { if (/household_data/.test(r.url())) requests++; });
 table.set('test-huishouden-123', { id: 'test-huishouden-123', data: { groceries: [{ id: 'cloud', title: 'Uit de oude cloud' }] }, updated_at: '2026-01-01T00:00:00Z' });
 await add(kees, 'Brood'); await add(daphne, 'Kaas');
 const rk = await syncNowIn(kees), rd = await syncNowIn(daphne);
