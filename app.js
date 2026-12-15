@@ -6949,7 +6949,7 @@ document.addEventListener('click', event => {
     if (raw === null) return;
     const pot = choices[Number(raw)-1];
     if (!pot) { toast('Kies een geldig potje'); return; }
-    const input = {...fields,potId:pot.id};
+    const input = {...fields,id:'linked-expense:'+encodeURIComponent(fields.externalId),potId:pot.id};
     if (!confirm('Boek '+moneyLedger25(Math.round(input.amount*100))+' op '+pot.label+'? Controleer of deze uitgave niet al handmatig is geboekt.')) return;
     try {
       try { ledgerCore25.addExpense(ledger,input,pots); }
