@@ -1283,6 +1283,22 @@ function sameProductTitle(left, right) {
   return Boolean(key) && key === normalizeProductKey(right);
 }
 
+// Validate the entire batch before changing any stock item.
+function applyStockChanges(changes) {
+  const next = new Map();
+  for (const {stockId,delta} of changes) {
+    const matches = data.stock.filter(item => item.id === stockId);
+    if (matches.length !== 1 || !Number.isFinite(delta)) return false;
+    const item = matches[0];
+    const current = next.has(item) ? next.get(item) : Number(item.amount);
+    const amount = current + delta;
+    if (!Number.isFinite(current) || current < 0 || !Number.isFinite(amount) || amount < 0) return false;
+    next.set(item,amount);
+  }
+  for (const [item,amount] of next) item.amount = amount;
+  return true;
+}
+
 function uniqueStockMatch(title) {
   const matches = data.stock.filter(item => sameProductTitle(item.title, title));
   return matches.length === 1 ? matches[0] : null;
@@ -2100,9 +2116,8 @@ document.addEventListener('click', event => {
     }
     if (!changes.length) { toast('Geen voorraad geselecteerd'); return; }
     if (!confirm('Voorraad afboeken voor ' + meal.title + '?')) return;
-    for (const change of changes) {
-      const stock = data.stock.find(s => s.id === change.stockId);
-      stock.amount = Number(stock.amount) - change.quantity;
+    if (!applyStockChanges(changes.map(change=>({stockId:change.stockId,delta:-change.quantity})))) {
+      toast('Voorraad gewijzigd of ongeldig; niets afgeboekt'); return;
     }
     meal.stockConsumption = {date:todayISO(), changes};
     save(); render(); toast('Voorraad afgeboekt'); return;
@@ -2119,7 +2134,7 @@ document.addEventListener('click', event => {
     if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(Number(target.amount))) {
       toast('Vul een geldige positieve hoeveelheid in'); return;
     }
-    target.amount = Number(target.amount) + quantity;
+    if (!applyStockChanges([{stockId:target.id,delta:quantity}])) { toast('Voorraad ongeldig; niets toegevoegd'); return; }
     item.stockReceipt = { stockId: target.id, quantity, date: todayISO() };
     save(); render(); toast('Voorraad bijgewerkt'); return;
   }
@@ -2137,7 +2152,9 @@ document.addEventListener('click', event => {
   if (stock) {
     const [itemId, amount] = stock.dataset.stock.split(':');
     const item = data.stock.find(candidate => candidate.id === itemId);
-    if (item) item.amount = Math.max(0, Number(item.amount) + Number(amount));
+    if (!item) return;
+    const delta = Math.max(-Number(item.amount),Number(amount));
+    if (!applyStockChanges([{stockId:itemId,delta}])) { toast('Ongeldige voorraadwijziging'); return; }
     save(); render(); return;
   }
   const week = event.target.closest('[data-week]');
