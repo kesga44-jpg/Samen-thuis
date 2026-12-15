@@ -5468,8 +5468,13 @@ const UIKEY19='samenThuisDeviceUiV19';
 const DEFAULTUI19={theme:'system',accent:'bluePurple',density:'comfortable',mobileNav:['today','planning','meals','groceries']};
 function loadUi19(){try{return {...DEFAULTUI19,...JSON.parse(localStorage.getItem(UIKEY19)||'{}')}}catch(_){return {...DEFAULTUI19}}}
 let ui19=loadUi19();
-function saveUi19(){localStorage.setItem(UIKEY19,JSON.stringify(ui19));applyUi19()}
+function saveUi19(){
+  const owner=window.SamenThuisPersonalUi20;
+  if(owner){owner.set({...owner.get(),theme:ui19.theme,density:ui19.density});return;}
+  localStorage.setItem(UIKEY19,JSON.stringify(ui19));applyUi19();
+}
 function applyUi19(){
+  if(window.SamenThuisPersonalUi20) return;
   const dark=ui19.theme==='dark'||(ui19.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches);
   document.documentElement.dataset.theme19=dark?'dark':'light';
   document.documentElement.dataset.accent19=ui19.accent||'bluePurple';
@@ -5614,8 +5619,8 @@ document.addEventListener('click',e=>{
  }
 });
 document.addEventListener('change',e=>{
- if(e.target.matches('[data-v19-theme]')){ui19.theme=e.target.value;saveUi19()}
- if(e.target.matches('[data-v19-density]')){ui19.density=e.target.value;saveUi19()}
+ if(e.target.matches('[data-v19-theme]') && !window.SamenThuisPersonalUi20){ui19.theme=e.target.value;saveUi19()}
+ if(e.target.matches('[data-v19-density]') && !window.SamenThuisPersonalUi20){ui19.density=e.target.value;saveUi19()}
 });
 function updatePersonalUi25(patch){
  const currentUi=window.SamenThuisPersonalUi20?.get()||{};
