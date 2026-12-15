@@ -6896,6 +6896,29 @@ document.addEventListener('click', event => {
     save(); render(); toast('Spaardoel gekoppeld');
   });
 
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-bill-agenda]');
+    if (!button || !ledgerCore25 || !window.SamenThuisFinance) return;
+    const date = button.dataset.billDate;
+    const ledger = ledgerState25();
+    const bill = (ledger.recurringBills || []).find(b => b.id === button.dataset.billAgenda);
+    if (!bill || bill.scope === 'personal' || bill.active === false) return;
+    const occurrence = window.SamenThuisFinance.reservationOverview(ledger,[bill],date.slice(0,7),todayISO()).items[0]?.due.find(d => d.date === date);
+    if (!occurrence || occurrence.paid) { toast('Geen open betaling op deze datum'); return; }
+    const calendars = data.calendars.filter(c => c.person === 'Samen');
+    if (!calendars.length) { toast('Maak eerst een gezamenlijke agenda aan'); return; }
+    const raw = prompt('Kies gezamenlijke agenda:\\n'+calendars.map((c,i)=>(i+1)+'. '+c.name).join('\\n'),'1');
+    if (raw === null) return;
+    const calendar = calendars[Number(raw)-1];
+    if (!calendar) { toast('Kies een geldige agenda'); return; }
+    const key = JSON.stringify([bill.id,date]);
+    const existing = data.planning.find(p => p.billAgendaKey === key);
+    if (!confirm('Betalingsherinnering voor '+bill.name+' op '+date+' opslaan? Dit registreert geen betaling.')) return;
+    const entry = {id:existing?.id || id(),title:'Betaling gepland: '+bill.name,date,time:'',endTime:'',person:'Samen',personSource:'manual',calendarId:calendar.id,billAgendaKey:key};
+    if (existing) Object.assign(existing,entry); else data.planning.push(entry);
+    save(); render(); toast('Betalingsherinnering opgeslagen');
+  });
+
   function mountFinance25() {
     const ui = window.SamenThuisFinanceUi, finance = window.SamenThuisFinance;
     if (!ui || !finance || !ledgerCore25) return;
