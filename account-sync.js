@@ -1,5 +1,5 @@
-/* Accountsynchronisatie per onderdeel (Supabase Auth + household_state). Legacy anon-sync blijft de standaard
-   tot de gebruiker expliciet overstapt; daarna draait alleen de nieuwe route (geen dubbele schrijvers). */
+/* Accountsynchronisatie per onderdeel (Supabase Auth + household_state).
+   De oude anon-sync is gepauzeerd; accountsync vereist expliciete activering. */
 (() => {
   'use strict';
   const HS = window.SamenThuisHouseholdSync, AUTH = window.SamenThuisAuth25;
@@ -169,7 +169,12 @@
         if (!own.length) {
           if (!mayCreate) throw codeError('Dit huishouden heeft nog geen gegevens in de cloud. Vul de huishoudcode van dit huishouden in voordat er iets wordt verstuurd. Er is niets verstuurd.');
           assertIdentity();
-          try { await c.putState(hid, KEYCHECK, await encrypt({ kind: 'samen-thuis-keycheck', v: 1 }), 0); }
+          try {
+            const payload = await encrypt({ kind: 'samen-thuis-keycheck', v: 1 });
+            assertIdentity(); // encryption yields; recheck before starting the write
+            await c.putState(hid, KEYCHECK, payload, 0);
+            assertIdentity();
+          }
           catch (error) {
             if (!(error && (error.code === '40001' || error.status === 409))) throw error;
             rows = await uploads.readState(hid); // iemand anders was net eerder: diens code moet ook de onze zijn

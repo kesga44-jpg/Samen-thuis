@@ -258,7 +258,7 @@ test('V15. bron: accountronde gebruikt de code van de identiteit, nooit ongecont
   assert.doesNotMatch(acctSrc, /syncConfig\.householdCode \|\| ''\)\.trim\(\)/, 'geen globale code() meer');
   assert.match(acctSrc, /if \(!mayCreate\) throw codeError\('Dit huishouden heeft nog geen gegevens in de cloud/);
   assert.match(acctSrc, /const probe = own\.find\(r => r\.section === KEYCHECK\) \|\| own\[0\];\n\s*try \{ await decryptData\(probe\.payload, roundCode\); \}/);
-  assert.match(acctSrc, /await c\.putState\(hid, KEYCHECK, await encrypt\(/, 'controlewaarde vóór de eerste gegevens');
+  assert.match(acctSrc, /const payload = await encrypt\(\{ kind: 'samen-thuis-keycheck', v: 1 \}\);\s*assertIdentity\(\);[^\n]*\n\s*await c\.putState\(hid, KEYCHECK, payload, 0\);\s*assertIdentity\(\);/, 'controlewaarde vóór de eerste gegevens, met identiteitscontrole na encryptie en upload');
   assert.match(acctSrc, /if \(candidate\) IDS\.setCode\(localStorage, ident, roundCode, \{ source: 'legacy-verified', verified: true \}\);/);
   assert.doesNotMatch(acctSrc, /localStorage\.setItem\(SYNC_KEY/, 'accountronde schrijft de globale sleutel niet');
   assert.match(app, /if \(ACTIVE_IDENTITY\.mode !== 'local'\) return;\n  localStorage\.setItem\(SYNC_KEY/, 'globale code alleen vanuit het lokale profiel');
