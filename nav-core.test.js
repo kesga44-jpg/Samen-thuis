@@ -80,3 +80,10 @@ test('deep links normalize casing and fall back to the hub for unknown subpages'
   assert.deepEqual(N.parseRoute('#/Budget19/unknown'), { page: 'budget19', sub: null });
   assert.equal(N.parseRoute('#/UNKNOWN'), null);
 });
+
+test('Vandaag heeft drie rechtstreeks bereikbare pagina’s', () => {
+  for (const page of ['today','weather','attention']) {
+    assert.equal(N.sectionOf(page).key,'vandaag');
+    assert.deepEqual(N.parseRoute('#/'+page),{page,sub:null});
+  }
+});
