@@ -5258,12 +5258,13 @@ function data18(){
  const dinner=(data.meals||[]).find(x=>x.date===todayISO()&&/avond/i.test(x.type||x.mealType||''));
  let agenda=[];try{agenda=(data.planning||[]).filter(x=>x.date>=todayISO()&&calendarById(x.calendarId).visible!==false).sort(typeof sortPlanning==='function'?sortPlanning:(a,b)=>`${a.date}${a.time||''}`.localeCompare(`${b.date}${b.time||''}`)).slice(0,4)}catch(_){}
  const totalChores=occurrencesForDate(todayISO()).length;
- return{chores,groceries,low,dinner,agenda,totalChores}
+ const todayAgendaCount=(data.planning||[]).filter(x=>x.date===todayISO()&&calendarById(x.calendarId).visible!==false).length;
+ return{chores,groceries,low,dinner,agenda,totalChores,todayAgendaCount}
 }
 function html18(){
  const s=data18(),date=new Intl.DateTimeFormat('nl-NL',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
  return `<section class="dash18" data-dash18><header class="dh18"><div><p class="eyebrow">Jullie thuis, in één oogopslag</p><h2 data-today-greeting>${esc(todayGreeting())}</h2><p>${date}</p></div></header><div class="dg18">
- <section class="today18" data-widget18="household"><div class="ct18"><strong>Dagoverzicht</strong><span>${s.chores} open</span></div><div class="st-mobile-day-progress"><div><span>Huishoudtaken afgerond</span><strong>${s.totalChores-s.chores} / ${s.totalChores}</strong></div><progress aria-label="Huishoudtaken afgerond" max="${Math.max(1,s.totalChores)}" value="${Math.max(0,s.totalChores-s.chores)}"></progress></div><div class="stats18"><button data-view="chores"><b>${s.chores}</b><small>Huishouden</small></button><button data-view="groceries"><b>${s.groceries}</b><small>Boodschappen</small></button><button data-view="stock"><b>${s.low}</b><small>Bijna op</small></button></div><div class="meal18"><small>VANAVOND OP HET MENU</small><strong>${esc(s.dinner?.title||'Nog geen avondeten gepland')}</strong></div></section>
+ <section class="today18" data-widget18="household"><div class="ct18"><strong>Dagoverzicht</strong><span>${s.chores} open</span></div><div class="st-mobile-day-progress"><div><span>Huishoudtaken afgerond</span><strong>${s.totalChores-s.chores} / ${s.totalChores}</strong></div><progress aria-label="Huishoudtaken afgerond" max="${Math.max(1,s.totalChores)}" value="${Math.max(0,s.totalChores-s.chores)}"></progress></div><div class="stats18"><button data-view="chores"><b>${s.chores}</b><small>Huishouden</small></button><button data-view="groceries"><b>${s.groceries}</b><small>Boodschappen</small></button><button data-view="stock"><b>${s.low}</b><small>Voorraad aanvullen</small></button><button data-view="planning"><b>${s.todayAgendaCount}</b><small>Agenda vandaag</small></button></div><div class="meal18"><small>VANAVOND OP HET MENU</small><strong>${esc(s.dinner?.title||'Nog geen avondeten gepland')}</strong></div></section>
  <section class="agenda18" data-widget18="agenda"><div class="ct18"><strong>Agenda</strong><button class="text-btn" data-view="planning">Bekijk agenda</button></div>${s.agenda.length?s.agenda.map(x=>`<div class="ar18"><time>${esc(x.date===todayISO()?(x.time||'Hele dag'):new Intl.DateTimeFormat('nl-NL',{weekday:'short',day:'numeric'}).format(parseDate(x.date)))}</time><div><strong>${esc(x.title)}</strong><small>${esc(x.person||'')}</small></div></div>`).join(''):'<p class="muted">Geen komende afspraken.</p>'}</section>
  <section class="weather18" data-weather18 data-widget18="weather">Weer ophalen…</section>
  <section class="outfit18" data-outfit18 data-widget18="outfit"><span>👕</span><div><strong>Wat trek je aan?</strong><p>Weeradvies laden…</p></div></section></div></section>`
@@ -6208,6 +6209,13 @@ function economySegments24(){const out=[];selectedCars24().forEach(id=>{const a=
 function streak24(){const months=[...new Set(statsEntriesAll24().map(x=>(x.date||'').slice(0,7)).filter(Boolean))].sort();let best=0,run=0,prev=null;months.forEach(k=>{const [y,m]=k.split('-').map(Number),n=y*12+m;if(prev!==null&&n===prev+1)run++;else run=1;best=Math.max(best,run);prev=n});return best}
 function bars24(rows,cls=''){const max=Math.max(1,...rows.map(x=>x[1]));return `<div class="chart-bars24 ${cls}">${rows.map(([label,val])=>`<div class="chart-col24"><div class="chart-value24">${val?euro24(val):''}</div><div class="chart-track24"><i style="height:${val?Math.max(5,val/max*100):0}%"></i></div><small>${esc(label)}</small></div>`).join('')}</div>`}
 function consistency24(){const dates=new Set(statsEntriesAll24().map(x=>x.date).filter(Boolean));const today=new Date(),cells=[];for(let i=83;i>=0;i--){const d=new Date(today);d.setDate(d.getDate()-i);const k=d.toISOString().slice(0,10);cells.push(`<i class="${dates.has(k)?'hit':''}" title="${k}"></i>`)}return `<div class="heat24">${cells.join('')}</div>`}
+function fuelPriceTrend24(entries){
+ const rows=entries.filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))&&num24(x.liters)>0&&num24(x.total)>0).slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-12);
+ if(!rows.length)return '<p class="muted">Nog geen tankbeurten met prijs en liters.</p>';
+ const points=rows.map(x=>({date:x.date,price:num24(x.total)/num24(x.liters)}));
+ const max=Math.max(...points.map(x=>x.price));
+ return '<div class="st-fuel-price-chart">'+points.map(x=>'<div class="st-allocation-row"><div><span>'+esc(fmtDate(x.date))+'</span><strong>'+euro24(x.price)+'/L</strong></div><progress max="'+max+'" value="'+x.price+'" aria-label="'+esc(x.date+' literprijs')+'"></progress></div>').join('')+'</div>';
+}
 function stats24(){
   const e=statRows24(),cost=e.reduce((s,x)=>s+num24(x.total),0),lit=e.reduce((s,x)=>s+num24(x.liters),0),all=calcSelected24(),selectedEntries=statsEntriesAll24();
   const stations={};e.forEach(x=>stations[x.station||'Onbekend']=(stations[x.station||'Onbekend']||0)+num24(x.total));
@@ -6218,7 +6226,7 @@ function stats24(){
   return `${statsCarPicker24()}<div class="period24">${[['week','Week'],['month','Maand'],['year','Jaar']].map(x=>`<button data-auto24-period="${x[0]}" class="${statsPeriod24===x[0]?'active':''}">${x[1]}</button>`).join('')}</div>
   <div class="stats-hero24"><div><small>Totaal uitgegeven</small><strong>${euro24(cost)}</strong></div><div><small>Totaal brandstof</small><strong>${lit.toFixed(1)} L</strong></div><div><small>Gem. verbruik</small><strong>${all.l100?all.l100.toFixed(1):'—'} L/100km</strong></div><div><small>Totale afstand</small><strong>${Math.round(all.dist).toLocaleString('nl-NL')} km</strong></div></div>
   <section class="card stats-card24"><h3>Kosten over tijd</h3>${monthly.length?bars24(monthly.map(([k,v])=>[new Intl.DateTimeFormat('nl-NL',{month:'short'}).format(new Date(`${k}-01T12:00:00`)),v]),'months24'):'<p class="muted">Nog geen gegevens.</p>'}</section>
-  <section class="card stats-card24"><h3>Uitgaven per weekdag</h3>${bars24(weekdays,'weekdays24')}</section>
+  <section class="card stats-card24"><h3>Literprijs per tankbeurt</h3><p class="muted">Laatste 12 geldige tankbeurten binnen de geselecteerde periode en voertuigen.</p>${fuelPriceTrend24(e)}</section><section class="card stats-card24"><h3>Uitgaven per weekdag</h3>${bars24(weekdays,'weekdays24')}</section>
   <section class="card stats-card24"><h3>Uitgaven per tankstation</h3>${top.length?top.map(([n,v])=>`<div class="barrow24"><span>${esc(n)}</span><div><i style="width:${Math.max(6,v/top[0][1]*100)}%"></i></div><b>${euro24(v)}</b></div>`).join(''):'<p class="muted">Nog geen gegevens.</p>'}</section>
   <section class="card stats-card24"><h3>Tankbeurt-consistentie</h3><p class="muted">Tankmomenten van de afgelopen 12 weken.</p>${consistency24()}</section>
   <div class="projection24"><article class="card"><small>Geschatte jaarlijkse brandstofkosten</small><strong>${euro24(annual)}</strong><p>Gebaseerd op de geselecteerde periode.</p></article><article class="card"><small>Brandstofkosten per kilometer</small><strong>${all.perKm?euro24(all.perKm)+'/km':'—'}</strong><p>Op basis van de volledige geregistreerde historie van de geselecteerde auto’s.</p></article></div>
@@ -7002,7 +7010,21 @@ document.addEventListener('click', event => {
     });
     const maximum = Math.max(1,...months.flatMap(m=>[m.incomeCents,m.expenseCents]));
     if (!months.some(m=>m.incomes.length || m.expenses.length)) history.append(ledgerNode25('p','muted','Nog geen boekingen in deze periode.'));
-    else months.forEach(m=>{
+    else {
+      const chart=ledgerNode25('div','st-fin-month-columns');
+      chart.setAttribute('aria-hidden','true');
+      for(const m of months){
+        const group=ledgerNode25('div','st-fin-month-group');
+        const pair=ledgerNode25('div','st-fin-month-pair');
+        for(const [kind,value] of [['income',m.incomeCents],['expense',m.expenseCents]]){
+          const bar=ledgerNode25('i',kind);
+          bar.style.height=Math.max(0,value/maximum*100)+'%';
+          pair.append(bar);
+        }
+        group.append(pair,ledgerNode25('small','',m.label));chart.append(group);
+      }
+      history.append(chart,ledgerNode25('p','muted','Inkomsten en uitgaven · exacte bedragen hieronder'));
+      months.forEach(m=>{
       const row=ledgerNode25('div','st-ledger-month');
       row.append(ledgerNode25('strong','',m.label));
       for(const [label,value,kind] of [['Inkomsten',m.incomeCents,'income'],['Uitgaven',m.expenseCents,'expense']]){
@@ -7014,6 +7036,7 @@ document.addEventListener('click', event => {
       }
       history.append(row);
     });
+    }
     section.append(history);
     const categoryChart = ledgerNode25('section','st-ledger-history st-expense-categories');
     categoryChart.append(ledgerNode25('h3','','Uitgaven per categorie'));

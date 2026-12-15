@@ -8,13 +8,13 @@
   const SECTIONS = [
     { key: 'vandaag', icon: 'home', label: 'Vandaag', pages: [['today', 'Dashboard'], ['weather', 'Weer']] },
     { key: 'financien', icon: 'wallet', label: 'Financiën', pages: [['budget19', 'Financiën']] },
-    { key: 'sport', icon: 'dumbbell', label: 'Sport', pages: [['sportcoach', 'Sport & Training']] },
+    { key: 'auto', icon: 'car', label: 'Auto', pages: [['auto24', 'Auto']] },
     { key: 'doelen', icon: 'target', label: 'Doelen', pages: [['challenges', 'Challenges']] },
     {
       key: 'meer', icon: 'grid', label: 'Meer',
       pages: [['meer', 'Meer'], ['planning', 'Agenda'], ['tasks', 'Taken'], ['ideas', 'Date ideeën'], ['trips', 'Reizen'],
         ['meals', 'Weekmenu'], ['voeding', 'Voeding'], ['groceries', 'Boodschappen'], ['offers', 'Aanbiedingen'], ['stock', 'Voorraad & vriezer'], ['chores', 'Routines'], ['home', 'Woning'],
-        ['programs', "Programma's"], ['auto24', 'Auto'], ['imports243', 'Importeren'], ['extra19', 'Extra'], ['settings', 'Instellingen']]
+        ['programs', "Programma's"], ['sportcoach', 'Sport & Training'], ['imports243', 'Importeren'], ['extra19', 'Extra'], ['settings', 'Instellingen']]
     }
   ];
 
@@ -22,7 +22,8 @@
   const MORE_GROUPS = [
     { title: 'Plannen', tiles: [['planning', 'calendar', 'Agenda', 'Afspraken en agenda’s'], ['tasks', 'check', 'Taken', 'Wat moet er gebeuren'], ['ideas', 'heart', 'Date ideeën', 'Samen leuke dingen doen'], ['trips', 'plane', 'Reizen', 'Reismappen en boekingen']] },
     { title: 'Huishouden', tiles: [['meals', 'utensils', 'Weekmenu', 'Wat eten we'], ['voeding', 'book', 'Voeding', 'Voedingsplanning en productinformatie'], ['groceries', 'cart', 'Boodschappen', 'Lijst en prijsreferentie'], ['offers', 'tag', 'Aanbiedingen', 'Actuele supermarktprijzen'], ['stock', 'box', 'Voorraad & vriezer', 'Wat is er in huis'], ['chores', 'repeat', 'Routines', 'Huishoudtaken en herhalingen'], ['home', 'house', 'Woning', 'Onderhoud en woninginfo']] },
-    { title: 'Overig', tiles: [['programs', 'tv', "Programma's", 'Series, films en uitjes'], ['auto24', 'car', 'Auto', 'Tankbeurten en voertuigen'], ['imports243', 'upload', 'Importeren', 'Gegevens inlezen'], ['extra19', 'sparkles', 'Extra', 'Handige snelkoppelingen'], ['settings', 'gear', 'Instellingen', 'Profiel, sync en back-ups']] }
+    { title: 'Sport & gezondheid', tiles: [['sportcoach', 'dumbbell', 'Sport & Training', 'Trainingsschema’s en voortgang']] },
+    { title: 'Overig', tiles: [['programs', 'tv', "Programma's", 'Series, films en uitjes'], ['imports243', 'upload', 'Importeren', 'Gegevens inlezen'], ['extra19', 'sparkles', 'Extra', 'Handige snelkoppelingen'], ['settings', 'gear', 'Instellingen', 'Profiel, sync en back-ups']] }
   ];
 
   // Opsplitsing van lange pagina's. Elke subpagina toont een deel van de bestaande pagina;

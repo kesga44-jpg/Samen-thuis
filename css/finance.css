@@ -58,3 +58,33 @@
 .st-savings-overview{display:grid;gap:10px;padding:14px 0;margin-bottom:12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.st-savings-overview>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}.st-savings-overview progress{width:100%;height:10px;accent-color:var(--st-accent,var(--blue))}
 
 .st-allocation-row progress.st-result-negative{accent-color:var(--st-warning-text,#b77939)}
+
+/* ST-15 / Premium 05: restrained finance surfaces and numeric hierarchy. */
+body.st-shell :is(.fin-shell,.budget23){font-variant-numeric:tabular-nums}
+html:root[data-theme20] body.st-shell.st-glass20 :is(.fin-card,.budget23 .budget-sheet23,.budget23 .goal-card23){background:var(--paper)!important;color:var(--ink)!important;border:1px solid var(--line)!important;box-shadow:none!important;border-radius:var(--user-radius,12px);min-width:0}
+html:root[data-theme20] body.st-shell.st-glass20 :is(.fin-card,.budget23 .budget-sheet23,.budget23 .goal-card23) :is(h2,h3,h4){color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important}
+body.st-shell .fin-card h3{font-size:1rem;font-weight:650;letter-spacing:-.02em}
+body.st-shell :is(.fin-income,.fin-remainder-card) b{font-size:clamp(1.7rem,5vw,2.5rem);font-weight:650;letter-spacing:-.035em;overflow-wrap:anywhere}
+body.st-shell .fin-row{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0}
+body.st-shell .fin-row:last-child{border-bottom:0}
+body.st-shell .fin-table :is(th,td){padding-block:12px}
+body.st-shell .budget23 .kpis23{gap:8px}
+body.st-shell .budget23 .kpis23 article{min-width:0;overflow-wrap:anywhere}
+@media(max-width:767px){body.st-shell .budget23 .kpis23{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}body.st-shell .st-ledger-bar{grid-template-columns:4.5rem minmax(0,1fr) auto;gap:5px}}
+
+body.st-shell .st-fin-hub-summary{display:grid;gap:12px;margin-bottom:16px;padding:16px;min-width:0}
+body.st-shell .st-fin-hub-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-variant-numeric:tabular-nums}
+body.st-shell .st-fin-hub-metrics>div{display:grid;gap:5px;padding:10px;border:1px solid var(--line);border-radius:10px;min-width:0}
+body.st-shell .st-fin-hub-metrics>div:last-child{grid-column:1/-1}
+body.st-shell .st-fin-hub-metrics strong{font-size:clamp(1.2rem,4vw,1.8rem);overflow-wrap:anywhere;color:var(--ink)}
+body.st-shell .st-fin-hub-metrics small{color:var(--muted)}
+body.st-shell .st-fin-hub-summary a{min-height:44px;display:flex;align-items:center}
+@media(min-width:768px){body.st-shell .st-fin-hub-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}body.st-shell .st-fin-hub-metrics>div:last-child{grid-column:auto}}
+
+.st-fin-month-columns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-block:12px}
+.st-fin-month-group{display:grid;gap:6px;text-align:center;min-width:0}
+.st-fin-month-group small{font-size:.68rem;overflow-wrap:anywhere;color:var(--muted)}
+.st-fin-month-pair{height:120px;display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:1px solid var(--line)}
+.st-fin-month-pair i{width:36%;border-radius:3px 3px 0 0;background:var(--st-accent,var(--blue))}
+.st-fin-month-pair i.expense{background:var(--st-warning-text,#b77939)}
+.st-fuel-price-chart{display:grid;gap:12px;font-variant-numeric:tabular-nums}
