@@ -117,5 +117,14 @@ function productHistory(raw,stockId) {
   }
   return rows.sort((a,b)=>(b.occurredAt||'').localeCompare(a.occurredAt||'')||a.eventId.localeCompare(b.eventId));
 }
-return {project,buildEvent,restoreState,appendEvent,mergeStates,previewReceipt,previewMeal,previewManual,productHistory};
+function prepareBaseline(stock,baselineId,existing) {
+  if(existing!==undefined && existing!==null) return restoreState(existing);
+  if(!Array.isArray(stock)) throw new Error('Invalid stock baseline');
+  const baseline=stock.map(item=>{
+    if(typeof item.id!=='string'||!item.id.trim()||typeof item.unit!=='string'||!item.unit.trim()||item.amount===null||item.amount===''||!['string','number'].includes(typeof item.amount)) throw new Error('Invalid stock baseline');
+    return {id:item.id,unit:item.unit,amount:Number(item.amount)};
+  });
+  return restoreState({version:1,baselineId,baseline,events:[]});
+}
+return {project,buildEvent,restoreState,appendEvent,mergeStates,previewReceipt,previewMeal,previewManual,productHistory,prepareBaseline};
 });
