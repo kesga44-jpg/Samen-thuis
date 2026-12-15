@@ -2000,6 +2000,17 @@ document.addEventListener('click', event => {
     const [choreId, date] = choreDate.dataset.choreDate.split(':');
     toggleChoreOccurrence(choreId, date); return;
   }
+  const suggest = event.target.closest('[data-meal-suggest]');
+  if (suggest) {
+    const meal = data.meals.find(m => m.id === suggest.dataset.mealSuggest);
+    if (!meal || meal.freezerId || !meal.ingredients) return;
+    const date = prompt('Datum voor ' + meal.title + ' (JJJJ-MM-DD)', todayISO());
+    if (date === null) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < todayISO() || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) { toast('Kies een geldige datum vanaf vandaag'); return; }
+    if (data.meals.some(m => m.date === date && m.type === meal.type && normalizeProductKey(m.title) === normalizeProductKey(meal.title))) { toast('Maaltijd staat al ingepland'); return; }
+    data.meals.push({id:id(),date,title:meal.title,type:meal.type || 'Avondeten',ingredients:meal.ingredients,persons:meal.persons,note:meal.note || ''});
+    save(); render(); toast('Maaltijd ingepland'); return;
+  }
   const consume = event.target.closest('[data-meal-consume]');
   if (consume) {
     const meal = data.meals.find(m => m.id === consume.dataset.mealConsume);
@@ -9097,6 +9108,20 @@ document.addEventListener('click', event => {
       <div class="grid three">${items.map(itemRow).join('') || empty('Geen items gevonden')}</div></section>`;
   }
 
+  function stockMealSuggestions() {
+    const seen = new Set();
+    const candidates = [...(data.meals || [])].filter(m => !m.freezerId && typeof m.ingredients === 'string' && m.ingredients.trim())
+      .sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')))
+      .filter(m => { const key = normalizeProductKey(m.title); if (!key || seen.has(key)) return false; seen.add(key); return true; })
+      .map(m => {
+        const all = F.missingIngredients(m.ingredients, [], []);
+        const missing = F.missingIngredients(m.ingredients, data.stock, []);
+        return { meal:m, total:all.length, missing, available:all.length-missing.length };
+      }).filter(x => x.total > 0 && x.available > 0)
+      .sort((a,b) => b.available/b.total-a.available/a.total || b.available-a.available).slice(0,5);
+    return `<section class="card"><h2>Maaltijdsuggesties uit voorraad</h2><p class="muted">Eerder ingevoerde maaltijden, op basis van aanwezige productnamen. Controleer zelf hoeveelheden.</p>${candidates.map(x => `<div class="list-item"><div class="item-main"><strong>${esc(x.meal.title)}</strong><small>${x.available} van ${x.total} ingrediënten aanwezig</small><small>${x.missing.length ? 'Nog nodig: '+esc(x.missing.join(', ')) : 'Alle productnamen aanwezig'}</small></div><button class="secondary" data-meal-suggest="${esc(x.meal.id)}">Inplannen</button></div>`).join('') || '<p class="muted">Nog geen passende maaltijden met ingevulde ingrediënten.</p>'}</section>`;
+  }
+
   function mealLinkHTML() {
     const avail = F.sortFilter(list(), {}, today());
     const linked = (data.meals || []).filter(m => m.freezerId);
@@ -9110,7 +9135,7 @@ document.addEventListener('click', event => {
     const view = document.querySelector('#view');
     if (!view || document.querySelector('#fzPanel, #fzMeals')) return;
     if (current === 'stock') view.insertAdjacentHTML('afterbegin', freezerHTML());
-    else if (current === 'meals') view.insertAdjacentHTML('beforeend', mealLinkHTML());
+    else if (current === 'meals') view.insertAdjacentHTML('beforeend', stockMealSuggestions() + mealLinkHTML());
   }
   const prev = render;
   render = function (...a) { const r = prev(...a); inject(); return r; };
