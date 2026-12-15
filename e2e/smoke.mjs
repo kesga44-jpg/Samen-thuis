@@ -9,8 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-let chromium;
-try { ({ chromium } = require('playwright')); } catch { console.error('Playwright niet geïnstalleerd'); process.exit(1); }
+const engine = process.env.E2E_BROWSER || 'chromium';
+if (!['chromium', 'webkit'].includes(engine)) throw new Error(`Onbekende browser: ${engine}`);
+let browserType;
+try { browserType = require('playwright')[engine]; } catch { console.error('Playwright niet geïnstalleerd'); process.exit(1); }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -29,7 +31,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 const results = []; let failed = 0;
 const check = (name, ok, detail = '') => { results.push(`${ok ? 'OK  ' : 'FOUT'} ${name}${detail ? ' — ' + detail : ''}`); if (!ok) failed++; };
 
-const browser = await chromium.launch();
+const browser = await browserType.launch();
 for (const width of [375, 768, 1280]) {
   const context = await browser.newContext({ viewport: { width, height: width < 800 ? 800 : 900 } });
   const page = await context.newPage();

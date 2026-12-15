@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   chromium:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -17,13 +21,14 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - run: npm install --no-save --package-lock=false playwright@1.58.2
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: node e2e/smoke.mjs
         env:
+          E2E_BROWSER: ${{ matrix.browser }}
           E2E_SHOTS: browser-qa-output
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: samen-thuis-browser-baseline
+          name: samen-thuis-browser-${{ matrix.browser }}
           path: browser-qa-output/
           retention-days: 7
