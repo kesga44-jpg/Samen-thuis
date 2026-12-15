@@ -52,3 +52,7 @@ test('turning every dashboard section off yields a normalized all-hidden layout'
   const hidden = D.normalize({ visible: Object.fromEntries(ids.map(id => [id, false])) }, ids, defaults);
   assert.equal(Object.values(hidden.visible).every(visible => !visible), true);
 });
+
+test('valid legacy widget IDs retain their saved position when still supported', () => {
+  assert.deepEqual(D.normalize({ order: ['overview', 'agenda'] }, widgets).order, ['overview', 'agenda', 'weather']);
+});
