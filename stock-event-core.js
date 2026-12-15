@@ -81,5 +81,16 @@ function previewReceipt(grocery, stock, quantity) {
   const event=buildEvent('receipt',grocery.id,[{stockId:stock.id,unit:stock.unit,delta:quantity}]);
   return {event,amount:project(baseline,[event])[0].amount};
 }
-return {project,buildEvent,restoreState,appendEvent,mergeStates,previewReceipt};
+function previewMeal(meal, stock, changes) {
+  if(!meal || meal.stockConsumption || !Array.isArray(stock) || !Array.isArray(changes) || !changes.length) throw new Error('Invalid meal');
+  const baseline=stock.map(item=>({id:item.id,unit:item.unit,amount:Number(item.amount)}));
+  const deltas=changes.map(({stockId,quantity})=>{
+    const matches=baseline.filter(item=>item.id===stockId);
+    if(matches.length!==1 || !Number.isFinite(quantity) || quantity<=0) throw new Error('Invalid ingredient');
+    return {stockId,unit:matches[0].unit,delta:-quantity};
+  });
+  const event=buildEvent('meal',meal.id,deltas);
+  return {event,stock:project(baseline,[event])};
+}
+return {project,buildEvent,restoreState,appendEvent,mergeStates,previewReceipt,previewMeal};
 });
