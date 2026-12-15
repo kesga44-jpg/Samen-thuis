@@ -1,3 +1,7 @@
+(function(root,factory){
+  if(typeof module==='object' && module.exports) module.exports=factory();
+  else root.SamenThuisStockEvents=factory();
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 // Pure prototype; not connected to production persistence.
 // Prototype precision: at most six decimal places, integer arithmetic.
@@ -71,4 +75,5 @@ function mergeStates(left,right) {
   }
   return restoreState({...a,events:[...events.values()].sort((x,y)=>x.id.localeCompare(y.id))});
 }
-module.exports={project,buildEvent,restoreState,appendEvent,mergeStates};
+return {project,buildEvent,restoreState,appendEvent,mergeStates};
+});
