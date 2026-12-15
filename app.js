@@ -5960,6 +5960,7 @@ function renderBudget23(){
   return `<article class="light-surface23 goal-card23">
    <header><div><small>SPAARDOEL</small><h3>${esc(g.title)}</h3><p>${esc(g.deadline||'Geen deadline')}</p></div><div><button data-budget23-goal="${i}">Bewerk</button><button class="danger23" data-budget23-delgoal="${i}">×</button></div></header>
    <div class="goal-visual23">${donut23(goalBalance23(g),g.target,g.title)}<div><b>${eur23(goalBalance23(g))} / ${eur23(g.target)}</b><span>Nog nodig ${eur23(st.left)}</span><span>${n23(g.monthly)>0?`${eur23(g.monthly)} per maand`:'Geen maandbedrag'}</span><span class="${st.enough?'ok23':'warn23'}">${st.months===0?'Doel bereikt':st.months?`Verwacht over ${st.months} maanden`:'Geen prognose'}${st.deadline!=null?` · ${st.enough?'op schema':'inleg te laag voor deadline'}`:''}</span></div></div>
+   ${n23(g.target)>0?`<div class="st-saving-progress"><div><span>Gespaard</span><strong>${Math.round(Math.max(0,goalBalance23(g))/n23(g.target)*100)}%</strong></div><progress aria-label="${esc(g.title)}: gespaard" max="${n23(g.target)}" value="${Math.min(n23(g.target),Math.max(0,goalBalance23(g)))}"></progress></div>`:''}
    ${goalDetail23(g)}
    ${projection23(g)}
   </article>`;
