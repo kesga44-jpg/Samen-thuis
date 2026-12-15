@@ -141,7 +141,18 @@ for (const width of [375, 768, 1280]) {
   const routes = await page.evaluate(() => NavCore.allPages().flatMap(p => [NavCore.formatRoute(p), ...(NavCore.HUBS[p]?.subs || []).map(s => NavCore.formatRoute(p, s.key))]));
   for (const route of routes) {
     await page.goto(base + route);
-    await page.waitForTimeout(200);
+    // Wait for actual rendered content rather than assuming a fixed render time.
+    // Keep the assertions below, including diagnostics, even if readiness times out.
+    await page.waitForFunction(() => {
+      const nav = document.querySelector('#stNav');
+      const hub = document.querySelector('#stHub');
+      const active = hub && !hub.hidden ? hub : document.querySelector('#view');
+      return nav?.querySelectorAll('[aria-current="page"]').length === 1 &&
+        !!active && !active.hidden && !!active.innerText.trim();
+    }, null, {timeout: 5000}).catch(error => {
+      if (error.name !== 'TimeoutError') throw error;
+      console.warn('Route readiness timeout:', route);
+    });
     const state = await page.evaluate(() => {
       const nav = document.querySelector('#stNav');
       const view = document.querySelector('#view');
