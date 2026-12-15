@@ -93,7 +93,13 @@ for (const width of [375, 768, 1280]) {
   check(`${width}px: date retained`, await page.locator('.dash18 .dh18 h2[data-today-greeting]').isVisible());
   await page.locator('.dash18 .stats18 button[data-view="planning"]').click(); await page.waitForTimeout(300);
   check(`${width}px: seven agenda day controls`, await page.locator('[data-agenda-jump]').count() === 7);
-  await page.locator('[data-agenda-jump]').first().click();
+  const agendaState = await page.evaluate(() => ({hash:location.hash,title:document.querySelector('#pageTitle')?.textContent,view:document.querySelector('#view')?.innerText.slice(0,400),hub:document.querySelector('#stHub')?.hidden,controls:document.querySelectorAll('[data-agenda-jump]').length}));
+  console.log('Agenda diagnostics',width,JSON.stringify(agendaState),JSON.stringify(errors));
+  if (await page.locator('[data-agenda-jump]').first().isVisible()) {
+    await page.locator('[data-agenda-jump]').first().click();
+  } else {
+    check(`${width}px: agenda day button clickable`,false,JSON.stringify(agendaState));
+  }
   await page.goto(base + '#/today'); await page.waitForTimeout(300);
   await page.locator('.dash18 .stats18 button[data-view="chores"]').click(); await page.waitForTimeout(300);
   check(`${width}px: three household progress panels`, await page.locator('.st-household-person progress').count() === 3);
