@@ -57,7 +57,11 @@
   const baseGo = window.SamenThuisGo;
   let sub = null, subPage = null;       // actieve subpagina hoort bij subPage
   let idx = 0; const trail = {};        // positie in de geschiedenis, om de terugknop echt 'terug' te laten gaan
-  const effectiveSub = () => (subPage === current ? sub : null);
+  const routeSub = () => (subPage === current ? sub : null);
+  // Keep the section URL and back target while showing a real initial page.
+  const defaults = {budget19:'dashboard', voeding:'weekmenu', sportcoach:'profielen', settings:'profiel'};
+  const effectiveSub = () => routeSub() || defaults[current] || null;
+  const backTarget = () => NC.parentOf(current, routeSub() === defaults[current] ? null : routeSub());
   const hashFor = (page, s) => NC.formatRoute(page, s);
   const dateLabel = () => new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
@@ -84,14 +88,14 @@
     apply(route);
   });
   function goBack() {
-    const parent = NC.parentOf(current, effectiveSub());
+    const parent = backTarget();
     if (!parent) return;
     const target = hashFor(parent.page, parent.sub);
     if (idx > 0 && trail[idx - 1] === target) history.back(); else setRoute(parent.page, parent.sub);
   }
   // Rechtstreekse `current = x; render()` van oudere code houdt de URL ook bij.
   function syncUrl() {
-    const hash = hashFor(current, effectiveSub());
+    const hash = hashFor(current, routeSub());
     if (location.hash === hash || (!location.hash && current === 'today')) return;
     idx += 1; trail[idx] = hash; history.pushState({ st: 1, idx }, '', hash);
   }
@@ -101,6 +105,7 @@
     return `<a class="st-tile" href="${esc(href)}"><span class="st-tile-ico">${icon(ico)}</span><span class="st-tile-text"><strong>${esc(title)}</strong>${desc ? `<small>${esc(desc)}</small>` : ''}</span></a>`;
   }
   const pageLabels = {
+    settings: {profiel:'Profiel', huishouden:'Huishouden', account:'Account', synchronisatie:'Synchronisatie', 'back-ups':'Back-ups', voorkeuren:'Voorkeuren', overig:'Overig'},
     voeding: {'weekmenu':'Weekmenu', 'recepten':'Recepten', 'producten':'Producten', 'uitwisselen':'Uitwisselen'},
     budget19: {'inkomstenverdeling':'Verdeling', 'dashboard':'Dashboard', 'transacties':'Transacties', 'budgetten':'Budgetten', 'vaste-lasten':'Vaste lasten', 'spaardoelen':'Spaardoelen', 'beleggen':'Beleggen', 'overzichten':'Overzichten'},
     sportcoach: {'profielen':'Profielen', 'schemas':'Schema’s', 'oefeningen':'Oefeningen', 'planning':'Planning', 'geschiedenis':'Geschiedenis', 'voortgang':'Voortgang'}
@@ -117,17 +122,6 @@
     if (page === 'meer') {
       return `<div class="st-hub">${NC.MORE_GROUPS.map(g => `<section class="st-group"><h2>${esc(g.title)}</h2><div class="st-tiles">${g.tiles.map(([p, i, l, d]) => tile(hashFor(p), i, l, d)).join('')}</div></section>`).join('')}</div>`;
     }
-    const hub = NC.HUBS[page];
-    let overview = "";
-    if (page === "budget19" && typeof calcBudget23 === "function" && typeof eur23 === "function") {
-      try {
-        const c = calcBudget23();
-        const metrics = [["Gezamenlijke afdracht",c.contribution],["Maandbehoefte",c.needed],[c.remainder < 0 ? "Gepland tekort" : "Gepland over",Math.abs(c.remainder)]];
-        overview = `<section class="st-fin-hub-summary card"><p class="eyebrow">Maandplanning · ingestelde bedragen</p><div class="st-fin-hub-metrics">${metrics.map(([label,value])=>`<div><small>${esc(label)}</small><strong>${esc(eur23(value))}</strong></div>`).join("")}</div><a href="${hashFor(page,"dashboard")}">Bekijk financieel dashboard</a><p class="muted">Dit is een begroting, geen actueel banksaldo.</p></section>`;
-      } catch (_) { /* Keep navigation available if budget data is unavailable. */ }
-    }
-    if (pageLabels[page]) return pageButtons(page,null) + overview;
-    return `<div class="st-hub">${overview}<section class="st-group"><div class="st-tiles">${hub.subs.map(s => tile(hashFor(page, s.key), s.icon, s.label, s.desc)).join('')}</div></section></div>`;
   }
 
   /* ---------- Subpagina's: een deel van de bestaande pagina tonen ---------- */
@@ -151,6 +145,7 @@
     const page = current, s = effectiveSub(), hub = NC.HUBS[page], def = hub && NC.subOf(page, s);
     if (!def) return;
     const keep = match(view, def.parts);
+    if(page==="budget19" && ["dashboard","vaste-lasten"].includes(s)) view.querySelectorAll("[data-household-panel]").forEach(el=>keep.add(el));
     (hub.always || []).forEach(sel => view.querySelectorAll(sel).forEach(el => keep.add(el)));
     const hide = el => el.classList.add('st-hidden');
     if (def.catchAll) {
@@ -202,6 +197,28 @@
     if (!hub) { hub = document.createElement('div'); hub.id = 'stHub'; const v = $('#view'); v.parentNode.insertBefore(hub, v); }
     return hub;
   }
+  function fitTitle() {
+    const title = $('#pageTitle');
+    if (!title || !title.clientWidth) return;
+    const bar = title.closest('.topbar');
+    bar.classList.remove('st-wide-title');
+    title.style.removeProperty('font-size');
+    const min = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    let size = parseFloat(getComputedStyle(title).fontSize);
+    title.style.whiteSpace = 'nowrap';
+    while (title.scrollWidth > title.clientWidth + 1 && size > min) {
+      size = Math.max(min, size - 1);
+      title.style.fontSize = size + 'px';
+    }
+    title.style.removeProperty('white-space');
+    // Give long compound words their own row before allowing an emergency break.
+    title.style.overflowWrap = 'normal';
+    if (title.scrollWidth > title.clientWidth + 1) bar.classList.add('st-wide-title');
+    title.style.removeProperty('overflow-wrap');
+  }
+  if (window.ResizeObserver) new ResizeObserver(fitTitle).observe($('#pageTitle'));
+  document.fonts?.ready.then(fitTitle);
+
   function paintChrome() {
     const page = current, s = effectiveSub(), section = NC.sectionOf(page);
     if (!section) return;
@@ -213,7 +230,7 @@
       if (eyebrow) eyebrow.textContent = NC.categoryOf(page, s);
     }
     document.title = `${title ? title.textContent : 'Samen Thuis'} · Samen Thuis`;
-    const parent = NC.parentOf(page, s), back = $('#stBack');
+    const parent = backTarget(), back = $('#stBack');
     if (back) back.hidden = !parent, back.setAttribute('aria-label', parent ? `Terug naar ${NC.titleOf(parent.page, parent.sub) || 'Meer'}` : 'Terug');
     const add = $('#addBtn');
     if (add) { let can = false; try { can = !hubMode && !s && typeof formConfig === 'function' && !!formConfig(page); } catch (_) {} add.style.display = can ? '' : 'none'; }
@@ -231,6 +248,7 @@
       bar.dataset.markup = markup;
     }
     bar.hidden = !bar.innerHTML;
+    fitTitle();
     paintNav();
   }
 

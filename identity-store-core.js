@@ -280,7 +280,7 @@
   // Afgeleid uit de onderdelen die de app zelf leest en schrijft. Apparaatvelden en meta worden apart behandeld
   // (nooit overgenomen). Een back-up met een ander onderdeel wordt in een account in zijn geheel geweigerd.
   const ACCOUNT_SECTIONS = Object.freeze([
-    'planning', 'calendars', 'excludedCalendars', 'meals', 'groceries', 'freezer', 'chores', 'stock', 'ideas', 'home',
+    'planning', 'calendars', 'excludedCalendars', 'meals', 'groceries', 'freezer', 'chores', 'stock', 'ideas', 'home', 'householdFlow',
     'tripFolders', 'tripSections', 'trips', 'tasks', 'dailyAnswers',
     'budget', 'budget19', 'budget219', 'budgetV22', 'budgetV23', 'fuelEntries', 'cars',
     'nutrition', 'challengeDataV26',

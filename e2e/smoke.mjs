@@ -60,7 +60,7 @@ for (const width of [375, 768, 1280]) {
 
   await page.goto(base + '#/voeding', { waitUntil: 'load' });
   await page.waitForTimeout(500);
-  const tiles = await page.locator('#stHub .st-tile').count();
+  const tiles = await page.locator('#stCrumbs .st-page-links a').count();
   check(`${width}px: Voeding-hub toont 4 subpagina's`, tiles === 4, String(tiles));
 
   await page.goto(base + '#/voeding/producten'); await page.waitForTimeout(400);
@@ -201,7 +201,7 @@ for (const width of [375, 768, 1280]) {
       await page.locator('#view > .st-module-nav:first-child, #view .auto24 > .auto-tabs24:first-child').count() === 1);
   }
   await page.goto(base+'#/voeding');
-  await page.locator('#stHub a[href="#/voeding/producten"]').click();
+  await page.locator('#stCrumbs a[href="#/voeding/producten"]').click();
   await page.locator('#stCrumbs a[href="#/voeding/producten"][aria-current="page"]').waitFor();
   check(`${width}px: productknop opent de juiste subpagina`, page.url().endsWith('#/voeding/producten'));
   await page.goto(base+'#/imports243');
@@ -233,9 +233,26 @@ for (const width of [375, 768, 1280]) {
       const rect = nav.getBoundingClientRect();
       return { nav: nav.querySelectorAll('a').length, selected: nav.querySelectorAll('[aria-current="page"]').length, content: !!active && !active.hidden && !!active.innerText.trim(), left: rect.left, top: rect.top, width: rect.width, height: rect.height, overflow: document.documentElement.scrollWidth - innerWidth };
     });
+    if (['#/budget19','#/voeding','#/sportcoach','#/settings'].includes(route)) {
+      check(`${width}px: ${route} opent een actieve pagina`,
+        await page.locator('#stCrumbs .st-page-links [aria-current="page"]').isVisible() &&
+        await page.locator('#view').isVisible() && !!(await page.locator('#view').innerText()).trim());
+    }
     check(`${width}px: route ${route} toont inhoud en navigatie`, state.nav === 5 && state.selected === 1 && state.content, JSON.stringify(state));
     check(`${width}px: route ${route} navigatiepositie`, width < 768 ? state.top > 0 && state.width >= width - 2 : state.left <= 1 && state.top <= 1 && state.height >= 790 && state.width < width / 2);
     check(`${width}px: route ${route} geen documentoverflow`, state.overflow <= 1, String(state.overflow));
+    check(`${width}px: titel past op ${route}`, await page.locator('#pageTitle').evaluate(el =>
+      el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).overflowY === "visible" && el.getBoundingClientRect().bottom <= el.closest(".topbar").getBoundingClientRect().bottom + 1));
+    if (width === 375 && route === '#/planning') {
+      check('Dag en datum blijven leesbaar', await page.locator('.st-agenda-day-heading .day-name, .st-agenda-day-heading .day-date').evaluateAll(nodes =>
+        nodes.length >= 14 && nodes.every(el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 2)));
+    }
+    if (width === 375 && route === '#/home') {
+      check('Onderhoud heeft ruimte boven de actieknoppen', await page.locator('[data-home-chore]').first().evaluate(button => {
+        const label = button.closest('.list-item').querySelector('.item-main');
+        return label.clientWidth > 240 && label.getBoundingClientRect().bottom <= button.getBoundingClientRect().top;
+      }));
+    }
     if (shots && ['#/planning','#/chores','#/meals','#/groceries','#/budget19/dashboard','#/challenges','#/trips','#/settings/profiel','#/auto24','#/sportcoach','#/weather'].includes(route)) await page.screenshot({path:path.join(shots, route.slice(2).replaceAll('/','-')+'-'+width+'.png')});
   }
   check(`${width}px: geen JS-fouten tijdens alle routes`, errors.length === 0, errors.slice(0,5).join(' | '));
@@ -296,7 +313,7 @@ for (const width of [375, 768, 1280]) {
   await page.waitForTimeout(800);
   check('offline: app laadt uit de service-worker-cache', await page.locator('#view').count() === 1 && (await page.title()).includes('Samen Thuis'));
   await page.goto(base + '#/voeding').catch(() => {}); await page.waitForTimeout(400);
-  check('offline: Voeding werkt zonder netwerk', await page.locator('#stHub .st-tile').count() === 4);
+  check('offline: Voeding werkt zonder netwerk', await page.locator('#stCrumbs .st-page-links a').count() === 4);
   await context.close();
 }
 await browser.close(); server.close();
