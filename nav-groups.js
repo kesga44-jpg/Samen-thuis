@@ -168,10 +168,15 @@
   }
   function paintNav() {
     const cur = NC.sectionOf(current);
-    ensureNav().innerHTML = NC.SECTIONS.map(s => {
+    const nav = ensureNav();
+    const html = NC.SECTIONS.map(s => {
       const on = cur && cur.key === s.key;
       return `<a href="${hashFor(s.pages[0][0])}" data-st-section="${s.key}" class="${on ? 'active' : ''}" ${on ? 'aria-current="page"' : ''}>${icon(s.icon)}<span>${esc(s.label)}</span></a>`;
     }).join('');
+    if (nav.dataset.stRendered !== html) {
+      nav.innerHTML = html;
+      nav.dataset.stRendered = html;
+    }
   }
   function ensureBar() {
     let bar = $('#stCrumbs');
