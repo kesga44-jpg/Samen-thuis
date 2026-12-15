@@ -20,10 +20,11 @@
 
   // Blokken op de pagina 'Meer'. Alleen pagina's die niet al in de onderbalk staan, zodat niets dubbel wordt aangeboden.
   const MORE_GROUPS = [
-    { title: 'Plannen', tiles: [['planning', 'calendar', 'Agenda', 'Afspraken en agenda’s'], ['tasks', 'check', 'Taken', 'Wat moet er gebeuren'], ['ideas', 'heart', 'Date ideeën', 'Samen leuke dingen doen'], ['trips', 'plane', 'Reizen', 'Reismappen en boekingen']] },
-    { title: 'Huishouden', tiles: [['meals', 'utensils', 'Weekmenu', 'Wat eten we'], ['voeding', 'book', 'Voeding', 'Voedingsplanning en productinformatie'], ['groceries', 'cart', 'Boodschappen', 'Lijst en prijsreferentie'], ['offers', 'tag', 'Aanbiedingen', 'Actuele supermarktprijzen'], ['stock', 'box', 'Voorraad & vriezer', 'Wat is er in huis'], ['chores', 'repeat', 'Routines', 'Huishoudtaken en herhalingen'], ['home', 'house', 'Woning', 'Onderhoud en woninginfo']] },
+    { title: 'Planning & huishouden', tiles: [['planning', 'calendar', 'Agenda', 'Afspraken en agenda’s'], ['tasks', 'check', 'Taken', 'Wat moet er gebeuren'], ['chores', 'repeat', 'Routines', 'Huishoudtaken en herhalingen'], ['home', 'house', 'Woning', 'Onderhoud en woninginfo']] },
+    { title: 'Voeding & boodschappen', tiles: [['meals', 'utensils', 'Weekmenu', 'Wat eten we'], ['voeding', 'book', 'Voeding', 'Voedingsplanning en productinformatie'], ['groceries', 'cart', 'Boodschappen', 'Lijst en prijsreferentie'], ['offers', 'tag', 'Aanbiedingen', 'Actuele supermarktprijzen'], ['stock', 'box', 'Voorraad & vriezer', 'Wat is er in huis']] },
+    { title: 'Samen & vrije tijd', tiles: [['ideas', 'heart', 'Date ideeën', 'Samen leuke dingen doen'], ['programs', 'tv', "Programma's", 'Series, films en uitjes'], ['trips', 'plane', 'Reizen', 'Reismappen en boekingen']] },
     { title: 'Sport & gezondheid', tiles: [['sportcoach', 'dumbbell', 'Sport & Training', 'Trainingsschema’s en voortgang']] },
-    { title: 'Overig', tiles: [['programs', 'tv', "Programma's", 'Series, films en uitjes'], ['imports243', 'upload', 'Importeren', 'Gegevens inlezen'], ['extra19', 'sparkles', 'Extra', 'Handige snelkoppelingen'], ['settings', 'gear', 'Instellingen', 'Profiel, sync en back-ups']] }
+    { title: 'Beheer & instellingen', tiles: [['imports243', 'upload', 'Importeren', 'Gegevens inlezen'], ['extra19', 'sparkles', 'Extra', 'Handige snelkoppelingen'], ['settings', 'gear', 'Instellingen', 'Profiel, sync en back-ups']] }
   ];
 
   // Opsplitsing van lange pagina's. Elke subpagina toont een deel van de bestaande pagina;
@@ -56,13 +57,13 @@
       title: 'Financiën',
       subs: [
         { key: 'inkomstenverdeling', icon: 'users', label: 'Inkomstenverdeling', desc: 'Inkomens bevestigen, percentage en maandverdeling', parts: [['.fin-pane[data-fin-pane="verdeling"]']] },
-        { key: 'dashboard', icon: 'chart', label: 'Financieel dashboard', desc: 'Inkomen, verdeling en kerncijfers', parts: [['.budget-title23'], ['.kpis23'], ['.budget-sheet23', 'INKOMEN|MAANDELIJKSE GELDVERDELING']], catchAll: true },
-        { key: 'transacties', icon: 'receipt', label: 'Transacties', desc: 'Inkomsten, uitgaven en verschuivingen boeken', parts: [['.fin-pane[data-fin-pane="transacties"]'], ['.ledger25 > .card-head'], ['.ledger25 > .muted'], ['.ledger-section25', 'Registreren']] },
+        { key: 'dashboard', icon: 'chart', label: 'Financieel dashboard', desc: 'Begroting: geplande inkomsten, lasten en resterend bedrag', parts: [['.budget-title23'], ['.kpis23'], ['.budget-sheet23', 'INKOMEN|MAANDELIJKSE GELDVERDELING']], catchAll: true },
+        { key: 'transacties', icon: 'receipt', label: 'Transacties', desc: 'Werkelijke inkomsten, uitgaven en verschuivingen registreren', parts: [['.fin-pane[data-fin-pane="transacties"]'], ['.ledger25 > .card-head'], ['.ledger25 > .muted'], ['.ledger-section25', 'Registreren']] },
         { key: 'budgetten', icon: 'pie', label: 'Budgetten', desc: 'Huisbudget en potjessaldi', parts: [['.fin-pane[data-fin-pane="potjes"]'], ['.budget-sheet23', 'HUISBUDGET'], ['.ledger-section25', 'Potjes']] },
         { key: 'vaste-lasten', icon: 'repeat', label: 'Vaste lasten', desc: 'Vaste lasten en maandplanning', parts: [['.fin-pane[data-fin-pane="vastelasten"]'], ['.budget-sheet23', 'VASTE LASTEN'], ['.ledger-section25', 'Maandplanning']] },
         { key: 'spaardoelen', icon: 'piggy', label: 'Spaardoelen', desc: 'Doelen, prognose en slim sparen', parts: [['.budget-sheet23', 'SPAARDOELEN|SLIM SPAREN|SPAARGELD PER DOEL']] },
         { key: 'beleggen', icon: 'chart', label: 'Beleggen en vermogen', desc: 'Gepland, gereserveerd en daadwerkelijk ingelegd', parts: [['.fin-pane[data-fin-pane="beleggen"]']] },
-        { key: 'overzichten', icon: 'list', label: 'Financiële overzichten', desc: 'Kerncijfers en maandoverzichten', parts: [['.ledger-kpis25'], ['.ledger-plan25'], ['.ledger-section25', '^(Inkomsten|Uitgaven|Verschuivingen) van'], ['.ledger25 > .small-note']] }
+        { key: 'overzichten', icon: 'list', label: 'Financiële overzichten', desc: 'Geboekte bedragen en maandresultaten bekijken', parts: [['.ledger-kpis25'], ['.ledger-plan25'], ['.ledger-section25', '^(Inkomsten|Uitgaven|Verschuivingen) van'], ['.ledger25 > .small-note']] }
       ]
     },
     sportcoach: {

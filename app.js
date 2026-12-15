@@ -734,6 +734,23 @@ function render() {
 })();
 
 const empty = message => `<div class="empty">${esc(message)}</div>`;
+function saveLinkedAgenda({sourceField,sourceId,title,date,confirmation=''}) {
+  if (!['tripItemId','billAgendaKey'].includes(sourceField) || !sourceId) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) { toast('Kies een geldige datum'); return; }
+  const calendars = data.calendars.filter(c => c.person === 'Samen');
+  if (!calendars.length) { toast('Maak eerst een gezamenlijke agenda aan'); return; }
+  const existing = data.planning.find(p => p[sourceField] === sourceId);
+  const preferred = Math.max(0,calendars.findIndex(c=>c.id===existing?.calendarId))+1;
+  const raw = prompt('Kies gezamenlijke agenda:\n'+calendars.map((c,i)=>(i+1)+'. '+c.name).join('\n'),String(preferred));
+  if (raw === null) return;
+  const calendar = calendars[Number(raw)-1];
+  if (!calendar) { toast('Kies een geldige agenda'); return; }
+  if (!confirm((existing?'Werk agenda-item bij: ':'Voeg toe aan agenda: ')+title+' · '+date+'? '+confirmation)) return;
+  const entry = {id:existing?.id || id(),title,date,time:existing?.time || '',endTime:existing?.endTime || '',person:'Samen',personSource:'manual',calendarId:calendar.id,[sourceField]:sourceId};
+  if (existing) Object.assign(existing,entry); else data.planning.push(entry);
+  save(); render(); toast('Agenda bijgewerkt');
+}
+
 function calendarById(calendarId) {
   const active = data.calendars.find(calendar => calendar.id === calendarId);
   if (active) return active;
@@ -847,18 +864,25 @@ function todayGreeting() {
   return name ? greeting + ', ' + name : greeting;
 }
 
-function renderToday() {
-  const todayChores = occurrencesForDate(todayISO());
-  const pending = todayChores.filter(({ chore }) => !isChoreDone(chore, todayISO()));
+function dashboardSnapshot(date = todayISO()) {
+  const todayChores = occurrencesForDate(date);
+  const pending = todayChores.filter(({chore}) => !isChoreDone(chore,date));
   const low = data.stock.filter(item => Number(item.amount) <= Number(item.min));
   const unbought = data.groceries.filter(item => !item.done);
-  const meal = data.meals.find(item => item.date === todayISO() && item.type === 'Avondeten');
-  const todayPlanning = data.planning.filter(item => item.date === todayISO() && calendarById(item.calendarId).visible !== false);
+  const meal = data.meals.find(item => item.date === date && item.type === 'Avondeten');
+  const visiblePlanning = data.planning.filter(item => calendarById(item.calendarId).visible !== false);
+  const todayPlanning = visiblePlanning.filter(item => item.date === date);
+  const upcoming = visiblePlanning.filter(item => item.date >= date).sort(sortPlanning);
+  return {todayChores,pending,low,unbought,meal,todayPlanning,upcoming};
+}
+
+function renderToday() {
+  const {todayChores,pending,low,unbought,meal,todayPlanning,upcoming} = dashboardSnapshot();
   return `<section class="card welcome st-today-welcome"><div><p class="eyebrow welcome-eyebrow">JULLIE DAG</p><h2 data-today-greeting>${esc(todayGreeting())}</h2><p class="st-today-date">${fmtDate(todayISO(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><p>${meal ? `Vanavond staat <strong>${esc(meal.title)}</strong> op het menu.` : 'Plan samen wat er vanavond op tafel komt.'}</p></div><div class="st-day-progress"><div><span>Huishoudtaken afgerond</span><strong>${todayChores.length - pending.length} / ${todayChores.length}</strong></div><progress aria-label="Huishoudtaken afgerond" max="${Math.max(1, todayChores.length)}" value="${todayChores.length - pending.length}"></progress></div></section>
     <div class="stat-row st-today-stats" data-widget18="todayStats">${[['chores','Huishoudtaken',pending.length,'Open vandaag'],['groceries','Boodschappen',unbought.length,'Op de lijst'],['stock','Voorraad',low.length,'Bijna op'],['planning','Agenda',todayPlanning.length,'Vandaag']].map(([page,label,count,detail]) => `<button type="button" class="stat st-metric" data-view="${page}"><span>${label}</span><strong>${count}</strong><small>${detail} <span aria-hidden="true">→</span></small></button>`).join('')}</div>
     <div class="grid two st-today-priorities" data-dashboard-group>
       <section class="card" data-widget18="todayChores"><div class="card-head"><h2>Vandaag in huis</h2><button class="text-btn" data-view="chores">Hele week</button></div><div class="list">${todayChores.length ? todayChores.map(({ chore }) => choreOccurrenceRow(chore, todayISO())).join('') : empty('Vandaag geen huishoudtaken')}</div></section>
-      <section class="card" data-widget18="todayAgenda"><div class="card-head"><h2>Op de agenda</h2><button class="text-btn" data-view="planning">Week bekijken</button></div><div class="list">${data.planning.filter(item => item.date >= todayISO() && calendarById(item.calendarId).visible !== false).sort(sortPlanning).slice(0, 5).map(item => basicRow(item.title, `${fmtDate(item.date)} · ${item.time || 'Hele dag'}`, calendarById(item.calendarId).name)).join('') || empty('Nog niets gepland')}</div></section>
+      <section class="card" data-widget18="todayAgenda"><div class="card-head"><h2>Op de agenda</h2><button class="text-btn" data-view="planning">Week bekijken</button></div><div class="list">${upcoming.slice(0, 5).map(item => basicRow(item.title, `${fmtDate(item.date)} · ${item.time || 'Hele dag'}`, calendarById(item.calendarId).name)).join('') || empty('Nog niets gepland')}</div></section>
       <section class="card" data-widget18="todayGroceries"><div class="card-head"><h2>Boodschappen</h2><button class="text-btn" data-view="groceries">Open lijst</button></div><div class="list">${unbought.slice(0, 5).map(groceryRow).join('') || empty('De lijst is leeg')}</div></section>
       <section class="card" data-widget18="lowStock"><div class="card-head"><h2>Bijna op</h2><button class="text-btn" data-view="stock">Voorraad bekijken</button></div><div class="list">${low.slice(0, 5).map(item => basicRow(item.title, `${item.amount} ${esc(item.unit)} in huis`, 'Aanvullen', 'red')).join('') || empty('Voorraad is op peil')}</div></section>
     </div>
@@ -877,7 +901,7 @@ function renderWeekControls(start, type) {
 
 function renderPlanning() {
   const days = weekDates(agendaWeekStart);
-  return `<div class="calendar-toolbar st-planning-toolbar">
+  return planningModuleNav('planning') + `<div class="calendar-toolbar st-planning-toolbar">
       ${renderWeekControls(agendaWeekStart, 'agenda')}
       <div class="calendar-filters" aria-label="Agenda's tonen">${data.calendars.map(calendar => `<button class="calendar-filter ${calendar.visible !== false ? 'active' : ''}" data-calendar-toggle="${calendar.id}"><i style="background:${esc(calendar.color)}"></i>${esc(calendar.name)}</button>`).join('')}</div>
     </div>
@@ -898,14 +922,24 @@ function renderMeals() {
   const start = startOfWeek(todayISO());
   const days = weekDates(start);
   const dinner = data.meals.filter(item=>item.date===todayISO() && item.type==='Avondeten');
-  return `<section class="card st-meal-today"><p class="eyebrow">Vandaag op het menu</p><h2>${dinner.length?dinner.map(item=>esc(item.title)).join(' · '):'Nog geen avondeten gepland'}</h2><p class="muted">${fmtDate(todayISO(),{weekday:'long',day:'numeric',month:'long'})}</p><div class="button-row"><button class="secondary" data-open-add>Maaltijd toevoegen</button><button class="secondary" data-view="groceries">Boodschappenlijst</button></div></section><section class="card st-food-summary"><div><p class="eyebrow">Weekmenu</p><h2>${days.filter(day=>data.meals.some(item=>item.date===day && item.type==='Avondeten')).length} van 7 avonden gepland</h2><p>${fmtDate(start)} – ${fmtDate(days[6])}</p></div><progress aria-label="Avondmaaltijden gepland" max="7" value="${days.filter(day=>data.meals.some(item=>item.date===day && item.type==='Avondeten')).length}"></progress></section><div class="week st-meal-week">${days.map(day => `<section class="day ${day === todayISO() ? 'today' : ''}"><div class="day-name">${fmtDate(day, { weekday: 'long' })}</div><div class="day-date">${parseDate(day).getDate()}</div>${data.meals.filter(item => item.date === day).map(item => `<div class="meal"><small>${esc(item.type)}</small><strong>${esc(item.title)}</strong><button class="delete" data-delete="meals:${item.id}" aria-label="Verwijderen">×</button></div>`).join('') || '<p class="day-empty">Nog open</p>'}</section>`).join('')}</div>
+  return foodModuleNav('meals') + `<section class="card st-meal-today"><p class="eyebrow">Vandaag op het menu</p><h2>${dinner.length?dinner.map(item=>esc(item.title)).join(' · '):'Nog geen avondeten gepland'}</h2><p class="muted">${fmtDate(todayISO(),{weekday:'long',day:'numeric',month:'long'})}</p><div class="button-row"><button class="secondary" data-open-add>Maaltijd toevoegen</button><button class="secondary" data-view="groceries">Boodschappenlijst</button></div></section><section class="card st-food-summary"><div><p class="eyebrow">Weekmenu</p><h2>${days.filter(day=>data.meals.some(item=>item.date===day && item.type==='Avondeten')).length} van 7 avonden gepland</h2><p>${fmtDate(start)} – ${fmtDate(days[6])}</p></div><progress aria-label="Avondmaaltijden gepland" max="7" value="${days.filter(day=>data.meals.some(item=>item.date===day && item.type==='Avondeten')).length}"></progress></section><div class="week st-meal-week">${days.map(day => `<section class="day ${day === todayISO() ? 'today' : ''}"><div class="day-name">${fmtDate(day, { weekday: 'long' })}</div><div class="day-date">${parseDate(day).getDate()}</div>${data.meals.filter(item => item.date === day).map(item => `<div class="meal"><small>${esc(item.type)}</small><strong>${esc(item.title)}</strong>${!item.freezerId && item.date<=todayISO() ? (item.stockConsumption ? '<small>Voorraad verwerkt</small>' : `<button class="secondary" data-meal-consume="${esc(item.id)}">Voorraad afboeken</button>`) : ''}<button class="delete" data-delete="meals:${item.id}" aria-label="Verwijderen">×</button></div>`).join('') || '<p class="day-empty">Nog open</p>'}</section>`).join('')}</div>
     <details class="card import-card st-meal-import"><summary>Osta-schema importeren</summary><div><p class="eyebrow">Osta</p><h2>Schema snel overnemen</h2><p>Plak het schema uit Osta. Regels zoals <strong>Maandag: Pasta</strong> vullen het weekmenu. Een blok met <strong># Grocery List</strong> gaat direct naar Boodschappen.</p></div><textarea id="ostaImportText" placeholder="Maandag: curry\nDinsdag: risotto\n\n# Grocery List\n250 g spinazie"></textarea><div class="button-row"><button class="primary" data-import-osta>Osta importeren</button><button class="secondary" data-pick-file="ostaImportFile">Bestand kiezen</button></div></details>`;
+}
+
+function moduleNav(active, pages, label) {
+  return '<nav class="card button-row st-module-nav" aria-label="'+esc(label)+'">'+pages.map(([page,title])=>'<button type="button" class="'+(page===active?'primary':'secondary')+'" data-view="'+page+'"'+(page===active?' aria-current="page"':'')+'>'+esc(title)+'</button>').join('')+'</nav>';
+}
+function foodModuleNav(active) {
+  return moduleNav(active,[['groceries','Boodschappen'],['offers','Aanbiedingen'],['stock','Voorraad'],['meals','Weekmenu']],'Voeding en boodschappen');
+}
+function planningModuleNav(active) {
+  return moduleNav(active,[['planning','Agenda'],['tasks','Taken'],['chores','Huishouden'],['home','Woning']],'Planning en werkzaamheden');
 }
 
 function renderGroceries() {
   const groups = groupBy(data.groceries, item => item.category || 'Overig');
   const categories = [...new Set([...GROCERY_CATEGORIES, ...Object.keys(groups)])].sort((a,b)=>Number((groups[b]||[]).some(item=>!item.done))-Number((groups[a]||[]).some(item=>!item.done)));
-  return `<section class="card st-food-summary"><div><p class="eyebrow">Boodschappenlijst</p><h2>${data.groceries.length&&data.groceries.every(item=>item.done)?'Alles gekocht':data.groceries.filter(item=>!item.done).length+' producten open'}</h2><p>${data.groceries.filter(item=>item.done).length} van ${data.groceries.length} gekocht</p></div><progress aria-label="Boodschappen gekocht" max="${Math.max(1,data.groceries.length)}" value="${data.groceries.filter(item=>item.done).length}"></progress></section><details class="card import-card st-grocery-import grocery-import"><summary>Boodschappen importeren</summary><div><p class="eyebrow">Lijst verdelen</p><h2>Plakken of uploaden</h2><p>Hoeveelheden blijven staan. De app deelt producten automatisch in; regels met ✓ worden als gekocht gemarkeerd.</p></div><textarea id="groceryImportText" placeholder="250 g spinazie\n1 teentje knoflook\n✓ Zout"></textarea><div class="button-row"><button class="primary" data-import-groceries>Verdelen over categorieën</button><button class="secondary" data-pick-file="groceryImportFile">TXT, CSV of JSON kiezen</button></div></details>
+  return foodModuleNav('groceries') + `<section class="card st-food-summary"><div><p class="eyebrow">Boodschappenlijst</p><button class="secondary" data-grocery-ledger>Kassabon boeken</button><h2>${data.groceries.length&&data.groceries.every(item=>item.done)?'Alles gekocht':data.groceries.filter(item=>!item.done).length+' producten open'}</h2><p>${data.groceries.filter(item=>item.done).length} van ${data.groceries.length} gekocht</p></div><progress aria-label="Boodschappen gekocht" max="${Math.max(1,data.groceries.length)}" value="${data.groceries.filter(item=>item.done).length}"></progress></section><details class="card import-card st-grocery-import grocery-import"><summary>Boodschappen importeren</summary><div><p class="eyebrow">Lijst verdelen</p><h2>Plakken of uploaden</h2><p>Hoeveelheden blijven staan. De app deelt producten automatisch in; regels met ✓ worden als gekocht gemarkeerd.</p></div><textarea id="groceryImportText" placeholder="250 g spinazie\n1 teentje knoflook\n✓ Zout"></textarea><div class="button-row"><button class="primary" data-import-groceries>Verdelen over categorieën</button><button class="secondary" data-pick-file="groceryImportFile">TXT, CSV of JSON kiezen</button></div></details>
     <div class="grid three grocery-groups">${categories.map(category => {
       const items = groups[category] || [];
       if (!items.length) return '';
@@ -968,7 +1002,7 @@ function renderChores() {
   const occurrences = days.flatMap(date => occurrencesForDate(date));
   const completed = occurrences.filter(({ chore, date }) => isChoreDone(chore, date)).length;
   const percentage = occurrences.length ? Math.round(completed / occurrences.length * 100) : 0;
-  return `<section class="household-board st-routines-board">
+  return planningModuleNav('chores') + `<section class="household-board st-routines-board">
       <div class="household-board-head"><div><p class="eyebrow">Hele weekschema</p><h2>Alle huishoudactiviteiten</h2><p>${completed} van ${occurrences.length} activiteiten afgerond</p></div>${renderWeekControls(householdWeekStart, 'household')}</div>
       <div class="progress" role="progressbar" aria-label="Afgeronde huishoudactiviteiten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percentage}"><span style="width:${percentage}%"></span></div>
       <div class="st-household-summary">${['Kees','Daphne','Samen'].map(person=>{const assigned=occurrences.filter(({chore})=>chore.person===person);const done=assigned.filter(({chore,date})=>isChoreDone(chore,date)).length;return `<div class="st-household-person"><span>${esc(householdPersonName(person))}</span><strong>${assigned.length-done} <small>open</small></strong><progress aria-label="Afgerond: ${esc(householdPersonName(person))}" max="${Math.max(1,assigned.length)}" value="${done}"></progress><small>${done} van ${assigned.length} afgerond</small></div>`;}).join('')}</div>
@@ -989,28 +1023,47 @@ function choreTemplateRow(chore) {
 
 function renderStock() {
   const sorted = [...data.stock].sort((a, b) => Number(Number(b.amount) <= Number(b.min)) - Number(Number(a.amount) <= Number(a.min)));
-  return `<section class="card st-food-summary"><div><p class="eyebrow">Voorraad</p><h2>${sorted.filter(item=>Number(item.amount)<=Number(item.min)).length} producten aanvullen</h2><p>${sorted.length} producten geregistreerd</p></div></section><div class="grid three st-stock-grid">${sorted.map(item => {
+  return foodModuleNav('stock') + `<section class="card st-food-summary"><div><p class="eyebrow">Voorraad</p><h2>${sorted.filter(item=>Number(item.amount)<=Number(item.min)).length} producten aanvullen</h2><p>${sorted.length} producten geregistreerd</p></div></section><div class="grid three st-stock-grid">${sorted.map(item => {
     const low = Number(item.amount) <= Number(item.min);
-    return `<section class="card st-stock-item"><div class="card-head"><span class="tag ${low ? 'red' : 'green'}">${low ? 'Aanvullen' : 'Op peil'}</span><button class="delete" data-delete="stock:${item.id}" aria-label="Verwijder ${esc(item.title)}">×</button></div><h2>${esc(item.title)}</h2><p class="muted">${esc(item.category)}</p><div class="stock-controls"><button class="secondary" data-stock="${item.id}:-1" aria-label="Verminder voorraad ${esc(item.title)}">−</button><strong>${item.amount} <small>${esc(item.unit)}</small></strong><button class="secondary" data-stock="${item.id}:1" aria-label="Verhoog voorraad ${esc(item.title)}">＋</button></div><small class="stock-min">Minimum: ${item.min}</small>${Number(item.min)>0?`<progress class="st-stock-level" aria-label="Voorraad ten opzichte van minimum" max="${Number(item.min)}" value="${Math.max(0,Math.min(Number(item.amount)||0,Number(item.min)))}"></progress>`:''}</section>`;
+    return `<section class="card st-stock-item"><div class="card-head"><span class="tag ${low ? 'red' : 'green'}">${low ? 'Aanvullen' : 'Op peil'}</span><button class="delete" data-delete="stock:${item.id}" aria-label="Verwijder ${esc(item.title)}">×</button></div><h2>${esc(item.title)}</h2><p class="muted">${esc(item.category)}</p><div class="stock-controls"><button class="secondary" data-stock="${item.id}:-1" aria-label="Verminder voorraad ${esc(item.title)}">−</button><strong>${item.amount} <small>${esc(item.unit)}</small></strong><button class="secondary" data-stock="${item.id}:1" aria-label="Verhoog voorraad ${esc(item.title)}">＋</button></div><small class="stock-min">Minimum: ${item.min}</small>${low?`<button class="secondary" data-stock-shop="${esc(item.id)}">Op boodschappenlijst</button>`: ''}${Number(item.min)>0?`<progress class="st-stock-level" aria-label="Voorraad ten opzichte van minimum" max="${Number(item.min)}" value="${Math.max(0,Math.min(Number(item.amount)||0,Number(item.min)))}"></progress>`:''}</section>`;
   }).join('') || empty('Voeg producten toe die jullie willen bijhouden')}</div>`;
 }
 
+function activitiesModuleNav(active) {
+  return moduleNav(active,[['ideas','Date-ideeën'],['programs',"Programma’s"],['challenges','Challenges']],'Samen activiteiten');
+}
 function renderIdeas() {
-  return `<section class="card big-choice"><p class="eyebrow">Wat zullen we doen?</p><div id="choice" class="choice">Laat het toeval kiezen</div><button class="primary" data-random>Kies een idee</button></section><h2 class="section-title">Jullie ideeën</h2><div class="idea-grid">${data.ideas.map(item => `<article class="idea"><button class="delete float-delete" data-delete="ideas:${item.id}">×</button><div class="icon">${esc(item.icon || '♡')}</div><span class="tag orange">${esc(item.category)}</span><h3>${esc(item.title)}</h3><p>${esc(item.note)}</p></article>`).join('') || empty('Bewaar hier leuke ideeën voor samen')}</div>`;
+  return activitiesModuleNav('ideas') + `<section class="card big-choice"><p class="eyebrow">Wat zullen we doen?</p><div id="choice" class="choice">Laat het toeval kiezen</div><button class="primary" data-random>Kies een idee</button></section><h2 class="section-title">Jullie ideeën</h2><div class="idea-grid">${data.ideas.map(item => `<article class="idea"><button class="delete float-delete" data-delete="ideas:${item.id}">×</button><div class="icon">${esc(item.icon || '♡')}</div><span class="tag orange">${esc(item.category)}</span><h3>${esc(item.title)}</h3><p>${esc(item.note)}</p></article>`).join('') || empty('Bewaar hier leuke ideeën voor samen')}</div>`;
 }
 
+function linkedHomeChore(item) {
+  return data.chores.find(chore=>chore.homeItemId===item.id);
+}
+function homeInitialTaskDone(item) {
+  const chore=linkedHomeChore(item);
+  return Boolean(chore && chore.due===item.due && isChoreDone(chore,item.due));
+}
 function renderHome() {
   const today=todayISO();
   const limit=new Date(today+'T12:00:00Z');limit.setUTCDate(limit.getUTCDate()+30);
   const dated=data.home.filter(item=>['Onderhoud','Klus'].includes(item.category)&&item.due).sort((a,b)=>a.due.localeCompare(b.due));
-  const overdue=dated.filter(item=>item.due<today);
-  const upcoming=dated.filter(item=>item.due>=today&&item.due<=limit.toISOString().slice(0,10));
+  const overdue=dated.filter(item=>item.due<today&&!homeInitialTaskDone(item));
+  const upcoming=dated.filter(item=>item.due>=today&&item.due<=limit.toISOString().slice(0,10)&&!homeInitialTaskDone(item));
   const attention=[...overdue,...upcoming];
-  return `<section class="card st-home-summary"><h2>Woningoverzicht</h2><div class="st-weather-metrics"><div><small>Datum verstreken</small><strong>${overdue.length}</strong></div><div><small>Komende 30 dagen</small><strong>${upcoming.length}</strong></div><div><small>Garanties</small><strong>${data.home.filter(item=>item.category==='Garantie').length}</strong></div></div><h3>Onderhoud & klussen</h3>${attention.length?attention.map(item=>`<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(fmtDate(item.due))} · ${item.due<today?'Datum verstreken':item.category}</small></div></div>`).join(''):'<p class="muted">Geen gedateerde werkzaamheden binnen deze periode.</p>'}<p class="small-note">Op basis van geregistreerde datums; controleer zelf of werkzaamheden al zijn uitgevoerd.</p></section><div class="grid two st-home-grid">${['Onderhoud', 'Klus', 'Garantie', 'Woninginfo', 'Handleiding'].map(category => {
+  return planningModuleNav('home') + `<section class="card st-home-summary"><h2>Woningoverzicht</h2><div class="st-weather-metrics"><div><small>Datum verstreken</small><strong>${overdue.length}</strong></div><div><small>Komende 30 dagen</small><strong>${upcoming.length}</strong></div><div><small>Garanties</small><strong>${data.home.filter(item=>item.category==='Garantie').length}</strong></div></div><h3>Onderhoud & klussen</h3>${attention.length?attention.map(item=>`<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(fmtDate(item.due))} · ${item.due<today?'Datum verstreken':item.category}</small></div></div>`).join(''):'<p class="muted">Geen gedateerde werkzaamheden binnen deze periode.</p>'}<p class="small-note">Afgeronde gekoppelde starttaken tellen niet mee. Terugkerende werkzaamheden volg je in Routines.</p></section><div class="grid two st-home-grid">${['Onderhoud', 'Klus', 'Garantie', 'Woninginfo', 'Handleiding'].map(category => {
     const items = data.home.filter(item => item.category === category).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
     if (!items.length) return '';
-    return `<section class="card"><div class="card-head"><h2>${category}</h2><span class="tag">${items.length}</span></div><div class="list">${items.map(item => `<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(item.note)}${item.due ? ` · ${fmtDate(item.due)}` : ''}</small></div><button class="delete" data-delete="home:${item.id}">×</button></div>`).join('')}</div></section>`;
+    return `<section class="card"><div class="card-head"><h2>${category}</h2><span class="tag">${items.length}</span></div><div class="list">${items.map(item => `<div class="list-item"><div class="item-main"><strong>${esc(item.title)}</strong><small>${esc(item.note)}${item.due ? ` · ${fmtDate(item.due)}` : ''}</small></div>${['Onderhoud','Klus'].includes(item.category)&&item.due?`<button class="secondary" data-home-chore="${esc(item.id)}">${linkedHomeChore(item)?'Bekijk routine':'Naar routines'}</button>`:''}<button class="delete" data-delete="home:${item.id}">×</button></div>`).join('')}</div></section>`;
   }).join('') || empty('Bewaar onderhoud, garanties en woninginformatie')}</div>`;
+}
+
+function tripSavingsHTML(folder) {
+  const goals = data.budgetV23?.goals || [];
+  const goal = goals.find(g => g.tripFolderId === folder.id);
+  if (!goal) return `<button class="secondary" data-trip-savings="${esc(folder.id)}">Spaardoel koppelen</button>`;
+  const saved = Number(window.SamenThuisSavings?.balance(goal) ?? goal.current) || 0;
+  const target = Number(goal.target) || 0;
+  return `<div class="st-trip-progress"><strong>${esc(goal.title)}</strong><span>€ ${esc(saved.toFixed(2))} van € ${esc(target.toFixed(2))} gespaard</span>${target>0?`<progress aria-label="Spaardoel reis" max="${target}" value="${Math.max(0,Math.min(saved,target))}"></progress>`:''}</div>`;
 }
 
 function renderTrips() {
@@ -1031,7 +1084,7 @@ function renderTrips() {
       const completed = actions.filter(item => item.done).length;
       const period = folder.startDate ? `${fmtDate(folder.startDate, { day: 'numeric', month: 'short', year: 'numeric' })}${folder.endDate ? ` – ${fmtDate(folder.endDate, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` : 'Datum nog niet bepaald';
       return `<section class="card trip-folder"><div class="trip-folder-head"><div><p class="eyebrow">${esc(period)}</p><h2>${esc(folder.name)}</h2>${folder.note ? `<p>${esc(folder.note)}</p>` : ''}</div><button class="delete" data-delete-trip-folder="${folder.id}" aria-label="Reismap ${esc(folder.name)} verwijderen">×</button></div>
-        ${actions.length ? `<div class="st-trip-progress"><span>${completed} van ${actions.length} acties afgerond</span><progress aria-label="Reisvoorbereiding" max="${actions.length}" value="${completed}"></progress></div>` : ''}<div class="trip-subfolder-grid">${sections.map(section => {
+        ${tripSavingsHTML(folder)}${actions.length ? `<div class="st-trip-progress"><span>${completed} van ${actions.length} acties afgerond</span><progress aria-label="Reisvoorbereiding" max="${actions.length}" value="${completed}"></progress></div>` : ''}<div class="trip-subfolder-grid">${sections.map(section => {
           const items = data.trips.filter(item => item.tripSectionId === section.id).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
           return `<section class="trip-subfolder"><div class="trip-subfolder-head"><h3>${esc(section.name)}</h3><button class="delete" data-delete-trip-section="${section.id}" aria-label="Map ${esc(section.name)} verwijderen">×</button></div><div class="list">${items.map(tripItemRow).join('') || '<p class="muted trip-section-empty">Deze map is leeg</p>'}</div><button class="text-btn trip-add-item" data-add-to-trip-section="${section.id}">＋ Onderdeel</button></section>`;
         }).join('') || empty('Maak een map binnen deze reis')}</div>
@@ -1042,7 +1095,7 @@ function renderTrips() {
 
 function tripItemRow(item) {
   const hasDate = Boolean(item.date);
-  return `<div class="list-item ${item.done ? 'is-done' : ''}">${item.checkable ? `<button class="check ${item.done ? 'done' : ''}" data-toggle="trips:${item.id}" aria-label="${item.done ? 'Opnieuw openen' : 'Afronden'}">${item.done ? '✓' : ''}</button>` : ''}<div class="trip-date">${hasDate ? `<strong>${parseDate(item.date).getDate()}</strong><small>${fmtDate(item.date, { month: 'short' })}</small>` : '<strong>–</strong><small>datum</small>'}</div><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong><small>${esc(item.type)}${item.checkable ? ' · Afvinken' : ''}${item.note ? ` · ${esc(item.note)}` : ''}</small></div><button class="delete" data-delete="trips:${item.id}" aria-label="${esc(item.title)} verwijderen">×</button></div>`;
+  return `<div class="list-item ${item.done ? 'is-done' : ''}">${item.checkable ? `<button class="check ${item.done ? 'done' : ''}" data-toggle="trips:${item.id}" aria-label="${item.done ? 'Opnieuw openen' : 'Afronden'}">${item.done ? '✓' : ''}</button>` : ''}<div class="trip-date">${hasDate ? `<strong>${parseDate(item.date).getDate()}</strong><small>${fmtDate(item.date, { month: 'short' })}</small>` : '<strong>–</strong><small>datum</small>'}</div><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong><small>${esc(item.type)}${item.checkable ? ' · Afvinken' : ''}${item.note ? ` · ${esc(item.note)}` : ''}</small></div>${hasDate?`<button class="secondary" data-trip-agenda="${esc(item.id)}">${data.planning.some(p=>p.tripItemId===item.id)?'Agenda bijwerken':'Naar agenda'}</button>`:''}<button class="delete" data-delete="trips:${item.id}" aria-label="${esc(item.title)} verwijderen">×</button></div>`;
 }
 
 function renderSettings() {
@@ -1064,8 +1117,27 @@ function basicRow(title, subtitle, tag, color = '') {
   return `<div class="list-item"><div class="item-main"><strong>${esc(title)}</strong><small>${esc(subtitle)}</small></div>${tag ? `<span class="tag ${color}">${esc(tag)}</span>` : ''}</div>`;
 }
 
+function groceryOfferHint(item) {
+  const key = normalizeProductKey(item.title);
+  if (!key) return '';
+  const today = todayISO();
+  const matches = (data.offers25 || []).filter(o =>
+    o.validFrom && o.validTo && o.validFrom <= today && o.validTo >= today &&
+    sameProductTitle(o.name, item.title));
+  if (!matches.length) return '';
+  return matches.slice(0,3).map(o => {
+    const price = o.price != null && o.price !== '' && Number.isFinite(Number(o.price)) && Number(o.price)>=0 && (!o.currency || o.currency==='EUR')
+      ? new Intl.NumberFormat('nl-NL',{style:'currency',currency:'EUR'}).format(Number(o.price)) : '';
+    const conditions = [o.packaging || o.size,o.promotionText,o.validUntilEstimated?'einddatum geschat':''].filter(Boolean).join(' · ');
+    return `<small class="muted">Aanbieding: ${esc(o.store || 'Winkel')}${price?' · '+esc(price):''}${conditions?' · '+esc(conditions):''} · t/m ${esc(o.validTo)} (eerder opgehaald)</small>`;
+  }).join('');
+}
+
 function groceryRow(item) {
-  return `<div class="list-item"><button class="check ${item.done ? 'done' : ''}" data-toggle="groceries:${item.id}" aria-label="Afvinken">${item.done ? '✓' : ''}</button><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong></div><button class="delete" data-delete="groceries:${item.id}" aria-label="Verwijderen">×</button></div>`;
+  const stockItem = uniqueStockMatch(item.title);
+  const receipt = item.stockReceipt;
+  const receive = item.done && stockItem && !receipt ? `<button class="secondary" data-grocery-receive="${esc(item.id)}">Naar voorraad</button>` : receipt ? '<small class="muted">Voorraad bijgewerkt</small>' : '';
+  return `<div class="list-item"><button class="check ${item.done ? 'done' : ''}" data-toggle="groceries:${item.id}" aria-label="Afvinken">${item.done ? '✓' : ''}</button><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong>${!item.done?groceryOfferHint(item):''}</div><button class="delete" data-delete="groceries:${item.id}" aria-label="Verwijderen">×</button>${receive}</div>`;
 }
 
 function openAdd(preselectedTripFolderId = '', preselectedTripSectionId = '') {
@@ -1230,7 +1302,33 @@ function handleQuestionSubmit(event) {
 }
 
 function normalizeProductKey(title) {
-  return title.toLowerCase().replace(/^✓\s*/, '').replace(/\s+/g, ' ').trim();
+  return String(title ?? '').toLowerCase().replace(/^✓\s*/, '').replace(/\s+/g, ' ').trim();
+}
+
+function sameProductTitle(left, right) {
+  const key = normalizeProductKey(left);
+  return Boolean(key) && key === normalizeProductKey(right);
+}
+
+// Validate the entire batch before changing any stock item.
+function applyStockChanges(changes) {
+  const next = new Map();
+  for (const {stockId,delta} of changes) {
+    const matches = data.stock.filter(item => item.id === stockId);
+    if (matches.length !== 1 || !Number.isFinite(delta)) return false;
+    const item = matches[0];
+    const current = next.has(item) ? next.get(item) : Number(item.amount);
+    const amount = current + delta;
+    if (!Number.isFinite(current) || current < 0 || !Number.isFinite(amount) || amount < 0) return false;
+    next.set(item,amount);
+  }
+  for (const [item,amount] of next) item.amount = amount;
+  return true;
+}
+
+function uniqueStockMatch(title) {
+  const matches = data.stock.filter(item => sameProductTitle(item.title, title));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function categorizeProduct(title) {
@@ -1274,7 +1372,7 @@ function addGroceries(items) {
   let added = 0;
   let updated = 0;
   items.forEach(item => {
-    const existing = data.groceries.find(candidate => normalizeProductKey(candidate.title) === normalizeProductKey(item.title));
+    const existing = data.groceries.find(candidate => sameProductTitle(candidate.title, item.title));
     if (existing) {
       if (item.done && !existing.done) { existing.done = true; updated += 1; }
       if (!existing.category || existing.category === 'Overig') existing.category = item.category;
@@ -1996,11 +2094,94 @@ document.addEventListener('click', event => {
     const [choreId, date] = choreDate.dataset.choreDate.split(':');
     toggleChoreOccurrence(choreId, date); return;
   }
+  const suggest = event.target.closest('[data-meal-suggest]');
+  if (suggest) {
+    const meal = data.meals.find(m => m.id === suggest.dataset.mealSuggest);
+    if (!meal || meal.freezerId || !meal.ingredients) return;
+    const date = prompt('Datum voor ' + meal.title + ' (JJJJ-MM-DD)', todayISO());
+    if (date === null) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < todayISO() || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) { toast('Kies een geldige datum vanaf vandaag'); return; }
+    if (data.meals.some(m => m.date === date && m.type === meal.type && normalizeProductKey(m.title) === normalizeProductKey(meal.title))) { toast('Maaltijd staat al ingepland'); return; }
+    data.meals.push({id:id(),date,title:meal.title,type:meal.type || 'Avondeten',ingredients:meal.ingredients,persons:meal.persons,note:meal.note || ''});
+    save(); render(); toast('Maaltijd ingepland'); return;
+  }
+  const tripAgenda = event.target.closest('[data-trip-agenda]');
+  if (tripAgenda) {
+    const item = data.trips.find(t => t.id === tripAgenda.dataset.tripAgenda);
+    if (!item || !/^\d{4}-\d{2}-\d{2}$/.test(item.date || '') || !Number.isFinite(Date.parse(item.date)) || new Date(item.date).toISOString().slice(0,10)!==item.date) { toast('Voeg eerst een geldige datum toe'); return; }
+    saveLinkedAgenda({sourceField:'tripItemId',sourceId:item.id,title:item.title,date:item.date}); return;
+  }
+  const homeChore = event.target.closest('[data-home-chore]');
+  if (homeChore) {
+    const item = data.home.find(h => h.id === homeChore.dataset.homeChore);
+    if (!item || !['Onderhoud','Klus'].includes(item.category) || !item.due) return;
+    if (linkedHomeChore(item)) { window.SamenThuisGo('chores'); return; }
+    const repeats = ['Eenmalig','Dagelijks','Wekelijks','Elke 2 weken','Maandelijks'];
+    const raw = prompt('Herhaling voor '+item.title+':\\n'+repeats.map((r,i)=>(i+1)+'. '+r).join('\\n'),'1');
+    if (raw === null) return;
+    const repeat = repeats[Number(raw)-1];
+    if (!repeat) { toast('Kies een geldige herhaling'); return; }
+    if (!confirm('Maak taak voor '+item.title+' vanaf '+item.due+' ('+repeat+')?')) return;
+    data.chores.push({id:id(),title:item.title,person:'Samen',due:item.due,repeat,secondWeekday:'',notes:item.note||'',completedDates:[],homeItemId:item.id});
+    save(); render(); toast('Woningtaak toegevoegd'); return;
+  }
+  const consume = event.target.closest('[data-meal-consume]');
+  if (consume) {
+    const meal = data.meals.find(m => m.id === consume.dataset.mealConsume);
+    if (!meal || meal.freezerId || meal.stockConsumption || meal.date > todayISO()) return;
+    const available = data.stock.filter(s => Number.isFinite(Number(s.amount)) && Number(s.amount)>0);
+    if (!available.length) { toast('Geen voorraad om af te boeken'); return; }
+    const changes = [];
+    for (const stock of available) {
+      const raw = prompt('Gebruikt voor ' + meal.title + ': ' + stock.title + ' (' + (stock.unit || 'eenheden') + ', beschikbaar: ' + stock.amount + '). 0 = niet gebruikt.', '0');
+      if (raw === null) return;
+      const quantity = Number(raw.trim().replace(',', '.'));
+      if (!Number.isFinite(quantity) || quantity < 0 || quantity > Number(stock.amount)) {
+        toast('Ongeldige hoeveelheid; niets afgeboekt'); return;
+      }
+      if (quantity > 0) changes.push({stockId:stock.id, quantity});
+    }
+    if (!changes.length) { toast('Geen voorraad geselecteerd'); return; }
+    if (!confirm('Voorraad afboeken voor ' + meal.title + '?')) return;
+    if (!applyStockChanges(changes.map(change=>({stockId:change.stockId,delta:-change.quantity})))) {
+      toast('Voorraad gewijzigd of ongeldig; niets afgeboekt'); return;
+    }
+    meal.stockConsumption = {date:todayISO(), changes};
+    save(); render(); toast('Voorraad afgeboekt'); return;
+  }
+  const receive = event.target.closest('[data-grocery-receive]');
+  if (receive) {
+    const item = data.groceries.find(g => g.id === receive.dataset.groceryReceive);
+    if (!item || !item.done || item.stockReceipt) return;
+    const target = uniqueStockMatch(item.title);
+    if (!target) return;
+    const raw = prompt('Hoeveel ' + (target.unit || 'eenheden') + ' toevoegen aan ' + target.title + '?', '1');
+    if (raw === null) return;
+    const quantity = Number(raw.trim().replace(',', '.'));
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(Number(target.amount))) {
+      toast('Vul een geldige positieve hoeveelheid in'); return;
+    }
+    if (!applyStockChanges([{stockId:target.id,delta:quantity}])) { toast('Voorraad ongeldig; niets toegevoegd'); return; }
+    item.stockReceipt = { stockId: target.id, quantity, date: todayISO() };
+    save(); render(); toast('Voorraad bijgewerkt'); return;
+  }
+  const stockShop = event.target.closest('[data-stock-shop]');
+  if (stockShop) {
+    const item = data.stock.find(candidate => candidate.id === stockShop.dataset.stockShop);
+    if (!item || Number(item.amount) > Number(item.min)) return;
+    if (data.groceries.some(candidate => !candidate.done && sameProductTitle(candidate.title, item.title))) {
+      toast('Staat al op de boodschappenlijst'); return;
+    }
+    data.groceries.push({ id: id(), title: item.title, category: categorizeProduct(item.title), done: false });
+    save(); render(); toast('Toegevoegd aan boodschappen'); return;
+  }
   const stock = event.target.closest('[data-stock]');
   if (stock) {
     const [itemId, amount] = stock.dataset.stock.split(':');
     const item = data.stock.find(candidate => candidate.id === itemId);
-    if (item) item.amount = Math.max(0, Number(item.amount) + Number(amount));
+    if (!item) return;
+    const delta = Math.max(-Number(item.amount),Number(amount));
+    if (!applyStockChanges([{stockId:itemId,delta}])) { toast('Ongeldige voorraadwijziging'); return; }
     save(); render(); return;
   }
   const week = event.target.closest('[data-week]');
@@ -5143,7 +5324,7 @@ console.info('Samen Thuis update 16.0 geladen');
     const html=`<section class="card" data-v16-smart-household>
       <div class="card-head">
         <div><p class="eyebrow">SLIMME PLANNING</p><h2>Wanneer moet wat weer?</h2></div>
-        <span class="tag green">Geen vaste weekdagen</span>
+        <span class="tag">Taken en routines</span>
       </div>
       <p class="muted">Na iedere afronding wordt de volgende termijn opnieuw berekend vanaf die echte datum.</p>
       ${dueSoon.length?`
@@ -5157,9 +5338,22 @@ console.info('Samen Thuis update 16.0 geladen');
         </details>`:''}
     </section>`;
 
-    const distribution=view.querySelector('[data-v15-household]');
-    if(distribution) distribution.insertAdjacentHTML('afterend',html);
-    else view.insertAdjacentHTML('afterbegin',html);
+    const board=view.querySelector('.st-routines-board');
+    if (board) {
+      const details=document.createElement('details');
+      details.className='card st-household-week-details';
+      details.open=true;
+      const summary=document.createElement('summary');
+      summary.textContent='Weekschema en voortgang';
+      details.appendChild(summary);
+      board.before(details);
+      details.appendChild(board);
+      details.insertAdjacentHTML('beforebegin',html);
+    } else {
+      const distribution=view.querySelector('[data-v15-household]');
+      if(distribution) distribution.insertAdjacentHTML('afterend',html);
+      else view.insertAdjacentHTML('afterbegin',html);
+    }
   }
 
   function injectTodaySoon16() {
@@ -5255,13 +5449,8 @@ const wi=c=>({0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️
 function wt(c){if(c===0)return'Zonnig';if(c<=2)return'Licht bewolkt';if(c===3)return'Bewolkt';if(c<=48)return'Mistig';if(c<=57)return'Motregen';if(c<=67)return'Regen';if(c<=77)return'Sneeuw';if(c<=86)return'Buien';return'Onweer'}
 function outfit(w){let f=Math.round(w.current?.apparent_temperature??15),r=+(w.daily?.precipitation_probability_max?.[0]||0),wind=+(w.current?.wind_speed_10m||0),a=f<=5?['Winterjas','warme trui']:f<=11?['Jas','trui of vest']:f<=16?['Lichte jas of vest','lange broek']:f<=22?['T-shirt','lichte broek']:['Luchtige kleding','korte broek'];if(r>=40)a.push('regenjas of paraplu');if(wind>=30)a.push('winddichte laag');if((w.current?.weather_code||99)<=1&&f>=18)a.push('zonnebril');return a}
 function data18(){
- let chores=0,totalChores=0;try{const occurrences=occurrencesForDate(todayISO());totalChores=occurrences.length;chores=occurrences.filter(({chore})=>!isChoreDone(chore,todayISO())).length}catch(_){totalChores=(data.chores||[]).length;chores=(data.chores||[]).filter(x=>!x.done).length}
- const groceries=(data.groceries||[]).filter(x=>!x.done).length;
- const low=(data.stock||[]).filter(x=>{let a=+(x.amount??0),m=+(x.min??x.minimum??0);return m>0&&a<=m}).length;
- const dinner=(data.meals||[]).find(x=>x.date===todayISO()&&/avond/i.test(x.type||x.mealType||''));
- let agenda=[];try{agenda=(data.planning||[]).filter(x=>x.date>=todayISO()&&calendarById(x.calendarId).visible!==false).sort(typeof sortPlanning==='function'?sortPlanning:(a,b)=>`${a.date}${a.time||''}`.localeCompare(`${b.date}${b.time||''}`)).slice(0,4)}catch(_){}
- let todayAgendaCount=0;try{todayAgendaCount=(data.planning||[]).filter(x=>x.date===todayISO()&&calendarById(x.calendarId).visible!==false).length}catch(_){}
- return{chores,groceries,low,dinner,agenda,totalChores,todayAgendaCount}
+ const s=dashboardSnapshot();
+ return {chores:s.pending.length,totalChores:s.todayChores.length,groceries:s.unbought.length,low:s.low.length,dinner:s.meal,agenda:s.upcoming.slice(0,4),todayAgendaCount:s.todayPlanning.length};
 }
 function html18(){
  const s=data18(),date=new Intl.DateTimeFormat('nl-NL',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
@@ -5300,8 +5489,13 @@ const UIKEY19='samenThuisDeviceUiV19';
 const DEFAULTUI19={theme:'system',accent:'bluePurple',density:'comfortable',mobileNav:['today','planning','meals','groceries']};
 function loadUi19(){try{return {...DEFAULTUI19,...JSON.parse(localStorage.getItem(UIKEY19)||'{}')}}catch(_){return {...DEFAULTUI19}}}
 let ui19=loadUi19();
-function saveUi19(){localStorage.setItem(UIKEY19,JSON.stringify(ui19));applyUi19()}
+function saveUi19(){
+  const owner=window.SamenThuisPersonalUi20;
+  if(owner){owner.set({...owner.get(),theme:ui19.theme,density:ui19.density});return;}
+  localStorage.setItem(UIKEY19,JSON.stringify(ui19));applyUi19();
+}
 function applyUi19(){
+  if(window.SamenThuisPersonalUi20) return;
   const dark=ui19.theme==='dark'||(ui19.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches);
   document.documentElement.dataset.theme19=dark?'dark':'light';
   document.documentElement.dataset.accent19=ui19.accent||'bluePurple';
@@ -5446,8 +5640,8 @@ document.addEventListener('click',e=>{
  }
 });
 document.addEventListener('change',e=>{
- if(e.target.matches('[data-v19-theme]')){ui19.theme=e.target.value;saveUi19()}
- if(e.target.matches('[data-v19-density]')){ui19.density=e.target.value;saveUi19()}
+ if(e.target.matches('[data-v19-theme]') && !window.SamenThuisPersonalUi20){ui19.theme=e.target.value;saveUi19()}
+ if(e.target.matches('[data-v19-density]') && !window.SamenThuisPersonalUi20){ui19.density=e.target.value;saveUi19()}
 });
 function updatePersonalUi25(patch){
  const currentUi=window.SamenThuisPersonalUi20?.get()||{};
@@ -6205,7 +6399,7 @@ function car24(id){ensureCar24();return data.cars.find(x=>x.id===id)||data.cars[
 function entries24(carId=''){return (data.fuelEntries||[]).filter(x=>!carId||x.carId===carId).sort((a,b)=>`${b.date||''}${b.odometer||0}`.localeCompare(`${a.date||''}${a.odometer||0}`))}
 function calc24(carId){const a=entries24(carId).slice().sort((x,y)=>num24(x.odometer)-num24(y.odometer)||String(x.date).localeCompare(String(y.date)));let liters=0,cost=0,dist=0,segments=[];a.forEach(x=>{liters+=num24(x.liters);cost+=num24(x.total)});for(let i=1;i<a.length;i++){const d=num24(a[i].odometer)-num24(a[i-1].odometer);if(d>0&&!a[i].missedPrevious){dist+=d;segments.push({d,l:num24(a[i].liters),e:a[i]})}}const used=segments.reduce((s,x)=>s+x.l,0);return{liters,cost,dist,l100:dist?used/dist*100:0,kmL:used?dist/used:0,perKm:dist?cost/dist:0}}
 function tabs24(){return `<div class="auto-tabs24">${[['fills','⛽','Tankbeurten'],['add','＋','Tanken'],['stats','↗','Statistieken'],['cars','🚗','Voertuigen']].map(x=>`<button data-auto24-tab="${x[0]}" class="${autoTab24===x[0]?'active':''}"><span>${x[1]}</span><b>${x[2]}</b></button>`).join('')}</div>`}
-function fillRows24(){const rows=entries24();if(!rows.length)return '<div class="empty24">Nog geen tankbeurten. Voeg je eerste tankbeurt toe.</div>';let month='';return rows.map(x=>{const m=(x.date||'').slice(0,7);let h='';if(m!==month){month=m;const dt=new Date(`${m}-01T12:00:00`);const total=rows.filter(r=>(r.date||'').startsWith(m)).reduce((s,r)=>s+num24(r.total),0);h=`<div class="month24"><strong>${new Intl.DateTimeFormat('nl-NL',{month:'long',year:'numeric'}).format(dt)}</strong><span>${euro24(total)}</span></div>`}return h+`<article class="fill24"><div class="fuel-dot24">⛽</div><div><strong>${esc(x.station||'Tankstation')}</strong><small>${esc(x.date||'')} · ${esc(x.fuelGrade||'E10')} · ${num24(x.liters).toLocaleString('nl-NL',{maximumFractionDigits:2})} L</small><small>${num24(x.odometer).toLocaleString('nl-NL')} km${x.partialFill?' · deelvulling':''}</small></div><div class="fill-money24"><strong>${euro24(x.total)}</strong><small>${euro24(x.pricePerLiter)}/L</small><button data-auto24-edit="${x.id}">Bewerk</button></div></article>`}).join('')}
+function fillRows24(){const rows=entries24();if(!rows.length)return '<div class="empty24">Nog geen tankbeurten. Voeg je eerste tankbeurt toe.</div>';let month='';return rows.map(x=>{const m=(x.date||'').slice(0,7);let h='';if(m!==month){month=m;const dt=new Date(`${m}-01T12:00:00`);const total=rows.filter(r=>(r.date||'').startsWith(m)).reduce((s,r)=>s+num24(r.total),0);h=`<div class="month24"><strong>${new Intl.DateTimeFormat('nl-NL',{month:'long',year:'numeric'}).format(dt)}</strong><span>${euro24(total)}</span></div>`}return h+`<article class="fill24"><div class="fuel-dot24">⛽</div><div><strong>${esc(x.station||'Tankstation')}</strong><small>${esc(x.date||'')} · ${esc(x.fuelGrade||'E10')} · ${num24(x.liters).toLocaleString('nl-NL',{maximumFractionDigits:2})} L</small><small>${num24(x.odometer).toLocaleString('nl-NL')} km${x.partialFill?' · deelvulling':''}</small></div><div class="fill-money24"><strong>${euro24(x.total)}</strong><small>${euro24(x.pricePerLiter)}/L</small><button data-auto24-edit="${x.id}">Bewerk</button>${num24(x.total)>0?`<button data-fuel-ledger="${esc(x.id)}">Naar financiën</button>`:''}</div></article>`}).join('')}
 function fillForm24(edit=null){ensureCar24();const x=edit||{};if(!data.cars.length)return `<section class="card"><h3>Nog geen voertuig</h3><p>Voeg eerst een voertuig toe. Merk, model, kleur en APK worden daarna automatisch bij RDW opgehaald.</p><button class="primary" data-auto24-newcar>+ Voertuig toevoegen</button></section>`;return `<form class="fuel-form24" data-fuel24-form data-edit-id="${x.id||''}"><div class="form-grid24"><label>Voertuig<select name="carId">${data.cars.map(c=>`<option value="${c.id}" ${x.carId===c.id?'selected':''}>${esc(c.name||c.plate||'Auto')}</option>`).join('')}</select></label><label>Datum<input name="date" type="date" required value="${x.date||date24()}"></label><label>Kilometerstand<input name="odometer" type="number" step="1" required value="${x.odometer??''}"></label><label>Liters<input name="liters" type="number" step="0.01" required value="${x.liters??''}"></label><label>Totaalbedrag €<input name="total" type="number" step="0.01" value="${x.total??''}"></label><label>Prijs per liter €<input name="pricePerLiter" type="number" step="0.001" value="${x.pricePerLiter??''}"></label><label>Brandstof<select name="fuelGrade">${['E10','E5','Diesel','LPG','Anders'].map(v=>`<option ${x.fuelGrade===v?'selected':''}>${v}</option>`).join('')}</select></label><label>Tankstation<input name="station" value="${esc(x.station||'')}"></label><label class="check24"><input name="partialFill" type="checkbox" ${x.partialFill?'checked':''}> Deelvulling</label><label class="check24"><input name="missedPrevious" type="checkbox" ${x.missedPrevious?'checked':''}> Vorige tankbeurt gemist</label><label class="span24">Notitie<textarea name="note">${esc(x.note||'')}</textarea></label></div><div class="form-actions24"><button class="primary" type="submit">${edit?'Wijzigingen opslaan':'Tankbeurt opslaan'}</button>${edit?`<button type="button" class="danger24" data-auto24-delete="${x.id}">Verwijderen</button>`:''}</div></form>`}
 function cars24(){ensureCar24();if(!data.cars.length)return `<section class="card empty-car24"><h3>Nog geen voertuigen</h3><p>Voer alleen het kenteken in. Samen Thuis haalt merk, model, kleur en APK automatisch op bij RDW Open Data.</p><button class="primary" data-auto24-newcar>+ Voertuig toevoegen</button></section>`;return `<div class="car-grid24">${data.cars.map(c=>{const st=calc24(c.id),last=entries24(c.id)[0],odo=last?num24(last.odometer):0;return `<article class="car24"><div><small>${c.isDefault?'STANDAARDVOERTUIG':'VOERTUIG'}</small><h3>${esc(c.name||[c.make,c.model].filter(Boolean).join(' ')||'Auto')}</h3><p>${esc([c.make,c.model,c.year].filter(Boolean).join(' · '))}</p><b>${esc(c.plate||'Geen kenteken')}</b>${c.owner?`<p class="rdw-meta24"><span>Eigenaar</span><strong>${esc(c.owner)}</strong></p>`:''}${c.color?`<p class="rdw-meta24"><span>Kleur</span><strong>${esc(c.color)}</strong></p>`:''}${c.tankLiters?`<p class="rdw-meta24"><span>Tankinhoud</span><strong>${num24(c.tankLiters).toLocaleString('nl-NL')} L</strong></p>`:''}${odo?`<p class="rdw-meta24"><span>Laatste km-stand</span><strong>${Math.round(odo).toLocaleString('nl-NL')} km</strong></p>`:''}${c.apkExpiry?`<p class="rdw-meta24"><span>APK geldig t/m</span><strong>${fmtDate(c.apkExpiry,{day:'numeric',month:'long',year:'numeric'})}</strong></p>`:''}</div><div class="car-stats24"><span><b>${st.l100?st.l100.toFixed(1):'—'}</b><small>L/100 km</small></span><span><b>${euro24(st.cost)}</b><small>totaal</small></span><span><b>${Math.round(st.dist).toLocaleString('nl-NL')}</b><small>km gemeten</small></span></div><div class="car-actions24"><button data-auto24-car="${c.id}">Bewerk / RDW vernieuwen</button><button class="danger24" data-auto24-deletecar="${c.id}">Voertuig verwijderen</button></div></article>`}).join('')}</div><button class="primary" data-auto24-newcar>+ Voertuig toevoegen</button>`}
 function selectedCars24(){ensureCar24();const valid=statsCars24.filter(id=>data.cars.some(c=>c.id===id));statsCars24=valid;return valid.length?valid:data.cars.map(c=>c.id)}
@@ -6301,10 +6495,10 @@ const AQ24='stAirQualityV24';
 function level24(v){v=num24(v);return v>=50?'Hoog':v>=10?'Verhoogd':v>0?'Laag':'Zeer laag'}
 function aqiText24(v){v=num24(v);return v<=20?'Goed':v<=40?'Redelijk':v<=60?'Matig':v<=80?'Slecht':'Zeer slecht'}
 async function air24(force=false){if(current!=='today')return;const dash=document.querySelector('[data-dash18]');if(!dash)return;let card=dash.querySelector('[data-air24]');if(!card){card=document.createElement('section');card.className='air24';card.dataset.air24='';card.dataset.widget18='air';const grid=dash.querySelector('.dg18');grid?.append(card)}if(!card)return;card.innerHTML='<strong>Pollen & luchtkwaliteit</strong><p class="muted">Open-Meteo ophalen…</p>';try{const loc=window.SamenThuisWeatherLocation25?.()||{place:'Rotterdam',lat:51.9225,lon:4.47917},key=`${loc.lat},${loc.lon}`;let q=null;if(!force)try{const c=JSON.parse(localStorage.getItem(AQ24)||'null');if(c&&c.key===key&&Date.now()-c.t<1800000)q=c.q}catch(_){}if(!q){const u=new URL('https://air-quality-api.open-meteo.com/v1/air-quality');u.searchParams.set('latitude',String(loc.lat));u.searchParams.set('longitude',String(loc.lon));u.searchParams.set('current','european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,ragweed_pollen');u.searchParams.set('timezone','Europe/Amsterdam');const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw 0;q=await r.json();localStorage.setItem(AQ24,JSON.stringify({t:Date.now(),key,q}))}const c=q.current||{};const known=v=>typeof v==='number'&&Number.isFinite(v);const measurement=v=>known(v)?v.toFixed(1):'Niet beschikbaar';const pol=[['Gras',c.grass_pollen],['Berk',c.birch_pollen],['Els',c.alder_pollen],['Bijvoet',c.mugwort_pollen],['Ambrosia',c.ragweed_pollen]].sort((a,b)=>num24(b[1])-num24(a[1]));card.innerHTML=`<div class="air-head24"><div><small>OPEN-METEO · ${esc(loc.place.toUpperCase())}</small><h3>Pollen & luchtkwaliteit</h3></div><button data-air24-refresh>↻</button></div><div class="aqi24"><span class="aqi-badge24">AQI ${known(c.european_aqi)?Math.round(c.european_aqi):'–'}</span><div><strong>${known(c.european_aqi)?aqiText24(c.european_aqi):'Niet beschikbaar'}</strong><small>PM2.5 ${measurement(c.pm2_5)} · PM10 ${measurement(c.pm10)} µg/m³</small></div></div><div class="pollen-grid24">${pol.map(([n,v])=>`<div><span>${n}</span><b>${known(v)?level24(v):'Niet beschikbaar'}</b><small>${known(v)?measurement(v)+' korrels/m³':'–'}</small></div>`).join('')}</div><p class="air-note24">Indicatie van omgevingswaarden; geen persoonlijk medisch advies. Bron: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0).</p>`}catch(_){card.innerHTML='<strong>Pollen & luchtkwaliteit</strong><p>Gegevens tijdelijk niet beschikbaar. <button class="text-btn" data-air24-refresh>Opnieuw</button></p>'}}
-const baseRender24=render;render=function(...args){if(current==='auto24'){document.querySelector('#view').innerHTML=autoPage24();updateSyncBadge();requestAnimationFrame(nav24);return}const r=baseRender24(...args);requestAnimationFrame(()=>{nav24();air24()});return r};
+const baseRender24=render;render=function(...args){if(current==='auto24'){document.querySelector('#view').innerHTML=autoPage24();updateSyncBadge();if(!document.body.classList.contains('st-shell'))requestAnimationFrame(nav24);return}const r=baseRender24(...args);requestAnimationFrame(()=>{if(!document.body.classList.contains('st-shell'))nav24();air24()});return r};
 document.addEventListener('click',e=>{if(e.target.closest('[data-v24-auto]')){current='auto24';render();return}const t=e.target.closest('[data-auto24-tab]');if(t){autoTab24=t.dataset.auto24Tab;render();return}const ed=e.target.closest('[data-auto24-edit]');if(ed){autoTab24='add';document.querySelector('#view').innerHTML=`<div class="auto24"><header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Tankbeurt bewerken</h1></div></header>${tabs24()}<section class="auto-body24">${fillForm24(data.fuelEntries.find(x=>x.id===ed.dataset.auto24Edit))}</section></div>`;return}const del=e.target.closest('[data-auto24-delete]');if(del&&confirm('Tankbeurt verwijderen?')){data.fuelEntries=data.fuelEntries.filter(x=>x.id!==del.dataset.auto24Delete);save();autoTab24='fills';render();return}const ca=e.target.closest('[data-auto24-car]');if(ca){editCar24(ca.dataset.auto24Car);return}if(e.target.closest('[data-auto24-newcar]')){editCar24();return}const dc=e.target.closest('[data-auto24-deletecar]');if(dc){deleteCar24(dc.dataset.auto24Deletecar);return}const p=e.target.closest('[data-auto24-period]');if(p){statsPeriod24=p.dataset.auto24Period;render();return}if(e.target.closest('[data-auto24-allcars]')){statsCars24=[];render();return}const sc=e.target.closest('[data-auto24-statcar]');if(sc){const id=sc.dataset.auto24Statcar;const currentIds=selectedCars24();if(sc.checked){statsCars24=[...new Set([...currentIds,id])]}else{statsCars24=currentIds.filter(x=>x!==id);if(!statsCars24.length){sc.checked=true;toast('Selecteer minimaal één auto');return}}render();return}if(e.target.closest('[data-air24-refresh]'))air24(true)});
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-fuel24-form]');if(!f)return;e.preventDefault();const fd=new FormData(f),lit=num24(fd.get('liters'));let total=num24(fd.get('total')),price=num24(fd.get('pricePerLiter'));if(!total&&price&&lit)total=price*lit;if(!price&&total&&lit)price=total/lit;const old=data.fuelEntries.find(x=>x.id===f.dataset.editId)||{};const item={...old,id:old.id||id24(),carId:String(fd.get('carId')),date:String(fd.get('date')),odometer:num24(fd.get('odometer')),liters:lit,total,pricePerLiter:price,fuelGrade:String(fd.get('fuelGrade')),station:String(fd.get('station')||''),partialFill:fd.has('partialFill'),missedPrevious:fd.has('missedPrevious'),note:String(fd.get('note')||'')};if(old.id)Object.assign(old,item);else data.fuelEntries.push(item);save();autoTab24='fills';render();toast('Tankbeurt opgeslagen')});
-ensureCar24();save({touch:false,sync:false});requestAnimationFrame(()=>{nav24();air24()});
+ensureCar24();save({touch:false,sync:false});requestAnimationFrame(()=>{if(!document.body.classList.contains('st-shell'))nav24();air24()});
 })();
 
 /* build v24.2 · FuelMate stats/charts + vehicle owner/tank capacity + RDW/APK */
@@ -6435,7 +6629,7 @@ function navImport243(){if(document.body.classList.contains('st-shell'))return;
  const desktop=document.querySelector('.sidebar nav');if(desktop&&!desktop.querySelector('[data-import243-go]')){const settings=desktop.querySelector('[data-v19-go="settings"],[data-view="settings"]');const b=document.createElement('button');b.className=current==='imports243'?'active nav-item':'nav-item';b.dataset.import243Go='';b.innerHTML='<span>↥</span>Importeren';desktop.insertBefore(b,settings||null)}
  const scroll=document.querySelector('.mobile-nav-scroll23');if(scroll&&!scroll.querySelector('[data-import243-go]')){const b=document.createElement('button');b.dataset.import243Go='';b.className=current==='imports243'?'active':'';b.innerHTML='<span>↥</span><small>Import</small>';scroll.append(b)}
 }
-const prevRender243=render;render=function(...args){if(current==='imports243'){document.querySelector('#view').innerHTML=renderImport243();updateSyncBadge();requestAnimationFrame(navImport243);return}const r=prevRender243(...args);requestAnimationFrame(navImport243);return r};
+const prevRender243=render;render=function(...args){if(current==='imports243'){document.querySelector('#view').innerHTML=renderImport243();updateSyncBadge();if(!document.body.classList.contains('st-shell'))requestAnimationFrame(navImport243);return}const r=prevRender243(...args);if(!document.body.classList.contains('st-shell'))requestAnimationFrame(navImport243);return r};
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-import243-go]')){current='imports243';render();return}
  const j=e.target.closest('[data-import243-jump]');if(j){importTarget243=j.dataset.import243Jump;importFile243=null;render();return}
@@ -6481,9 +6675,10 @@ requestAnimationFrame(navImport243);
    arrangeDesktop248();
  }
  const base248=render;
- render=function(...args){const r=base248(...args);requestAnimationFrame(()=>requestAnimationFrame(arrange248));return r};
- const observer248=new MutationObserver(()=>requestAnimationFrame(()=>{arrange248();arrangeDesktop248()}));
- const start248=()=>{const n=document.querySelector('#mobileNav23');if(n)observer248.observe(n,{childList:true,subtree:true});arrange248()};
+ const shellActive248=()=>document.body.classList.contains('st-shell');
+ render=function(...args){const r=base248(...args);if(!shellActive248())requestAnimationFrame(()=>{if(!shellActive248())requestAnimationFrame(arrange248)});return r};
+ const observer248=new MutationObserver(()=>{if(shellActive248()){observer248.disconnect();return}requestAnimationFrame(()=>{arrange248();arrangeDesktop248()})});
+ const start248=()=>{if(shellActive248())return;const n=document.querySelector('#mobileNav23');if(n)observer248.observe(n,{childList:true,subtree:true});arrange248()};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start248,{once:true});else start248();
  requestAnimationFrame(()=>requestAnimationFrame(()=>{arrange248();arrangeDesktop248()}));
 })();
@@ -6579,7 +6774,26 @@ document.addEventListener('click', event => {
     return `<section class="dashboard-page-widget25 card" data-widget18="${id}"><div><p class="eyebrow">${esc(eyebrow)}</p><h3>${esc(title)}</h3>${list}</div><a class="secondary" href="#/${page}" data-v19-go="${page}" aria-label="Open ${esc(title)}">Open →</a></section>`;
   }
 
+  function integrationDashboard25() {
+    const today = todayISO();
+    const ledger = data.budgetV23?.financialLedger;
+    const expenses = Array.isArray(ledger?.expenses) ? ledger.expenses : [];
+    const open = data.groceries.filter(g => !g.done);
+    const low = data.stock.filter(s => Number(s.amount)<=Number(s.min) && !open.some(g=>sameProductTitle(g.title,s.title)));
+    const fuel = (data.fuelEntries || []).filter(f => Number(f.total)>0 && !expenses.some(e=>e.externalId==='fuel:'+f.id));
+    const trips = (data.tripFolders || []).filter(f=>f.startDate>=today && !(data.budgetV23?.goals || []).some(g=>g.tripFolderId===f.id));
+    const home = data.home.filter(h=>['Onderhoud','Klus'].includes(h.category)&&h.due&&h.due<=today&&!data.chores.some(c=>c.homeItemId===h.id));
+    const rows = [
+      ['stock',low.length,'Voorraad bijna op, nog niet op boodschappenlijst'],
+      ['auto24',fuel.length,'Tankbeurten zonder gekoppelde boeking'],
+      ['trips',trips.length,'Komende reizen zonder gekoppeld spaardoel'],
+      ['home',home.length,'Woningklussen met verstreken of huidige datum zonder gekoppelde taak']
+    ].filter(row=>row[1]>0);
+    return `<section class="dashboard-page-widget25 card" data-widget18="integration"><div><p class="eyebrow">SAMENHANG</p><h3>Aandachtspunten</h3>${rows.length?rows.map(([page,count,label])=>`<div class="list-item"><div class="item-main"><strong>${count}</strong><small>${esc(label)}</small></div><a class="secondary" href="#/${page}" data-v19-go="${page}">Open</a></div>`).join(''):'<p>Geen aandachtspunten voor deze koppelingen.</p>'}<p class="muted">Een ontbrekende koppeling betekent niet dat een uitgave of taak nog niet is verwerkt.</p></div></section>`;
+  }
+
   const dashboardBuilders25 = {
+    integration: integrationDashboard25,
     quote: () => `<div class="dashboard-quote25" data-widget18="quote">${renderQuote()}</div>`,
     chalkboard: () => chalkboardMarkup25(),
     budget: () => dashboardCard25('budget', 'BUDGET', 'Budgetoverzicht', data.budgetV23?.financialLedger
@@ -6724,6 +6938,83 @@ document.addEventListener('click', event => {
     if (changed) save({ touch: false });
     return ledger;
   }
+
+  function bookLinkedExpense25(fields, successMessage) {
+    if (!ledgerCore25) return;
+    const budget = ledgerBudget25(), pots = ledgerPots25(budget), ledger = ledgerState25(budget,pots);
+    if (ledger.expenses.some(x => x.externalId === fields.externalId)) { toast('Deze uitgave is al gekoppeld'); return; }
+    const choices = pots.filter(p => p.kind !== 'goal' && p.kind !== 'investment');
+    if (!choices.length) { toast('Maak eerst een budgetpotje aan'); return; }
+    const raw = prompt('Kies budgetpotje:\n' + choices.map((p,i)=>(i+1)+'. '+p.label).join('\n'), '');
+    if (raw === null) return;
+    const pot = choices[Number(raw)-1];
+    if (!pot) { toast('Kies een geldig potje'); return; }
+    const input = {...fields,id:'linked-expense:'+encodeURIComponent(fields.externalId),potId:pot.id};
+    if (!confirm('Boek '+moneyLedger25(Math.round(input.amount*100))+' op '+pot.label+'? Controleer of deze uitgave niet al handmatig is geboekt.')) return;
+    try {
+      try { ledgerCore25.addExpense(ledger,input,pots); }
+      catch (error) {
+        if (error.code !== 'INSUFFICIENT_FUNDS') throw error;
+        if (!confirm(error.message+' Toch registreren?')) return;
+        ledgerCore25.addExpense(ledger,input,pots,{allowOverdraw:true});
+      }
+      syncGoalMirrors25(ledger); save(); render(); toast(successMessage);
+    } catch (error) { toast(error.message || 'Boeken mislukt'); }
+  }
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-fuel-ledger]');
+    if (!button || !ledgerCore25) return;
+    const fuel = (data.fuelEntries || []).find(x => x.id === button.dataset.fuelLedger);
+    if (!fuel || !Number.isFinite(Number(fuel.total)) || Number(fuel.total)<=0) return;
+    bookLinkedExpense25({amount:Number(fuel.total),date:fuel.date,category:'Tanken',description:'Tankbeurt · '+(fuel.station || 'Tankstation'),externalId:'fuel:'+fuel.id,link:{module:'auto',id:fuel.id}},'Tankbeurt geboekt in financiën');
+  });
+
+  document.addEventListener('click', event => {
+    if (!event.target.closest('[data-grocery-ledger]') || !ledgerCore25) return;
+    const raw = prompt('Totaalbedrag kassabon (€)', '');
+    if (raw === null) return;
+    const amount = Number(raw.trim().replace(',', '.'));
+    if (!Number.isFinite(amount) || amount <= 0) { toast('Vul een geldig bedrag in'); return; }
+    const date = prompt('Datum kassabon (JJJJ-MM-DD)', todayISO());
+    if (date === null) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) { toast('Kies een geldige datum'); return; }
+    const shop = prompt('Winkel', '');
+    if (shop === null || !shop.trim()) return;
+    const receipt = prompt('Bonnummer (verplicht voor controle op dubbele boekingen)', '');
+    if (receipt === null || !receipt.trim()) return;
+    const externalId = 'grocery:' + JSON.stringify([date,shop.trim().toLowerCase(),receipt.trim().toLowerCase()]);
+    bookLinkedExpense25({amount,date,category:'Boodschappen',description:'Kassabon · '+shop.trim(),externalId},'Kassabon geboekt');
+  });
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-trip-savings]');
+    if (!button) return;
+    const folder = data.tripFolders.find(f => f.id === button.dataset.tripSavings);
+    if (!folder) return;
+    const budget = ledgerBudget25();
+    if (budget.goals.some(g => g.tripFolderId === folder.id)) return;
+    const choices = budget.goals.filter(g => !g.tripFolderId && g.scope !== 'personal');
+    const raw = prompt('Kies bestaand gezamenlijk spaardoel voor '+folder.name+':\\n'+choices.map((g,i)=>(i+1)+'. '+g.title).join('\\n'), '');
+    if (raw === null) return;
+    const goal = choices[Number(raw)-1];
+    if (!goal) { toast('Maak eerst een gezamenlijk spaardoel aan in Financiën of kies een geldig nummer'); return; }
+    if (!confirm('Koppel '+goal.title+' aan '+folder.name+'? Er wordt geen geld verplaatst.')) return;
+    goal.tripFolderId = folder.id;
+    save(); render(); toast('Spaardoel gekoppeld');
+  });
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-bill-agenda]');
+    if (!button || !ledgerCore25 || !window.SamenThuisFinance) return;
+    const date = button.dataset.billDate;
+    const ledger = ledgerState25();
+    const bill = (ledger.recurringBills || []).find(b => b.id === button.dataset.billAgenda);
+    if (!bill || bill.scope === 'personal' || bill.active === false) return;
+    const occurrence = window.SamenThuisFinance.reservationOverview(ledger,[bill],date.slice(0,7),todayISO()).items[0]?.due.find(d => d.date === date);
+    if (!occurrence || occurrence.paid) { toast('Geen open betaling op deze datum'); return; }
+    saveLinkedAgenda({sourceField:'billAgendaKey',sourceId:JSON.stringify([bill.id,date]),title:'Betaling gepland: '+bill.name,date,confirmation:'Dit registreert geen betaling.'});
+  });
 
   function mountFinance25() {
     const ui = window.SamenThuisFinanceUi, finance = window.SamenThuisFinance;
@@ -7672,7 +7963,7 @@ document.addEventListener('click', event => {
           : offerFavoritesOnly25 && !filtered.length
             ? 'Geen favoriete aanbiedingen voldoen aan deze filters.'
             : 'Geen aanbiedingen voldoen aan deze filters.';
-    return `<div class="offers-page25"><section class="card offers-toolbar25"><div><p class="eyebrow">ACTUELE SUPERMARKTAANBIEDINGEN</p><h2>Zoek in PrijsProfeet</h2></div>
+    return foodModuleNav('offers') + `<div class="offers-page25"><section class="card offers-toolbar25"><div><p class="eyebrow">ACTUELE SUPERMARKTAANBIEDINGEN</p><h2>Zoek in PrijsProfeet</h2></div>
       <form class="offer-search25" data-offer-search><label class="field">Product of merk<input name="query" maxlength="100" value="${esc(offerQuery25)}" placeholder="Bijvoorbeeld koffie of wasmiddel"></label><button class="primary" type="submit" ${offerLoading25 ? 'disabled' : ''}>${offerLoading25 ? 'Laden…' : 'Aanbiedingen zoeken'}</button></form>
       <p class="muted">Zoeken via de bestaande Supabase Edge Function. Bron: <a href="https://www.prijsprofeet.nl" target="_blank" rel="noopener noreferrer">PrijsProfeet</a>. Er worden geen aanbiedingen verzonnen.</p>
       ${offerError25 ? `<p class="notice error" role="alert">${esc(offerError25)}</p>` : ''}
@@ -8489,7 +8780,7 @@ document.addEventListener('click', event => {
 
   function render25(...args) {
     if (current === 'tasks' || current === 'programs') {
-      document.querySelector('#view').innerHTML = renderCollection25(current);
+      document.querySelector('#view').innerHTML = (current === 'tasks' ? planningModuleNav('tasks') : activitiesModuleNav('programs')) + renderCollection25(current);
       document.querySelector('#pageTitle').textContent = sections[current].label;
       document.querySelector('#addBtn').style.display = 'none';
       document.querySelectorAll('[data-nav23], [data-v19-go]').forEach(button => {
@@ -8501,6 +8792,7 @@ document.addEventListener('click', event => {
     }
     if (current === 'challenges' && typeof window.SamenThuisRenderChallenges25 === 'function') {
       window.SamenThuisRenderChallenges25();
+      document.querySelector('#view').insertAdjacentHTML('afterbegin', activitiesModuleNav('challenges'));
       document.querySelector('#pageTitle').textContent = sections.challenges.label;
       document.querySelector('#addBtn').style.display = 'none';
       document.querySelectorAll('[data-nav23], [data-v19-go]').forEach(button => {
@@ -9040,6 +9332,20 @@ document.addEventListener('click', event => {
       <div class="grid three">${items.map(itemRow).join('') || empty('Geen items gevonden')}</div></section>`;
   }
 
+  function stockMealSuggestions() {
+    const seen = new Set();
+    const candidates = [...(data.meals || [])].filter(m => !m.freezerId && typeof m.ingredients === 'string' && m.ingredients.trim())
+      .sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')))
+      .filter(m => { const key = normalizeProductKey(m.title); if (!key || seen.has(key)) return false; seen.add(key); return true; })
+      .map(m => {
+        const all = F.missingIngredients(m.ingredients, [], []);
+        const missing = F.missingIngredients(m.ingredients, data.stock, []);
+        return { meal:m, total:all.length, missing, available:all.length-missing.length };
+      }).filter(x => x.total > 0 && x.available > 0)
+      .sort((a,b) => b.available/b.total-a.available/a.total || b.available-a.available).slice(0,5);
+    return `<section class="card"><h2>Maaltijdsuggesties uit voorraad</h2><p class="muted">Eerder ingevoerde maaltijden, op basis van aanwezige productnamen. Controleer zelf hoeveelheden.</p>${candidates.map(x => `<div class="list-item"><div class="item-main"><strong>${esc(x.meal.title)}</strong><small>${x.available} van ${x.total} ingrediënten aanwezig</small><small>${x.missing.length ? 'Nog nodig: '+esc(x.missing.join(', ')) : 'Alle productnamen aanwezig'}</small></div><button class="secondary" data-meal-suggest="${esc(x.meal.id)}">Inplannen</button></div>`).join('') || '<p class="muted">Nog geen passende maaltijden met ingevulde ingrediënten.</p>'}</section>`;
+  }
+
   function mealLinkHTML() {
     const avail = F.sortFilter(list(), {}, today());
     const linked = (data.meals || []).filter(m => m.freezerId);
@@ -9053,7 +9359,7 @@ document.addEventListener('click', event => {
     const view = document.querySelector('#view');
     if (!view || document.querySelector('#fzPanel, #fzMeals')) return;
     if (current === 'stock') view.insertAdjacentHTML('afterbegin', freezerHTML());
-    else if (current === 'meals') view.insertAdjacentHTML('beforeend', mealLinkHTML());
+    else if (current === 'meals') view.insertAdjacentHTML('beforeend', stockMealSuggestions() + mealLinkHTML());
   }
   const prev = render;
   render = function (...a) { const r = prev(...a); inject(); return r; };

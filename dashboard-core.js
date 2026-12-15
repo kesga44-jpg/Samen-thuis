@@ -24,7 +24,8 @@
     ['savings', 'Spaardoelen en potjes', false],
     ['car', 'Auto-informatie', false],
     ['tasks', 'Taken', false],
-    ['groceries', 'Boodschappenlijst', false]
+    ['groceries', 'Boodschappenlijst', false],
+    ['integration', 'Samenhang en aandachtspunten', true]
   ];
 
   function defaults(widgetIds) {

@@ -342,7 +342,7 @@
   function vasteLastenPane() {
     const data = evaluation(), r = data.reservations;
     const rows = r.items.map(item => {
-      const due = item.due.map(d => `${esc(d.date)} (${d.status})`).join(', ') || 'geen betaling deze maand';
+      const due = item.due.map(d => `${esc(d.date)} (${esc(d.status)})${item.scope === 'joint' && !d.paid ? ` <button type="button" class="secondary" data-bill-agenda="${esc(item.billId)}" data-bill-date="${esc(d.date)}">Naar agenda</button>` : ''}`).join(', ') || 'geen betaling deze maand';
       return `<tr><th scope="row">${esc(item.name)}<small>${item.scope === 'personal' ? 'persoonlijk' : 'gezamenlijk'}</small></th><td>${eur(item.reservedCents)}</td><td>${eur(item.reservedBalanceCents)}</td><td>${eur(item.spentCents)}</td><td>${due}</td></tr>`;
     }).join('');
     return `<div class="fin-grid" data-fin-slot="vastelasten"><section class="fin-card"><h3>Beschikbaar, gereserveerd en uitgegeven</h3>
