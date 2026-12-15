@@ -1029,8 +1029,11 @@ function renderStock() {
   }).join('') || empty('Voeg producten toe die jullie willen bijhouden')}</div>`;
 }
 
+function activitiesModuleNav(active) {
+  return moduleNav(active,[['ideas','Date-ideeën'],['programs',"Programma’s"],['challenges','Challenges']],'Samen activiteiten');
+}
 function renderIdeas() {
-  return `<section class="card big-choice"><p class="eyebrow">Wat zullen we doen?</p><div id="choice" class="choice">Laat het toeval kiezen</div><button class="primary" data-random>Kies een idee</button></section><h2 class="section-title">Jullie ideeën</h2><div class="idea-grid">${data.ideas.map(item => `<article class="idea"><button class="delete float-delete" data-delete="ideas:${item.id}">×</button><div class="icon">${esc(item.icon || '♡')}</div><span class="tag orange">${esc(item.category)}</span><h3>${esc(item.title)}</h3><p>${esc(item.note)}</p></article>`).join('') || empty('Bewaar hier leuke ideeën voor samen')}</div>`;
+  return activitiesModuleNav('ideas') + `<section class="card big-choice"><p class="eyebrow">Wat zullen we doen?</p><div id="choice" class="choice">Laat het toeval kiezen</div><button class="primary" data-random>Kies een idee</button></section><h2 class="section-title">Jullie ideeën</h2><div class="idea-grid">${data.ideas.map(item => `<article class="idea"><button class="delete float-delete" data-delete="ideas:${item.id}">×</button><div class="icon">${esc(item.icon || '♡')}</div><span class="tag orange">${esc(item.category)}</span><h3>${esc(item.title)}</h3><p>${esc(item.note)}</p></article>`).join('') || empty('Bewaar hier leuke ideeën voor samen')}</div>`;
 }
 
 function renderHome() {
@@ -8768,7 +8771,7 @@ document.addEventListener('click', event => {
 
   function render25(...args) {
     if (current === 'tasks' || current === 'programs') {
-      document.querySelector('#view').innerHTML = (current === 'tasks' ? planningModuleNav('tasks') : '') + renderCollection25(current);
+      document.querySelector('#view').innerHTML = (current === 'tasks' ? planningModuleNav('tasks') : activitiesModuleNav('programs')) + renderCollection25(current);
       document.querySelector('#pageTitle').textContent = sections[current].label;
       document.querySelector('#addBtn').style.display = 'none';
       document.querySelectorAll('[data-nav23], [data-v19-go]').forEach(button => {
@@ -8780,6 +8783,7 @@ document.addEventListener('click', event => {
     }
     if (current === 'challenges' && typeof window.SamenThuisRenderChallenges25 === 'function') {
       window.SamenThuisRenderChallenges25();
+      document.querySelector('#view').insertAdjacentHTML('afterbegin', activitiesModuleNav('challenges'));
       document.querySelector('#pageTitle').textContent = sections.challenges.label;
       document.querySelector('#addBtn').style.display = 'none';
       document.querySelectorAll('[data-nav23], [data-v19-go]').forEach(button => {
