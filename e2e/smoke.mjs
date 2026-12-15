@@ -172,23 +172,28 @@ for (const width of [375, 768, 1280]) {
   await page.locator('#settings-tab-preview').press('Home');
   check(`${width}px: instellingen Home opent profiel`, await page.locator('#settings-pane-profile').isVisible());
   // A nonempty error card is not a successful forecast.
-  await context.route('https://api.open-meteo.com/v1/forecast**', route => route.fulfill({ json:{
+  // Isolate mocked responses from the service worker and any earlier dashboard requests.
+  const weatherPage = await browser.newPage({serviceWorkers:'block',viewport:{width,height:800}});
+  await weatherPage.route(url => !url.href.startsWith(base), route => route.abort());
+  await weatherPage.route('https://api.open-meteo.com/v1/forecast**', route => route.fulfill({ json:{
     current:{temperature_2m:8,apparent_temperature:4,wind_speed_10m:14,weather_code:3,relative_humidity_2m:75},
     daily:{time:['2026-12-15','2026-12-16'],weather_code:[3,3],temperature_2m_min:[3,4],temperature_2m_max:[8,9],
       precipitation_probability_max:[60,30],precipitation_sum:[1,0]},
     hourly:{time:['2026-12-15T10:00','2026-12-15T11:00'],temperature_2m:[6,7],precipitation:[0,1]}
   }}));
-  await context.route('https://air-quality-api.open-meteo.com/**', route => route.fulfill({json:{
+  await weatherPage.route('https://air-quality-api.open-meteo.com/**', route => route.fulfill({json:{
     current:{european_aqi:31,pm2_5:7,pm10:10,grass_pollen:8}
   }}));
-  await page.goto(base+'#/weather');
-  await page.reload();
-  await page.locator('.weather-current25').waitFor();
-  await page.locator('.weather-air27').waitFor();
-  check(`${width}px: twee grafieken, één kledingadvies en actuele luchtgegevens`,
-    await page.locator('.weather-chart25 svg').count() === 2 &&
-    await page.getByRole('heading',{name:'Kledingadvies'}).count() === 1 &&
-    (await page.locator('.weather-air27').innerText()).includes('AQI 31'));
+  await weatherPage.goto(base+'#/weather');
+  await weatherPage.locator('.weather-current25').waitFor();
+  await weatherPage.locator('.weather-air27').waitFor();
+  const charts = await weatherPage.locator('.weather-chart25 svg').count();
+  const advice = await weatherPage.locator('h2').filter({hasText:/^Kledingadvies$/}).count();
+  const air = await weatherPage.locator('.weather-air27 strong').first().textContent();
+  check(`${width}px: twee weergrafieken`,charts === 2,String(charts));
+  check(`${width}px: één kledingadvies`,advice === 1,String(advice));
+  check(`${width}px: actuele luchtgegevens`,air === 'AQI 31',air);
+  await weatherPage.close();
   for (const route of ['groceries','chores','auto24']) {
     await page.goto(base+'#/'+route);
     await page.waitForTimeout(300);
