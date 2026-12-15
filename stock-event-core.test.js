@@ -11,3 +11,6 @@ test('negative combined balance is rejected without changing baseline',()=>{
  assert.equal(baseline[0].amount,5);
 });
 test('unit mismatch rejected',()=>assert.throws(()=>project(baseline,[{id:'a',changes:[{stockId:'milk',unit:'litre',delta:2}]}]),/Invalid change/));
+
+test('decimal quantities cancel exactly',()=>assert.equal(project([{id:'milk',unit:'pack',amount:0.3}],[event('a',-0.1),event('b',-0.2)])[0].amount,0));
+test('unsupported precision is rejected',()=>assert.throws(()=>project(baseline,[event('a',0.0000001)]),/Unsupported quantity precision/));
