@@ -242,7 +242,7 @@ for (const width of [375, 768, 1280]) {
     check(`${width}px: route ${route} navigatiepositie`, width < 768 ? state.top > 0 && state.width >= width - 2 : state.left <= 1 && state.top <= 1 && state.height >= 790 && state.width < width / 2);
     check(`${width}px: route ${route} geen documentoverflow`, state.overflow <= 1, String(state.overflow));
     check(`${width}px: titel past op ${route}`, await page.locator('#pageTitle').evaluate(el =>
-      el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
+      el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).overflowY === "visible" && el.getBoundingClientRect().bottom <= el.closest(".topbar").getBoundingClientRect().bottom + 1));
     if (width === 375 && route === '#/planning') {
       check('Dag en datum blijven leesbaar', await page.locator('.st-agenda-day-heading .day-name, .st-agenda-day-heading .day-date').evaluateAll(nodes =>
         nodes.length >= 14 && nodes.every(el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 2)));

@@ -145,6 +145,7 @@
     const page = current, s = effectiveSub(), hub = NC.HUBS[page], def = hub && NC.subOf(page, s);
     if (!def) return;
     const keep = match(view, def.parts);
+    if(page==="budget19" && ["dashboard","vaste-lasten"].includes(s)) view.querySelectorAll("[data-household-panel]").forEach(el=>keep.add(el));
     (hub.always || []).forEach(sel => view.querySelectorAll(sel).forEach(el => keep.add(el)));
     const hide = el => el.classList.add('st-hidden');
     if (def.catchAll) {

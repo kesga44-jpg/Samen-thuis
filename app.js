@@ -670,6 +670,16 @@ function save({ touch = true, sync = true } = {}) {
     toast('Opslaan is geblokkeerd: beschadigde gegevens konden niet veilig worden bewaard. Maak een back-up en maak ruimte vrij.');
     return false;
   }
+  if (touch && window.HouseholdFlow && (data.meals.some(m=>m.shopPeople)||data.householdFlow?.linkedMeals)) {
+    const signature=JSON.stringify(data.meals.filter(m=>m.shopPeople).map(m=>{
+      const r=data.nutrition?.recipes?.find(r=>r.id===m.recipeId);
+      return [m.id,m.shopPeople,m.recipeId,r?.servingsOverride,r?.servings,r?.servingsKnown,r?.ingredients?.map(i=>[i.name,i.grams,i.gramsApprox])];
+    }));
+    if(signature!==data.householdFlow?.linkedMeals){
+      data.groceries=HouseholdFlow.shopping(data);
+      data.householdFlow||={};data.householdFlow.linkedMeals=signature;
+    }
+  }
   if (touch) data.meta.updatedAt = new Date().toISOString();
   try {
     writeDataToStorage();
@@ -3146,7 +3156,7 @@ console.info('Samen Thuis update 12.0 geladen');
       meals: [['title','Gerecht','text'],['date','Datum','date'],['type','Moment','select',['Ontbijt','Lunch','Avondeten','Snack']]],
       groceries: [['title','Product','text'],['category','Categorie','select',GROCERY_CATEGORIES],['done','Gekocht','checkbox']],
       chores: [['title','Taak','text'],['person','Voor wie','select',['Samen','Kees','Daphne']],['due','Eerste keer','date'],['repeat','Herhaling','select',['Eenmalig','Dagelijks','Wekelijks','2× per week','Elke 2 weken','Maandelijks']],['notes','Notitie','textarea']],
-      stock: [['title','Product','text'],['category','Plek','text'],['amount','Aantal','number'],['min','Minimum','number'],['unit','Eenheid','text']],
+      stock: [['title','Product','text'],['category','Plek','text'],['amount','Aantal','number'],['min','Minimum','number'],['unit','Eenheid','text'],['bestBefore','Houdbaar tot','date']],
       ideas: [['title','Idee','text'],['category','Categorie','text'],['note','Notitie','textarea'],['icon','Emoji','text']],
       home: [['title','Onderwerp','text'],['category','Categorie','text'],['due','Datum','date'],['note','Notitie','textarea']],
       trips: [['title','Onderwerp','text'],['date','Datum/deadline','date'],['type','Soort','text'],['note','Notitie','textarea'],['checkable','Afvinkbaar','checkbox'],['done','Afgerond','checkbox']]

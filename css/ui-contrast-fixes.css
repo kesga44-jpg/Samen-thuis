@@ -689,3 +689,11 @@ body.st-shell .topbar.st-wide-title .st-titles {order:3; flex:1 0 100%; max-widt
 html[data-theme20="dark"] body.st-shell #view :is(.st-agenda-day-heading,.st-planning-week .day,.list-item .item-main) :is(.day-name,.day-date,.day-empty,.st-agenda-day-meta,small) {
   color:#cad7e7!important; -webkit-text-fill-color:currentColor!important;
 }
+body.st-shell #view .hh {margin-block:12px;min-width:0;overflow-wrap:anywhere}
+body.st-shell #view .hh .hh {padding:8px;box-shadow:none}
+.hh summary,.hh a {cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--ink)}
+.hh progress {width:100%;accent-color:var(--st-active,#7054d8)}
+.hh form,.hh article {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-block:12px;border-top:1px solid var(--line)}
+.hh label:has(input[type=checkbox]) {display:flex;align-items:center;gap:10px;min-height:44px}
+.hh input[type=checkbox] {width:22px;height:22px;flex:none}
+.hh div:has(>[data-hstep]),.hh div:has(>label>[data-hstep]) {display:flex;justify-content:space-between;flex-wrap:wrap}
