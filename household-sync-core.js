@@ -111,8 +111,75 @@
     return local;
   }
 
+  // Only combine deltas whose origin and common starting quantity can be proven.
+  // Never infer independent consumption from two matching snapshots.
+  function reconcileStock(base, local, remote) {
+    if (![base, local, remote].every(rows => Array.isArray(rows) && (!rows.length || idList(rows)))) return null;
+    const index = rows => new Map(rows.map(row => [String(row.id), row]));
+    const L = index(local), R = index(remote);
+    const events = row => row.stockEvents ?? [];
+    const valid = rows => rows.every(row => {
+      const list = events(row);
+      return Array.isArray(list) && (!list.length || idList(list)) &&
+        list.every(e => typeof e.id === 'string' && Number.isFinite(e.delta));
+    });
+    if (![base, local, remote].every(valid)) return null;
+    // A meal spread over several rows must have the same complete payload on replay.
+    function sources(rows) {
+      const map = new Map();
+      for (const row of rows) for (const event of events(row)) {
+        if (!map.has(event.id)) map.set(event.id, []);
+        map.get(event.id).push(stable([row.id, event.delta]));
+      }
+      return map;
+    }
+    const other = sources(remote);
+    for (const [id, payload] of sources(local)) {
+      if (other.has(id) && !same(payload.sort(), other.get(id).sort())) return null;
+    }
+    const close = (x,y) => Math.abs(x-y) <= Number.EPSILON * 16 * Math.max(1,Math.abs(x),Math.abs(y));
+    for (const b of base) {
+      const k = String(b.id), l = L.get(k), r = R.get(k);
+      if (!l || !r) {
+        if ((l || r) && !same(b,l || r)) return null;
+        continue;
+      }
+      const changed = row => !same(row.amount,b.amount) || !same(events(row),events(b));
+      if (!changed(l) && !changed(r)) continue;
+      if (l.unit !== b.unit || r.unit !== b.unit) return null;
+      if (!changed(l) || !changed(r)) continue;
+      const start = Number(b.amount), prior = index(events(b));
+      if (!Number.isFinite(start) || start < 0) return null;
+      const combined = new Map(prior);
+      for (const row of [l,r]) {
+        const ledger = index(events(row));
+        for (const [id,e] of prior) if (!same(e,ledger.get(id))) return null;
+        let expected = start, added = false;
+        for (const [id,e] of ledger) if (!prior.has(id)) {
+          added = true;
+          expected += e.delta;
+          combined.set(id,e);
+        }
+        if (!added || !Number.isFinite(expected) || !Number.isFinite(row.amount) || !close(expected,row.amount)) return null;
+      }
+      const stockEvents = [...combined.values()].sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+      let amount = start;
+      for (const e of stockEvents) if (!prior.has(e.id)) amount += e.delta;
+      if (!Number.isFinite(amount) || (amount < 0 && !close(amount,0))) return null;
+      const result = {amount: Math.max(0,amount), stockEvents};
+      L.set(k,{...l,...result});
+      R.set(k,{...r,...result});
+    }
+    return [[...L.values()],[...R.values()]];
+  }
+
   // Voegt één onderdeel samen. Geeft { ok, value, conflicts } terug; ok=false betekent: gebruiker moet kiezen.
-  function mergeSection(base, local, remote, { onConflict = 'report' } = {}) {
+  function mergeSection(base, local, remote, { onConflict = 'report', section } = {}) {
+    if (section === 'stock' && local !== undefined && remote !== undefined && !(base === undefined && same(local,remote))) {
+      const rows = reconcileStock(base, local, remote);
+      if (!rows) return {ok:false, value:local, conflicts:['amount']};
+      [local,remote] = rows;
+    }
     const opts = { onConflict, conflicts: [] };
     const value = merge3(base, local, remote, opts);
     return { ok: opts.conflicts.length === 0, value, conflicts: opts.conflicts };
@@ -130,6 +197,7 @@
       let act;
       if (r && !hasL) act = 'pull';
       else if (hasL && !r) act = isEmptyValue(L[s]) ? 'none' : 'push';
+      else if (s === 'stock' && b && lh === rh && lh !== b.hash && r.version !== b.version && !res) act = 'conflict';
       else if (lh === rh) act = 'adopt';
       else if (res === 'remote') act = 'pull';
       else if (res === 'local') act = 'push';
@@ -243,7 +311,7 @@
         const forced = resolutions[s] === 'merge';
         const hasBase = Object.prototype.hasOwnProperty.call(baseValues, s) && base[s] && hashValue(baseValues[s]) === base[s].hash;
         if (remote[s] && (hasBase || forced)) {
-          const m = mergeSection(hasBase ? baseValues[s] : undefined, L[s], remote[s].value, { onConflict: forced && !isProtected(s) ? 'remote' : 'report' });
+          const m = mergeSection(hasBase ? baseValues[s] : undefined, L[s], remote[s].value, { section:s, onConflict: forced && !isProtected(s) ? 'remote' : 'report' });
           if (m.ok) {
             try {
               const version = await cloud.putState(householdId, s, await encrypt(m.value), remote[s].version);
@@ -302,7 +370,7 @@
     const L = sectionsOf(local), R = sectionsOf(remote), B = base ? sectionsOf(base) : null;
     const out = { ...local }; const conflicts = [];
     for (const s of [...new Set([...Object.keys(L), ...Object.keys(R)])]) {
-      const m = mergeSection(B ? (hasOwn(B, s) ? B[s] : undefined) : undefined, hasOwn(L, s) ? L[s] : undefined, hasOwn(R, s) ? R[s] : undefined, { onConflict });
+      const m = mergeSection(B ? (hasOwn(B, s) ? B[s] : undefined) : undefined, hasOwn(L, s) ? L[s] : undefined, hasOwn(R, s) ? R[s] : undefined, { section:s, onConflict });
       if (m.value === undefined) delete out[s]; else out[s] = m.value;
       m.conflicts.forEach(c => conflicts.push(`${s}${c && c !== '(onderdeel)' ? (c.startsWith('[') ? '' : '.') + c : ''}`));
     }

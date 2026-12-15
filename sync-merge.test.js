@@ -157,3 +157,22 @@ test('accountsynchronisatie blijft samenvoegen; legacy-sync is gepauzeerd', () =
   assert.match(fs.readFileSync(__dirname + '/household-sync-core.js', 'utf8'), /function mergeSection/);
   assert.match(app, /AUTO_SYNC_INTERVAL_MS = 30000/, 'app haalt elke 30 s nieuwe wijzigingen op als hij open staat');
 });
+
+test('stock: twee offline apparaten boeken elk één af, herhaalde sync blijft op drie', async () => {
+  const cloud = fakeCloud();
+  const a = device({stock:[{id:'milk',amount:5}]}), b = device({stock:[]});
+  await a.sync(cloud);
+  await b.sync(cloud);
+  for (const [client,id] of [[a,'manual:a'],[b,'manual:b']]) {
+    client.data.stock = [{id:'milk',amount:4,stockEvents:[{id,delta:-1}]}];
+  }
+  await a.sync(cloud);
+  assert.deepEqual((await b.sync(cloud)).merged,['stock']);
+  await a.sync(cloud);
+  await b.sync(cloud);
+  for (const client of [a,b]) {
+    assert.equal(client.data.stock[0].amount,3);
+    assert.equal(client.data.stock[0].stockEvents.length,2);
+  }
+  assert.equal(cloud.rows.stock.payload[0].amount,3);
+});
