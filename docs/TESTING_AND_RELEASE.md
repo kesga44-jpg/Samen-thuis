@@ -8,9 +8,9 @@
 | SQL-semantiek (RLS, RPC's) | onderdeel van `migrations-pg.test.js` | Lokaal en CI | PostgreSQL 14–16, **niet-root**-gebruiker (`initdb` weigert root); `PG_BIN` kiest expliciet een versie |
 | Lokale Supabase-grants, RLS en seed | `node --test supabase-local.test.js` | Lokaal, na `supabase start`/`db reset` | Docker; vaste Supabase CLI 3.1.0; PostgreSQL 15 |
 | Syntax | `node --check app.js` (+ nieuwe modules in CI) | CI | — |
-| Browser (mobiel/desktop, offline, Voeding) | `node e2e/smoke.mjs` | Lokaal (optioneel, niet in CI) | `npm i -g playwright && npx playwright install chromium` |
+| Browser (mobiel/desktop, offline, Voeding) | `node e2e/smoke.mjs` | Lokaal en Browser QA CI | `npm install --no-save --package-lock=false playwright@1.58.2` en `npx playwright install chromium webkit` |
 | Auto-contrast (Bewerk, statistiekfilters en -kaart) | `node e2e/auto-contrast.mjs` | Lokaal (optioneel, niet in CI) | Playwright + Chromium; `E2E_SHOTS` voor screenshots |
-| Browser: synchronisatie tussen twee apparaten | `node e2e/sync-merge.mjs` | Lokaal | Playwright (Supabase wordt nagebootst) |
+| Browser: isolatie oude synchronisatie | `node e2e/sync-merge.mjs` | Lokaal en Browser QA CI | Playwright (Supabase wordt nagebootst) |
 | Browser: documentimport en scan (PDF, DOCX, XLSX, XLS, OCR) | `E2E_LIVE_CDN=1 node e2e/import-browser.mjs` of `E2E_NPM_DIR=… node e2e/import-browser.mjs` | Lokaal | Playwright; live: internet; lokaal: uitgepakte npm-pakketten |
 | Precache bijwerken | `node scripts/sync-sw-assets.mjs samen-thuis-vNN-onderwerp` | Bij elke asset-wijziging | — |
 | SRI-hashes tegen live CDN | `node scripts/verify-sri.mjs` | Lokaal, vóór merge | Internet |
@@ -51,11 +51,11 @@ De lokale Supabase-stack is in deze testopzet op PostgreSQL 15 gepind. Een gesla
 | `supabase-local.test.js` | Supabase-platformdefaults versus migratiegrants, rollen/eigenaarschap, RLS, SECURITY DEFINER en synthetische account-/legacy-importscenario's; geen Phase 3 | — |
 
 
-`e2e/sync-merge.mjs` (9 controles): twee browsercontexten met de echte app (oude code-sync) en een nagebootste `household_data`-tabel; gelijktijdige toevoegingen worden samengevoegd, terugkeren naar de app haalt nieuwe wijzigingen op, een echt conflict vraagt een keuze, "Beide samenvoegen" werkt.
+`e2e/sync-merge.mjs` (5 controles): twee browsercontexten met nagebootste `household_data`; de oude route blijft gepauzeerd, stuurt geen verzoeken vanaf de eerste paginalaad, behoudt lokale gegevens en wijzigt de oude cloudrij niet. Dit bewijst geen werking van accountsync.
 
 `e2e/import-browser.mjs` (9 controles): PDF via geverifieerde pdf.js-import, DOCX, XLSX (alle werkbladen), XLS, OCR van een afbeelding, gescande PDF, gemanipuleerde mammoth en pdf.js worden geweigerd.
 
-`e2e/smoke.mjs` (35 controles): start zonder JS-fouten op 375/768/1280 px, Voeding-hub en subpagina's, product opslaan, recept importeren met voorbeeld, geen horizontale scroll, geen BrainyQuote-script, offline laden via service worker. Alle externe verzoeken worden in deze test geblokkeerd.
+`e2e/smoke.mjs`: Chromium en WebKit, 375/768/1280 px en 812×375 landscape, dashboard, alle geregistreerde routes, personalisatie, voeding, offline laden en RSS-fixture. Overige externe verzoeken worden geblokkeerd. Gebruik `E2E_BROWSER=webkit` voor een lokale WebKit-run.
 
 ## 3. Release-checklist
 
@@ -63,12 +63,16 @@ De lokale Supabase-stack is in deze testopzet op PostgreSQL 15 gepind. Een gesla
 2. `node --test *.test.js` groen (als niet-root, met PostgreSQL); bij wijzigingen aan databasebeveiliging ook de lokale Supabase-test na `db reset`.
 3. Bij asset-wijziging: `?v=` in `index.html` verhoogd en `node scripts/sync-sw-assets.mjs samen-thuis-vNN-onderwerp` gedraaid (`sw-assets.test.js` controleert de lijst).
 4. Bij bibliotheekwijziging: `node scripts/verify-sri.mjs` groen.
-5. `node e2e/smoke.mjs` lokaal groen (aanbevolen).
+5. Browser QA op beide engines groen; controleer ook legacy-isolatie. WebKit op Linux vervangt geen fysieke iOS-test.
 6. `CHANGELOG.md` en betrokken documentatie bijgewerkt.
 7. PR-beschrijving: doel, bestanden, risico, testplan, wat níet getest is.
 8. Eigenaar reviewt en merget. GitHub Pages publiceert `main`.
 9. Na publicatie handmatig op telefoon en laptop: app openen, verversen (nieuwe service worker), Voeding openen, één barcode opzoeken (eerste live OFF-controle), weer/pollen tonen bronvermelding.
 10. Edge Functions alleen na apart akkoord deployen (`docs/MIGRATIONS.md` § 3), daarna aanbiedingen testen met en zonder aanmelding.
+
+## Praktijkcontrole accountsync (apart van CI)
+
+Gebruik twee bevoegde accounts in een testhuishouden, bij voorkeur staging. Leg vooraf de backup- en herstelstatus vast. Voeg op beide apparaten verschillende herkenbare testboodschappen toe, controleer ontvangst na terugkeer naar de app en na offline/herverbinden, en controleer een gelijktijdige wijziging van hetzelfde testveld. Leg uitkomst, appversie en eventuele conflicten vast zonder persoonsgegevens of sleutels in logs. Stop bij ontbrekende gegevens; geen legacy-afsluiting of productie-mutaties zonder afzonderlijke goedkeuring volgens [PR E](PR_E_STATUS.md). Deze checklist is nog geen uitgevoerd praktijkbewijs.
 
 ## 4. Terugdraaien
 
