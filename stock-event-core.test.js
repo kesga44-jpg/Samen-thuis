@@ -58,3 +58,12 @@ test('different baseline or event payload rejects merge',()=>{
 test('independent consumption cannot silently create negative stock',()=>{
  assert.throws(()=>mergeStates(snapshot([event('a',-3)]),snapshot([event('b',-3)])),/Invalid combined balance/);
 });
+
+test('browser global works without CommonJS or storage',()=>{
+ const context={};
+ require('node:vm').runInNewContext(require('node:fs').readFileSync(require('node:path').join(__dirname,'stock-event-core.js'),'utf8'),context);
+ const api=context.SamenThuisStockEvents;
+ assert.equal(typeof api.mergeStates,'function');
+ assert.equal(api.project(baseline,[event('a',2)])[0].amount,7);
+ assert.equal(Object.keys(context).length,1);
+});
