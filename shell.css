@@ -14,14 +14,7 @@ body.st-shell .bottom-nav,
 body.st-shell .mobile-nav23,
 body.st-shell .mobile-nav-scroll23,
 body.st-shell #mobileNav23,
-body.st-shell .dock21,
-body.st-shell .dock219,
-body.st-shell #dock21,
-body.st-shell #dock219,
-body.st-shell #sheet21,
-body.st-shell .legacy-mobile23,
-body.st-shell .old21,
-body.st-shell [data-v19-moremenu] { display: none !important; }
+body.st-shell .legacy-mobile23 { display: none !important; }
 
 html, body.st-shell { overflow-x: hidden; max-width: 100%; }
 body.st-shell .app-shell { display: block !important; min-height: 100dvh; }
