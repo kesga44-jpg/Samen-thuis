@@ -313,3 +313,10 @@ html:root[data-theme20] body.st-shell.st-glass20 #view :is(input,textarea)::plac
 @media(min-width:768px){body.st-shell .st-nav{border-top:0;border-inline-end:1px solid var(--line);box-shadow:none}body.st-shell #view,body.st-shell #stHub,body.st-shell .st-crumbs{max-width:1440px;width:100%;box-sizing:border-box}body.st-shell .st-tabs{flex-wrap:wrap}}
 @media(min-width:1180px){body.st-shell :is(.st-planning-week,.st-meal-week,.st-routines-board .household-week){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}body.st-shell :is(.st-planning-week .day,.st-meal-week .day,.st-routines-board .household-day){width:auto;min-width:0;overflow-wrap:anywhere}}
 @media(min-width:1600px){body.st-shell .st-hub .st-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Compact landscape screens: keep the navigation rail usable without consuming excessive width. */
+@media (min-width:768px) and (max-height:500px) {
+  body.st-shell { --st-rail-width: 88px; }
+  body.st-shell .st-nav { padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); gap:4px; }
+  body.st-shell .st-nav a { min-height:48px; height:auto; flex-direction:column; justify-content:center; padding-inline:4px; gap:4px; font-size:.75rem; }
+}
