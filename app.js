@@ -1096,7 +1096,7 @@ function groceryOfferHint(item) {
   const today = todayISO();
   const matches = (data.offers25 || []).filter(o =>
     o.validFrom && o.validTo && o.validFrom <= today && o.validTo >= today &&
-    normalizeProductKey(o.name || '') === key);
+    sameProductTitle(o.name, item.title));
   if (!matches.length) return '';
   return matches.slice(0,3).map(o => {
     const price = o.price != null && o.price !== '' && Number.isFinite(Number(o.price)) && Number(o.price)>=0 && (!o.currency || o.currency==='EUR')
@@ -1107,8 +1107,7 @@ function groceryOfferHint(item) {
 }
 
 function groceryRow(item) {
-  const matches = data.stock.filter(s => normalizeProductKey(s.title) === normalizeProductKey(item.title));
-  const stockItem = matches.length === 1 ? matches[0] : null;
+  const stockItem = uniqueStockMatch(item.title);
   const receipt = item.stockReceipt;
   const receive = item.done && stockItem && !receipt ? `<button class="secondary" data-grocery-receive="${esc(item.id)}">Naar voorraad</button>` : receipt ? '<small class="muted">Voorraad bijgewerkt</small>' : '';
   return `<div class="list-item"><button class="check ${item.done ? 'done' : ''}" data-toggle="groceries:${item.id}" aria-label="Afvinken">${item.done ? '✓' : ''}</button><div class="item-main"><strong class="${item.done ? 'done-text' : ''}">${esc(item.title)}</strong>${!item.done?groceryOfferHint(item):''}</div><button class="delete" data-delete="groceries:${item.id}" aria-label="Verwijderen">×</button>${receive}</div>`;
@@ -1276,7 +1275,17 @@ function handleQuestionSubmit(event) {
 }
 
 function normalizeProductKey(title) {
-  return title.toLowerCase().replace(/^✓\s*/, '').replace(/\s+/g, ' ').trim();
+  return String(title ?? '').toLowerCase().replace(/^✓\s*/, '').replace(/\s+/g, ' ').trim();
+}
+
+function sameProductTitle(left, right) {
+  const key = normalizeProductKey(left);
+  return Boolean(key) && key === normalizeProductKey(right);
+}
+
+function uniqueStockMatch(title) {
+  const matches = data.stock.filter(item => sameProductTitle(item.title, title));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function categorizeProduct(title) {
@@ -1320,7 +1329,7 @@ function addGroceries(items) {
   let added = 0;
   let updated = 0;
   items.forEach(item => {
-    const existing = data.groceries.find(candidate => normalizeProductKey(candidate.title) === normalizeProductKey(item.title));
+    const existing = data.groceries.find(candidate => sameProductTitle(candidate.title, item.title));
     if (existing) {
       if (item.done && !existing.done) { existing.done = true; updated += 1; }
       if (!existing.category || existing.category === 'Overig') existing.category = item.category;
@@ -2102,9 +2111,8 @@ document.addEventListener('click', event => {
   if (receive) {
     const item = data.groceries.find(g => g.id === receive.dataset.groceryReceive);
     if (!item || !item.done || item.stockReceipt) return;
-    const matches = data.stock.filter(s => normalizeProductKey(s.title) === normalizeProductKey(item.title));
-    if (matches.length !== 1) return;
-    const target = matches[0];
+    const target = uniqueStockMatch(item.title);
+    if (!target) return;
     const raw = prompt('Hoeveel ' + (target.unit || 'eenheden') + ' toevoegen aan ' + target.title + '?', '1');
     if (raw === null) return;
     const quantity = Number(raw.trim().replace(',', '.'));
@@ -2119,8 +2127,7 @@ document.addEventListener('click', event => {
   if (stockShop) {
     const item = data.stock.find(candidate => candidate.id === stockShop.dataset.stockShop);
     if (!item || Number(item.amount) > Number(item.min)) return;
-    const key = normalizeProductKey(item.title);
-    if (data.groceries.some(candidate => !candidate.done && normalizeProductKey(candidate.title) === key)) {
+    if (data.groceries.some(candidate => !candidate.done && sameProductTitle(candidate.title, item.title))) {
       toast('Staat al op de boodschappenlijst'); return;
     }
     data.groceries.push({ id: id(), title: item.title, category: categorizeProduct(item.title), done: false });
@@ -6714,7 +6721,7 @@ document.addEventListener('click', event => {
     const ledger = data.budgetV23?.financialLedger;
     const expenses = Array.isArray(ledger?.expenses) ? ledger.expenses : [];
     const open = data.groceries.filter(g => !g.done);
-    const low = data.stock.filter(s => Number(s.amount)<=Number(s.min) && !open.some(g=>normalizeProductKey(g.title)===normalizeProductKey(s.title)));
+    const low = data.stock.filter(s => Number(s.amount)<=Number(s.min) && !open.some(g=>sameProductTitle(g.title,s.title)));
     const fuel = (data.fuelEntries || []).filter(f => Number(f.total)>0 && !expenses.some(e=>e.externalId==='fuel:'+f.id));
     const trips = (data.tripFolders || []).filter(f=>f.startDate>=today && !(data.budgetV23?.goals || []).some(g=>g.tripFolderId===f.id));
     const home = data.home.filter(h=>['Onderhoud','Klus'].includes(h.category)&&h.due&&h.due<=today&&!data.chores.some(c=>c.homeItemId===h.id));
