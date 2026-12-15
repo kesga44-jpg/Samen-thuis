@@ -5335,6 +5335,7 @@ console.info('Samen Thuis update 16.0 geladen');
     if (board) {
       const details=document.createElement('details');
       details.className='card st-household-week-details';
+      details.open=true;
       const summary=document.createElement('summary');
       summary.textContent='Weekschema en voortgang';
       details.appendChild(summary);
