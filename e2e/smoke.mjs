@@ -159,6 +159,25 @@ for (const width of [375, 768, 1280]) {
   await context.close();
 }
 
+// Compact landscape: verify the navigation rail at phone-sized landscape dimensions.
+{
+  const context = await browser.newContext({ viewport: { width: 812, height: 375 } });
+  const page = await context.newPage();
+  await context.route(url => !url.href.startsWith(base), route => route.abort());
+  await page.goto(base, { waitUntil: 'load' });
+  await page.locator('#stNav a').first().waitFor({state:'visible'});
+  const state = await page.evaluate(() => {
+    const nav = document.querySelector('#stNav');
+    const rect = nav.getBoundingClientRect();
+    const links = [...nav.querySelectorAll('a')];
+    return {width:rect.width, count:links.length, visible:links.every(a=>{const r=a.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1}), overflow:document.documentElement.scrollWidth-innerWidth};
+  });
+  check('landscape: compacte navigatie met vijf bereikbare links', state.width<=100 && state.count===5 && state.visible, JSON.stringify(state));
+  check('landscape: geen horizontale documentoverflow', state.overflow<=1, String(state.overflow));
+  if (shots) await page.screenshot({path:path.join(shots,'landscape-812.png')});
+  await context.close();
+}
+
 // Offline: na eerste bezoek moet de app zonder server laden (service worker).
 {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
