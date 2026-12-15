@@ -905,7 +905,7 @@ function renderMeals() {
 function renderGroceries() {
   const groups = groupBy(data.groceries, item => item.category || 'Overig');
   const categories = [...new Set([...GROCERY_CATEGORIES, ...Object.keys(groups)])].sort((a,b)=>Number((groups[b]||[]).some(item=>!item.done))-Number((groups[a]||[]).some(item=>!item.done)));
-  return `<section class="card st-food-summary"><div><p class="eyebrow">Boodschappenlijst</p><h2>${data.groceries.length&&data.groceries.every(item=>item.done)?'Alles gekocht':data.groceries.filter(item=>!item.done).length+' producten open'}</h2><p>${data.groceries.filter(item=>item.done).length} van ${data.groceries.length} gekocht</p></div><progress aria-label="Boodschappen gekocht" max="${Math.max(1,data.groceries.length)}" value="${data.groceries.filter(item=>item.done).length}"></progress></section><details class="card import-card st-grocery-import grocery-import"><summary>Boodschappen importeren</summary><div><p class="eyebrow">Lijst verdelen</p><h2>Plakken of uploaden</h2><p>Hoeveelheden blijven staan. De app deelt producten automatisch in; regels met ✓ worden als gekocht gemarkeerd.</p></div><textarea id="groceryImportText" placeholder="250 g spinazie\n1 teentje knoflook\n✓ Zout"></textarea><div class="button-row"><button class="primary" data-import-groceries>Verdelen over categorieën</button><button class="secondary" data-pick-file="groceryImportFile">TXT, CSV of JSON kiezen</button></div></details>
+  return `<section class="card st-food-summary"><div><p class="eyebrow">Boodschappenlijst</p><button class="secondary" data-grocery-ledger>Kassabon boeken</button><h2>${data.groceries.length&&data.groceries.every(item=>item.done)?'Alles gekocht':data.groceries.filter(item=>!item.done).length+' producten open'}</h2><p>${data.groceries.filter(item=>item.done).length} van ${data.groceries.length} gekocht</p></div><progress aria-label="Boodschappen gekocht" max="${Math.max(1,data.groceries.length)}" value="${data.groceries.filter(item=>item.done).length}"></progress></section><details class="card import-card st-grocery-import grocery-import"><summary>Boodschappen importeren</summary><div><p class="eyebrow">Lijst verdelen</p><h2>Plakken of uploaden</h2><p>Hoeveelheden blijven staan. De app deelt producten automatisch in; regels met ✓ worden als gekocht gemarkeerd.</p></div><textarea id="groceryImportText" placeholder="250 g spinazie\n1 teentje knoflook\n✓ Zout"></textarea><div class="button-row"><button class="primary" data-import-groceries>Verdelen over categorieën</button><button class="secondary" data-pick-file="groceryImportFile">TXT, CSV of JSON kiezen</button></div></details>
     <div class="grid three grocery-groups">${categories.map(category => {
       const items = groups[category] || [];
       if (!items.length) return '';
@@ -6817,6 +6817,40 @@ document.addEventListener('click', event => {
         ledgerCore25.addExpense(ledger,fields,pots,{allowOverdraw:true});
       }
       syncGoalMirrors25(ledger); save(); render(); toast('Tankbeurt geboekt in financiën');
+    } catch (error) { toast(error.message || 'Boeken mislukt'); }
+  });
+
+  document.addEventListener('click', event => {
+    if (!event.target.closest('[data-grocery-ledger]') || !ledgerCore25) return;
+    const raw = prompt('Totaalbedrag kassabon (€)', '');
+    if (raw === null) return;
+    const amount = Number(raw.trim().replace(',', '.'));
+    if (!Number.isFinite(amount) || amount <= 0) { toast('Vul een geldig bedrag in'); return; }
+    const date = prompt('Datum kassabon (JJJJ-MM-DD)', todayISO());
+    if (date === null) return;
+    const shop = prompt('Winkel', '');
+    if (shop === null || !shop.trim()) return;
+    const receipt = prompt('Bonnummer (verplicht voor controle op dubbele boekingen)', '');
+    if (receipt === null || !receipt.trim()) return;
+    const budget = ledgerBudget25(), pots = ledgerPots25(budget), ledger = ledgerState25(budget,pots);
+    const externalId = 'grocery:' + JSON.stringify([date,shop.trim().toLowerCase(),receipt.trim().toLowerCase()]);
+    if (ledger.expenses.some(x => x.externalId === externalId)) { toast('Deze kassabon is al geboekt'); return; }
+    const choices = pots.filter(p => p.kind !== 'goal' && p.kind !== 'investment');
+    if (!choices.length) { toast('Maak eerst een budgetpotje aan'); return; }
+    const selected = prompt('Kies budgetpotje:\n' + choices.map((p,i)=>(i+1)+'. '+p.label).join('\n'), '');
+    if (selected === null) return;
+    const pot = choices[Number(selected)-1];
+    if (!pot) { toast('Kies een geldig potje'); return; }
+    const fields = {amount,date,category:'Boodschappen',description:'Kassabon · '+shop.trim(),potId:pot.id,externalId};
+    if (!confirm('Boek '+moneyLedger25(Math.round(amount*100))+' op '+pot.label+'? Controleer of de bon niet al handmatig is geboekt.')) return;
+    try {
+      try { ledgerCore25.addExpense(ledger,fields,pots); }
+      catch (error) {
+        if (error.code !== 'INSUFFICIENT_FUNDS') throw error;
+        if (!confirm(error.message+' Toch registreren?')) return;
+        ledgerCore25.addExpense(ledger,fields,pots,{allowOverdraw:true});
+      }
+      syncGoalMirrors25(ledger); save(); render(); toast('Kassabon geboekt');
     } catch (error) { toast(error.message || 'Boeken mislukt'); }
   });
 
