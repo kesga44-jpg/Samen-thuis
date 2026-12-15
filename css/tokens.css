@@ -28,3 +28,17 @@ html[data-appearance="minimal"] {
 html[data-appearance="minimal"] .card {
   box-shadow: none;
 }
+
+/* ST-24 semantic component tokens; inherit active user theme and radius. */
+:root {
+  --st-card-radius: var(--user-radius, var(--radius-md));
+  --st-card-padding: 16px;
+  --st-card-gap: 12px;
+  --st-control-min: 44px;
+  --st-progress-height: 7px;
+  --st-component-border: var(--line);
+  --st-component-surface: var(--paper);
+  --st-component-text: var(--ink);
+  --st-component-accent: var(--st-accent, var(--blue));
+}
+@media (min-width:768px) { :root { --st-card-padding:20px; } }
