@@ -89,7 +89,7 @@ for (const width of [375, 768, 1280]) {
   await page.locator('.dash18 .stats18 button[data-view="chores"]').click();
   await page.waitForTimeout(300);
   check(`${width}px: dashboard metric opens routines`, await page.locator('.st-routines-board').isVisible());
-  await page.goto(base + '#/today'); await page.waitForTimeout(300);
+  await page.goto(base + '#/today'); await page.reload({waitUntil:'load'}); await page.locator('.dash18 .stats18 button[data-view="chores"]').waitFor({state:'visible'});
   check(`${width}px: date retained`, await page.locator('.dash18 .dh18 h2[data-today-greeting]').isVisible());
   await page.locator('.dash18 .stats18 button[data-view="planning"]').click(); await page.waitForTimeout(300);
   check(`${width}px: seven agenda day controls`, await page.locator('[data-agenda-jump]').count() === 7);
@@ -100,17 +100,17 @@ for (const width of [375, 768, 1280]) {
   } else {
     check(`${width}px: agenda day button clickable`,false,JSON.stringify(agendaState));
   }
-  await page.goto(base + '#/today'); await page.waitForTimeout(300);
+  await page.goto(base + '#/today'); await page.reload({waitUntil:'load'}); await page.locator('.dash18 .stats18 button[data-view="chores"]').waitFor({state:'visible'});
   await page.locator('.dash18 .stats18 button[data-view="chores"]').click(); await page.waitForTimeout(300);
   check(`${width}px: three household progress panels`, await page.locator('.st-household-person progress').count() === 3);
-  await page.goto(base + '#/today'); await page.waitForTimeout(300);
+  await page.goto(base + '#/today'); await page.reload({waitUntil:'load'}); await page.locator('.dash18 .stats18 button[data-view="chores"]').waitFor({state:'visible'});
   await page.locator('.dash18 .stats18 button[data-view="groceries"]').click(); await page.waitForTimeout(300);
   check(`${width}px: grocery progress`, await page.locator('.st-food-summary progress').count() === 1);
-  await page.goto(base + '#/today'); await page.waitForTimeout(300);
+  await page.goto(base + '#/today'); await page.reload({waitUntil:'load'}); await page.locator('.dash18 .stats18 button[data-view="chores"]').waitFor({state:'visible'});
   check(`${width}px: meal shortcut visible`, await page.locator('.dash18 .st-dashboard-meal-link').isVisible());
   await page.locator('.dash18 .st-dashboard-meal-link').click(); await page.waitForTimeout(300);
   check(`${width}px: meal shortcut opens weekmenu`, await page.locator('.st-meal-week').isVisible());
-  await page.goto(base + '#/today'); await page.waitForTimeout(300);
+  await page.goto(base + '#/today'); await page.reload({waitUntil:'load'}); await page.locator('.dash18 .stats18 button[data-view="chores"]').waitFor({state:'visible'});
   const quote = await page.locator('.quote-card').count() ? await page.locator('.quote-card').innerText() : '';
   check(`${width}px: BrainyQuote RSS wordt in de productiekaart getoond`, /Stay curious & kind\./.test(quote) && /Jane Doe/.test(quote));
   check(`${width}px: quote heeft een bronlink en geen geïnjecteerde HTML`, await page.locator('.quote-card a[href="https://www.brainyquote.com/link/quotebr.rss"]').count() === 1 && await page.locator('.quote-card img, .quote-card script').count() === 0 && !(await page.evaluate(() => window.__brainyQuoteXss)));
