@@ -1320,7 +1320,7 @@ function sameProductTitle(left, right) {
 }
 
 // Validate the entire batch before changing any stock item.
-function applyStockChanges(changes) {
+function applyStockChanges(changes, source = "manual:" + id()) {
   const next = new Map();
   for (const {stockId,delta} of changes) {
     const matches = data.stock.filter(item => item.id === stockId);
@@ -1331,7 +1331,18 @@ function applyStockChanges(changes) {
     if (!Number.isFinite(current) || current < 0 || !Number.isFinite(amount) || amount < 0) return false;
     next.set(item,amount);
   }
-  for (const [item,amount] of next) item.amount = amount;
+  // Keep the source and its quantity together in the encrypted stock row.
+  const pending = [];
+  for (const [item,amount] of next) {
+    const history = item.stockEvents ?? [];
+    if (!Array.isArray(history) || history.some(event => !event || event.id === source)) return false;
+    const delta = amount - Number(item.amount);
+    if (delta) pending.push({item, amount, history, delta});
+  }
+  for (const {item, amount, history, delta} of pending) {
+    item.stockEvents = [...history, {id:source, delta}];
+    item.amount = amount;
+  }
   return true;
 }
 
@@ -2152,7 +2163,7 @@ document.addEventListener('click', event => {
     }
     if (!changes.length) { toast('Geen voorraad geselecteerd'); return; }
     if (!confirm('Voorraad afboeken voor ' + meal.title + '?')) return;
-    if (!applyStockChanges(changes.map(change=>({stockId:change.stockId,delta:-change.quantity})))) {
+    if (!applyStockChanges(changes.map(change=>({stockId:change.stockId,delta:-change.quantity})), "meal:" + meal.id)) {
       toast('Voorraad gewijzigd of ongeldig; niets afgeboekt'); return;
     }
     meal.stockConsumption = {date:todayISO(), changes};
@@ -2170,7 +2181,7 @@ document.addEventListener('click', event => {
     if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(Number(target.amount))) {
       toast('Vul een geldige positieve hoeveelheid in'); return;
     }
-    if (!applyStockChanges([{stockId:target.id,delta:quantity}])) { toast('Voorraad ongeldig; niets toegevoegd'); return; }
+    if (!applyStockChanges([{stockId:target.id,delta:quantity}], "receipt:" + item.id)) { toast('Voorraad ongeldig; niets toegevoegd'); return; }
     item.stockReceipt = { stockId: target.id, quantity, date: todayISO() };
     save(); render(); toast('Voorraad bijgewerkt'); return;
   }
