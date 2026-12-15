@@ -71,6 +71,7 @@
   }
   function setRoute(page, s = null, focusId = '') {
     if (!NC.sectionOf(page)) return;
+    s = s && NC.subOf(page, s) ? s : null;
     const hash = hashFor(page, s);
     if (location.hash !== hash) { idx += 1; trail[idx] = hash; history.pushState({ st: 1, idx }, '', hash); }
     apply({ page, sub: s }, focusId);
