@@ -1,10 +1,17 @@
 'use strict';
 // Pure prototype; not connected to production persistence.
+// Prototype precision: at most six decimal places, integer arithmetic.
+const SCALE=1000000;
+function ticks(value) {
+  const scaled=Math.round(value*SCALE);
+  if (!Number.isFinite(value)||!Number.isSafeInteger(scaled)||scaled/SCALE!==value) throw new Error('Unsupported quantity precision');
+  return BigInt(scaled);
+}
 function project(baseline, events) {
   const amounts = new Map();
   for (const item of baseline) {
     if (!item.id || amounts.has(item.id) || !Number.isFinite(item.amount) || item.amount < 0 || !item.unit) throw new Error('Invalid baseline');
-    amounts.set(item.id,{...item});
+    amounts.set(item.id,{...item,amount:ticks(item.amount)});
   }
   const seen = new Map();
   for (const event of events) {
@@ -19,9 +26,9 @@ function project(baseline, events) {
       continue;
     }
     seen.set(event.id,signature);
-    for(const c of changes) amounts.get(c.stockId).amount+=c.delta;
+    for(const c of changes) amounts.get(c.stockId).amount+=ticks(c.delta);
   }
-  for(const item of amounts.values()) if(!Number.isFinite(item.amount)||item.amount<0) throw new Error('Invalid combined balance');
-  return [...amounts.values()];
+  for(const item of amounts.values()) if(item.amount<0n||item.amount>BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Invalid combined balance');
+  return [...amounts.values()].map(item=>({...item,amount:Number(item.amount)/SCALE}));
 }
 module.exports={project};
