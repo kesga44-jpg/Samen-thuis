@@ -54,4 +54,21 @@ function appendEvent(raw,event) {
   state.events.push(event);
   return restoreState(state);
 }
-module.exports={project,buildEvent,restoreState,appendEvent};
+function canonical(value) {
+  if(Array.isArray(value)) return value.map(canonical);
+  if(value && typeof value==='object') return Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])]));
+  return value;
+}
+function mergeStates(left,right) {
+  const a=restoreState(left), b=restoreState(right);
+  const signature=v=>JSON.stringify(canonical(v));
+  if(a.baselineId!==b.baselineId || signature(a.baseline)!==signature(b.baseline)) throw new Error('Baseline conflict');
+  const events=new Map();
+  for(const event of [...a.events,...b.events]){
+    const normalized={...event,changes:[...event.changes].sort((x,y)=>signature(x).localeCompare(signature(y)))};
+    if(events.has(event.id)&&signature(events.get(event.id))!==signature(normalized)) throw new Error('Event conflict');
+    events.set(event.id,normalized);
+  }
+  return restoreState({...a,events:[...events.values()].sort((x,y)=>x.id.localeCompare(y.id))});
+}
+module.exports={project,buildEvent,restoreState,appendEvent,mergeStates};
