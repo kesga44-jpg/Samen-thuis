@@ -20,10 +20,11 @@
 
   // Blokken op de pagina 'Meer'. Alleen pagina's die niet al in de onderbalk staan, zodat niets dubbel wordt aangeboden.
   const MORE_GROUPS = [
-    { title: 'Plannen', tiles: [['planning', 'calendar', 'Agenda', 'Afspraken en agenda’s'], ['tasks', 'check', 'Taken', 'Wat moet er gebeuren'], ['ideas', 'heart', 'Date ideeën', 'Samen leuke dingen doen'], ['trips', 'plane', 'Reizen', 'Reismappen en boekingen']] },
-    { title: 'Huishouden', tiles: [['meals', 'utensils', 'Weekmenu', 'Wat eten we'], ['voeding', 'book', 'Voeding', 'Voedingsplanning en productinformatie'], ['groceries', 'cart', 'Boodschappen', 'Lijst en prijsreferentie'], ['offers', 'tag', 'Aanbiedingen', 'Actuele supermarktprijzen'], ['stock', 'box', 'Voorraad & vriezer', 'Wat is er in huis'], ['chores', 'repeat', 'Routines', 'Huishoudtaken en herhalingen'], ['home', 'house', 'Woning', 'Onderhoud en woninginfo']] },
+    { title: 'Planning & huishouden', tiles: [['planning', 'calendar', 'Agenda', 'Afspraken en agenda’s'], ['tasks', 'check', 'Taken', 'Wat moet er gebeuren'], ['chores', 'repeat', 'Routines', 'Huishoudtaken en herhalingen'], ['home', 'house', 'Woning', 'Onderhoud en woninginfo']] },
+    { title: 'Voeding & boodschappen', tiles: [['meals', 'utensils', 'Weekmenu', 'Wat eten we'], ['voeding', 'book', 'Voeding', 'Voedingsplanning en productinformatie'], ['groceries', 'cart', 'Boodschappen', 'Lijst en prijsreferentie'], ['offers', 'tag', 'Aanbiedingen', 'Actuele supermarktprijzen'], ['stock', 'box', 'Voorraad & vriezer', 'Wat is er in huis']] },
+    { title: 'Samen & vrije tijd', tiles: [['ideas', 'heart', 'Date ideeën', 'Samen leuke dingen doen'], ['programs', 'tv', "Programma's", 'Series, films en uitjes'], ['trips', 'plane', 'Reizen', 'Reismappen en boekingen']] },
     { title: 'Sport & gezondheid', tiles: [['sportcoach', 'dumbbell', 'Sport & Training', 'Trainingsschema’s en voortgang']] },
-    { title: 'Overig', tiles: [['programs', 'tv', "Programma's", 'Series, films en uitjes'], ['imports243', 'upload', 'Importeren', 'Gegevens inlezen'], ['extra19', 'sparkles', 'Extra', 'Handige snelkoppelingen'], ['settings', 'gear', 'Instellingen', 'Profiel, sync en back-ups']] }
+    { title: 'Beheer & instellingen', tiles: [['imports243', 'upload', 'Importeren', 'Gegevens inlezen'], ['extra19', 'sparkles', 'Extra', 'Handige snelkoppelingen'], ['settings', 'gear', 'Instellingen', 'Profiel, sync en back-ups']] }
   ];
 
   // Opsplitsing van lange pagina's. Elke subpagina toont een deel van de bestaande pagina;
