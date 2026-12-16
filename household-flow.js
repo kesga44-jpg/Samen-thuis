@@ -6,7 +6,7 @@ const presets={'Dagstart':[0,2,5],'Sunday Set-Up':steps.map((_,i)=>i),'Maandstar
 const labels=['dag','week','maand','jaar'];
 const flow=()=>data.householdFlow||{};
 const panel=(title,body)=>`<details class="card hh"><summary>${esc(title)}</summary>${body}</details>`;
-const input=(name,label,value='',type='text')=>`<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value||'')}" ${type==='number'?'min="0" step="any"':''}></label>`;
+const input=(name,label,value='',type='text')=>`<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value??'')}" ${type==='number'?'min="0" step="any"':''}></label>`;
 const btn=(action,text)=>`<button type="button" class="secondary" data-hh="${action}">${esc(text)}</button>`;
 const submit='<button class="primary">Bewaren</button>';
 function routines(day){
@@ -44,7 +44,7 @@ function manual(){
  <h3>Overdracht</h3><p>Selecteer wat je wilt afdrukken. Controleer de tekst vooraf.</p>${assets().map((x,i)=>`<label><input type="checkbox" data-share="${i}">${esc([x.title||x.name||x.plate,x.service?.owner,x.service?.contact,x.service?.manual].filter(Boolean).join(' · '))}</label>`).join('')}${btn('print','Selectie afdrukken') }`);
 }
 function meals(day){
- return panel('Recepten naar boodschappen',`<p>Alleen bekende gramgewichten met een bekend aantal porties. Voorraad en open handmatige regels in gram of kilo tellen mee bij gelijke namen. Vul 0 in om te ontkoppelen.</p><form data-flow="basket">${data.meals.map((m,i)=>{
+ return panel('Recepten naar boodschappen',`<p>Alleen bekende gramgewichten met een bekend aantal porties. Voorraad en open handmatige regels in gram of kilo tellen mee bij gelijke namen. Sla opnieuw op om de lijst met de huidige voorraad te berekenen. Vul 0 in om te ontkoppelen.</p><form data-flow="basket">${data.meals.map((m,i)=>{
  const r=data.nutrition?.recipes?.find(r=>r.id===m.recipeId);
  return m.shopPeople||r&&(r.servingsKnown||r.servingsOverride)&&m.date>=day?input('m'+i,m.date+' · '+m.title+' · personen',m.shopPeople,'number'):'';
  }).join('')}${submit}</form><a href="#/voeding/weekmenu">Recept koppelen</a> · <a href="#/groceries">Boodschappen</a>`);
@@ -96,13 +96,13 @@ render=function(...args){
  }
  return result;
 };
-function commit(fn){
+function commit(fn,options){
  const before=structuredClone(data);
  data.householdFlow||={};fn(data.householdFlow);
- if(!save()){data=before;render();return}
- const open=[...document.querySelectorAll('.hh[open]')].map(x=>x.querySelector('summary').textContent.split(' · ')[0]);
+ if(!save(options)){data=before;render();return}
+ const open=[...document.querySelectorAll('details.hh')].map(x=>x.open);
  render();
- document.querySelectorAll('.hh').forEach(x=>{if(open.includes(x.querySelector('summary').textContent.split(' · ')[0]))x.open=true});
+ document.querySelectorAll('details.hh').forEach((x,i)=>{x.open=!!open[i]});
 }
 document.addEventListener('change',e=>{
  const el=e.target,k=el.dataset.hstep;
@@ -126,7 +126,7 @@ document.addEventListener('submit',e=>{
  if(done)history.push({date:done,km,paid});
  x.service={...service,history:history.sort((a,b)=>a.date.localeCompare(b.date))};
  }
- });
+ },{refreshBasket:k==='basket'});
 },true);
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-hh="later"]')){

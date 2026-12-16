@@ -791,17 +791,6 @@ body.st-glass20 .light-surface23 small,
 body.st-glass20 .light-surface23 .muted,
 body.st-glass20 .daily-question .answer-grid>article small{color:#66768a!important;-webkit-text-fill-color:#66768a!important}
 
-.legacy-mobile23{display:none!important}
-/* =========================================================
-   17. MOBIELE NAVIGATIE — swipebare onderbalk
-   ========================================================= */
-.mobile-nav23{position:fixed;z-index:11000;left:12px;right:12px;bottom:max(10px,env(safe-area-inset-bottom));height:82px;padding:7px;border:1px solid var(--glass20-line);border-radius:26px;background:var(--dock20);box-shadow:0 18px 50px rgba(0,0,0,.30),inset 0 1px rgba(255,255,255,.14);-webkit-backdrop-filter:blur(28px) saturate(175%);backdrop-filter:blur(28px) saturate(175%)}
-.mobile-nav-scroll23{height:100%;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
-.mobile-nav-scroll23::-webkit-scrollbar{display:none}
-.mobile-nav23 button{flex:0 0 78px;height:66px;border:1px solid transparent;border-radius:19px;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;scroll-snap-align:center;padding:5px 3px;box-shadow:none}
-.mobile-nav23 button span{font-size:1.25rem;line-height:1}.mobile-nav23 button small{font-size:.65rem;color:inherit!important;-webkit-text-fill-color:currentColor!important;white-space:nowrap}
-.mobile-nav23 button.active{background:var(--dock20-active);color:var(--ink);border-color:rgba(255,255,255,.12)}
-@media(min-width:901px){.mobile-nav23{display:none!important}}
 @media(max-width:900px){body{padding-bottom:116px!important}}
 
 /* =========================================================
@@ -825,43 +814,6 @@ body.st-glass20 .daily-question .answer-grid>article small{color:#66768a!importa
 @media(max-width:700px){.budget-grid23{grid-template-columns:1fr}.kpis23{grid-template-columns:1fr 1fr}.goals23{grid-template-columns:1fr}.fields23{grid-template-columns:1fr 1fr}.budget-sheet23{padding:14px}.fixed-row23{grid-template-columns:1fr auto}.fixed-row23 button{grid-row:2}.chart-row23{grid-template-columns:88px 1fr}.chart-row23>b{grid-column:2;text-align:right}}
 
 @media(max-width:900px){
-  .mobile-nav23{
-    left:0!important;
-    right:0!important;
-    bottom:0!important;
-    height:calc(92px + env(safe-area-inset-bottom))!important;
-    padding:7px 10px max(8px,env(safe-area-inset-bottom))!important;
-    border:0!important;
-    border-radius:0!important;
-    background:#17243a!important;
-    box-shadow:0 -8px 28px rgba(23,36,58,.13)!important;
-    -webkit-backdrop-filter:none!important;
-    backdrop-filter:none!important;
-  }
-  .mobile-nav-scroll23{
-    gap:4px!important;
-    align-items:stretch!important;
-    scroll-padding-inline:10px;
-  }
-  .mobile-nav23 button{
-    flex:0 0 92px!important;
-    height:76px!important;
-    border-radius:15px!important;
-    color:#dfe8f2!important;
-    background:transparent!important;
-    border:0!important;
-  }
-  .mobile-nav23 button.active{
-    color:#fff!important;
-    background:rgba(255,255,255,.12)!important;
-  }
-  .mobile-nav23 button span{font-size:1.28rem!important}
-  .mobile-nav23 button small{
-    font-size:.70rem!important;
-    font-weight:650!important;
-    color:inherit!important;
-    -webkit-text-fill-color:currentColor!important;
-  }
   body{padding-bottom:calc(108px + env(safe-area-inset-bottom))!important}
 }
 
@@ -1067,20 +1019,6 @@ body.st-glass20 .hero-card *{
   -webkit-text-fill-color:currentColor;
 }
 
-@media(max-width:900px){
-  .mobile-nav23{
-    overflow:hidden !important;
-  }
-  .mobile-nav-scroll23{
-    overflow-x:auto !important;
-    overflow-y:hidden !important;
-    scroll-behavior:smooth;
-    -webkit-overflow-scrolling:touch;
-    scrollbar-width:none;
-    overscroll-behavior-x:contain;
-  }
-  .mobile-nav-scroll23::-webkit-scrollbar{display:none}
-}
 
 /* =========================================================
    KLEURCONTRACT
@@ -1246,25 +1184,6 @@ body.st-glass20 button.primary{
   -webkit-text-fill-color:#fff!important;
 }
 
-/* =========================================================
-   MOBIELE ONDERBALK
-   Horizontaal swipebaar; de positie wordt door app.js bewaard.
-   ========================================================= */
-@media(max-width:900px){
-  .mobile-nav23{
-    overflow:hidden!important;
-  }
-  .mobile-nav-scroll23{
-    overflow-x:auto!important;
-    overflow-y:hidden!important;
-    -webkit-overflow-scrolling:touch;
-    scrollbar-width:none;
-    overscroll-behavior-x:contain;
-  }
-  .mobile-nav-scroll23::-webkit-scrollbar{
-    display:none;
-  }
-}
 
 /* =========================================================
    20. STRUCTUREEL DARK-SURFACE KLEURCONTRACT
@@ -1562,58 +1481,10 @@ html[data-theme19="dark"] .auto-tabs24,html[data-theme19="dark"] .fill24,html[da
 /* v24.7 statistiek voertuigfilter */
 .stats-filter24{margin-bottom:14px;padding:16px}.stats-filter-head24{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.stats-filter-head24 small{display:block;color:var(--muted);font-weight:800;letter-spacing:.05em}.stats-filter-head24 strong{display:block;margin-top:3px;font-size:1.05rem}.stats-filter-head24 button{border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:9px 12px;font-weight:800;color:var(--ink)}.stats-filter-head24 button.active{background:var(--ink);color:#fff;border-color:var(--ink)}.stats-car-options24{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stats-car-options24 label{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper);cursor:pointer}.stats-car-options24 label.selected{border-color:var(--blue);background:var(--blue-soft)}.stats-car-options24 input{width:18px;height:18px}.stats-car-options24 span{font-weight:800}.stats-car-options24 span small{display:block;color:var(--muted);font-weight:600;margin-top:2px}@media(max-width:560px){.stats-car-options24{grid-template-columns:1fr}.stats-filter-head24{align-items:flex-start}.stats-filter-head24 button{white-space:nowrap}}
 
-/* =========================================================
-   v24.8 — iPhone-achtige Liquid Glass onderbalk
-   ========================================================= */
 @media(max-width:900px){
   body{padding-bottom:112px!important}
-  .mobile-nav23{
-    position:fixed!important;
-    left:12px!important;right:12px!important;bottom:max(10px,env(safe-area-inset-bottom))!important;
-    width:auto!important;height:auto!important;min-height:72px!important;
-    padding:0!important;margin:0!important;
-    border:1px solid rgba(255,255,255,.62)!important;
-    border-radius:28px!important;
-    background:rgba(246,249,253,.72)!important;
-    -webkit-backdrop-filter:blur(28px) saturate(180%)!important;
-    backdrop-filter:blur(28px) saturate(180%)!important;
-    box-shadow:0 14px 40px rgba(18,35,58,.18),inset 0 1px 0 rgba(255,255,255,.82)!important;
-    overflow:hidden!important;z-index:1000!important;
-  }
-  .mobile-nav-scroll23{
-    display:flex!important;align-items:stretch!important;gap:5px!important;
-    padding:7px!important;min-height:72px!important;
-    scroll-padding-inline:12px!important;
-    background:transparent!important;
-  }
-  .mobile-nav-scroll23>button{
-    flex:0 0 76px!important;min-width:76px!important;height:58px!important;
-    display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;
-    margin:0!important;padding:6px 5px!important;border:0!important;border-radius:20px!important;
-    background:transparent!important;box-shadow:none!important;
-    color:#26364b!important;-webkit-text-fill-color:#26364b!important;
-    opacity:.72!important;transition:background .18s ease,opacity .18s ease,transform .18s ease!important;
-  }
-  .mobile-nav-scroll23>button span{font-size:1.22rem!important;line-height:1!important;color:inherit!important;-webkit-text-fill-color:inherit!important}
-  .mobile-nav-scroll23>button small{font-size:.68rem!important;line-height:1.05!important;font-weight:750!important;white-space:nowrap!important;color:inherit!important;-webkit-text-fill-color:inherit!important}
-  .mobile-nav-scroll23>button.active{
-    background:rgba(255,255,255,.82)!important;
-    color:#13243b!important;-webkit-text-fill-color:#13243b!important;
-    opacity:1!important;
-    box-shadow:0 5px 16px rgba(25,50,78,.12),inset 0 0 0 1px rgba(255,255,255,.72)!important;
-  }
-  .mobile-nav-scroll23>button:active{transform:scale(.96)!important}
 }
 
-/* In dark/system-dark blijft de dock bewust een lichte glass-surface met DONKERE tekst. */
-@media(max-width:900px) and (prefers-color-scheme:dark){
-  .mobile-nav23{background:rgba(231,237,246,.74)!important;border-color:rgba(255,255,255,.42)!important}
-  .mobile-nav-scroll23>button,.mobile-nav-scroll23>button *{color:#17243a!important;-webkit-text-fill-color:#17243a!important}
-  .mobile-nav-scroll23>button.active{background:rgba(255,255,255,.72)!important;color:#0d1d33!important;-webkit-text-fill-color:#0d1d33!important}
-}
-html[data-theme20="dark"] .mobile-nav23,html[data-theme19="dark"] .mobile-nav23{background:rgba(231,237,246,.74)!important;border-color:rgba(255,255,255,.42)!important}
-html[data-theme20="dark"] .mobile-nav-scroll23>button,html[data-theme20="dark"] .mobile-nav-scroll23>button *,html[data-theme19="dark"] .mobile-nav-scroll23>button,html[data-theme19="dark"] .mobile-nav-scroll23>button *{color:#17243a!important;-webkit-text-fill-color:#17243a!important}
-html[data-theme20="dark"] .mobile-nav-scroll23>button.active,html[data-theme19="dark"] .mobile-nav-scroll23>button.active{background:rgba(255,255,255,.76)!important;color:#0d1d33!important;-webkit-text-fill-color:#0d1d33!important}
 
 .weather-page25{display:block}
 .weather-page25 [data-weather-page-body]{display:grid;gap:16px}
@@ -1671,11 +1542,6 @@ html[data-accent20="custom"] body.st-glass20 button.primary{
 html[data-accent20="custom"] .sidebar .nav-item.active{
   background:var(--accent-button-bg,var(--blue))!important;
   color:var(--accent-button-text,#fff)!important;
-}
-html[data-accent20="custom"] .mobile-nav23 button.active{
-  background:var(--accent-button-bg,var(--blue))!important;
-  color:var(--accent-button-text,#fff)!important;
-  -webkit-text-fill-color:var(--accent-button-text,#fff)!important;
 }
 .ledger25{display:grid;gap:18px;margin-top:18px}
 .ledger25 .card-head{align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:0}

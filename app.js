@@ -660,7 +660,7 @@ function formConfig(view) {
   return configs[view];
 }
 
-function save({ touch = true, sync = true } = {}) {
+function save({ touch = true, sync = true, refreshBasket = false } = {}) {
   if (DATA_LOCKED || identitySwitching) {
     if (DATA_LOCKED) toast(identityLockMessage());
     return false;
@@ -675,7 +675,7 @@ function save({ touch = true, sync = true } = {}) {
       const r=data.nutrition?.recipes?.find(r=>r.id===m.recipeId);
       return [m.id,m.shopPeople,m.recipeId,r?.servingsOverride,r?.servings,r?.servingsKnown,r?.ingredients?.map(i=>[i.name,i.grams,i.gramsApprox])];
     }));
-    if(signature!==data.householdFlow?.linkedMeals){
+    if(refreshBasket||signature!==data.householdFlow?.linkedMeals){
       data.groceries=HouseholdFlow.shopping(data);
       data.householdFlow||={};data.householdFlow.linkedMeals=signature;
     }
@@ -912,11 +912,12 @@ function renderWeekControls(start, type) {
 
 function renderPlanning() {
   const days = weekDates(agendaWeekStart);
+  const weekCount = data.planning.filter(item => days.includes(item.date) && calendarById(item.calendarId).visible !== false).length;
   return planningModuleNav('planning') + `<div class="calendar-toolbar st-planning-toolbar">
       ${renderWeekControls(agendaWeekStart, 'agenda')}
       <div class="calendar-filters" aria-label="Agenda's tonen">${data.calendars.map(calendar => `<button class="calendar-filter ${calendar.visible !== false ? 'active' : ''}" data-calendar-toggle="${calendar.id}"><i style="background:${esc(calendar.color)}"></i>${esc(calendar.name)}</button>`).join('')}</div>
     </div>
-    <section class="card st-agenda-overview"><div class="card-head"><div><p class="eyebrow">Weekoverzicht</p><h2>Jullie planning</h2></div><strong class="st-agenda-count">${data.planning.filter(item => days.includes(item.date) && calendarById(item.calendarId).visible !== false).length} afspraken</strong></div><div class="st-agenda-strip">${days.map(day => { const count = data.planning.filter(item => item.date === day && calendarById(item.calendarId).visible !== false).length; return `<button type="button" class="st-agenda-day ${day === todayISO() ? 'is-today' : ''}" data-agenda-jump="${day}" aria-label="${fmtDate(day)}, ${count} afspraken"><span>${fmtDate(day,{weekday:'short'})}</span><strong>${parseDate(day).getDate()}</strong><small>${count}</small></button>`; }).join('')}</div></section>
+    <section class="card st-agenda-overview"><div class="card-head"><div><p class="eyebrow">Weekoverzicht</p><h2>Jullie planning</h2></div><strong class="st-agenda-count">${weekCount} ${weekCount === 1 ? "afspraak" : "afspraken"}</strong></div><div class="st-agenda-strip">${days.map(day => { const count = data.planning.filter(item => item.date === day && calendarById(item.calendarId).visible !== false).length; return `<button type="button" class="st-agenda-day ${day === todayISO() ? 'is-today' : ''}" data-agenda-jump="${day}" aria-label="${fmtDate(day)}, ${count} afspraken"><span>${fmtDate(day,{weekday:'short'})}</span><strong>${parseDate(day).getDate()}</strong><small>${count}</small></button>`; }).join('')}</div></section>
     <div class="week calendar-week st-planning-week">${days.map(day => {
       const events = data.planning.filter(item => item.date === day && calendarById(item.calendarId).visible !== false).sort(sortPlanning);
       return `<section id="st-agenda-${day}" class="day ${day === todayISO() ? 'today' : ''}"><div class="st-agenda-day-heading"><div><div class="day-name">${fmtDate(day, { weekday: 'long' })}</div><div class="day-date">${parseDate(day).getDate()}</div></div><span class="st-agenda-day-meta">${day===todayISO()?'Vandaag · ':''}${events.length} ${events.length===1?'afspraak':'afspraken'}</span></div><div class="st-agenda-events">${events.map(calendarEvent).join('') || '<p class="day-empty">Geen afspraken</p>'}</div></section>`;
@@ -5957,13 +5958,7 @@ requestAnimationFrame(enhance20);
 'use strict';
 if(window.__ST_V23__) return; window.__ST_V23__=true;
 
-const NAV23=[
- ['today','⌂','Dashboard'],['planning','▦','Agenda'],['tasks','☑','Taken'],
- ['groceries','✓','Boodschappen'],['stock','▤','Voorraad'],['offers','％','Aanbiedingen'],['budget19','€','Budget'],
- ['meals','♨','Weekmenu'],['chores','⌁','Huishouden'],['challenges','✦','Challenges'],['weather','☀','Weer'],['programs','▶',"Programma's"],
- ['ideas','♡','Date ideeën'],['home','⌂','Woning'],['trips','✈','Reizen'],
- ['extra19','＋','Extra'],['settings','⚙','Instellingen']
-];
+
 
 const DEFAULT_BUDGET23={
  incomes:{Kees:2731,Daphne:3427},
@@ -6182,16 +6177,6 @@ function applySavingsProposal23(){
  document.querySelectorAll('[data-sav-prop]').forEach(inp=>{const g=b.goals.find(x=>x.id===inp.dataset.savProp);if(g)g.monthly=Math.max(0,n23(inp.value))});
  save();render();
 }
-function mobileNav23(){
- // The active shell owns navigation; do not rebuild or scroll the hidden legacy dock.
- if(document.body.classList.contains('st-shell')) return;
- document.querySelectorAll('.mobile-nav,.bottom-nav').forEach(x=>x.classList.add('legacy-mobile23'));
- let nav=document.querySelector('#mobileNav23');
- if(!nav){nav=document.createElement('nav');nav.id='mobileNav23';nav.className='mobile-nav23';nav.setAttribute('aria-label','Pagina navigatie');document.body.append(nav)}
- nav.innerHTML=`<div class="mobile-nav-scroll23">${NAV23.map(([key,icon,label])=>`<button data-nav23="${key}" class="${current===key?'active':''}"><span>${icon}</span><small>${label}</small></button>`).join('')}</div>`;
- const active=nav.querySelector('.active');
- requestAnimationFrame(()=>active?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'}));
-}
 function go23(view){
  current=view;
  if(view!=='budget19'&&view!=='extra19'&&sections[view]){setupNav();document.querySelector('#pageTitle').textContent=sections[view].label;document.querySelector('#addBtn').style.display=['today','settings'].includes(view)?'none':''}
@@ -6203,11 +6188,9 @@ const baseRender23=render;
 render=function(...args){
  if(current==='budget19'){document.querySelector('#view').innerHTML=renderBudget23();updateSyncBadge();}
  else baseRender23(...args);
- requestAnimationFrame(mobileNav23);
 };
 
 document.addEventListener('click',e=>{
- const nav=e.target.closest('[data-nav23]');if(nav){e.preventDefault();go23(nav.dataset.nav23);return}
  if(e.target.closest('[data-budget23-addfixed]')){editFixed23(null);return}
  const ef=e.target.closest('[data-budget23-fixed]');if(ef){editFixed23(Number(ef.dataset.budget23Fixed));return}
  const df=e.target.closest('[data-budget23-delfixed]');if(df&&confirm('Deze vaste last verwijderen?')){budget23().fixed.splice(Number(df.dataset.budget23Delfixed),1);save();render();return}
@@ -6222,7 +6205,6 @@ document.addEventListener('change',e=>{
  const f=e.target.closest('[data-budget23-field]');if(f){setBudgetField23(f.dataset.budget23Field,f.value);return}
  const h=e.target.closest('[data-budget23-house]');if(h){budget23().houseCategories[Number(h.dataset.budget23House)].amount=n23(h.value);save();render();}
 });
-requestAnimationFrame(mobileNav23);
 })();
 
 /* v23.2 visual integration 2026-09-18 06:17:59 +0000 */
@@ -6416,17 +6398,15 @@ function deleteCar24(carId){
   if(c.isDefault&&data.cars[0])data.cars[0].isDefault=true;
   save();render();toast('Voertuig verwijderd');
 }
-function nav24(){if(document.body.classList.contains('st-shell'))return;const desktop=document.querySelector('.sidebar nav');if(desktop&&!desktop.querySelector('[data-v24-auto]')){const settings=desktop.querySelector('[data-v19-go="settings"], [data-view="settings"]');const b=document.createElement('button');b.className='nav-item';b.dataset.v24Auto='';b.innerHTML='<span>⛽</span>Auto';desktop.insertBefore(b,settings||null)}const scroll=document.querySelector('.mobile-nav-scroll23');if(scroll&&!scroll.querySelector('[data-v24-auto]')){const b=document.createElement('button');b.dataset.v24Auto='';b.className=current==='auto24'?'active':'';b.innerHTML='<span>⛽</span><small>Auto</small>';scroll.append(b)}}
-
 // Open-Meteo Air Quality API: pollen + luchtkwaliteit naast het bestaande Open-Meteo weer.
 const AQ24='stAirQualityV24';
 function level24(v){v=num24(v);return v>=50?'Hoog':v>=10?'Verhoogd':v>0?'Laag':'Zeer laag'}
 function aqiText24(v){v=num24(v);return v<=20?'Goed':v<=40?'Redelijk':v<=60?'Matig':v<=80?'Slecht':'Zeer slecht'}
 async function air24(force=false){if(current!=='today')return;const dash=document.querySelector('[data-dash18]');if(!dash)return;let card=dash.querySelector('[data-air24]');if(!card){card=document.createElement('section');card.className='air24';card.dataset.air24='';card.dataset.widget18='air';const grid=dash.querySelector('.dg18');grid?.append(card)}if(!card)return;card.innerHTML='<strong>Pollen & luchtkwaliteit</strong><p class="muted">Open-Meteo ophalen…</p>';try{const loc=window.SamenThuisWeatherLocation25?.()||{place:'Rotterdam',lat:51.9225,lon:4.47917},key=`${loc.lat},${loc.lon}`;let q=null;if(!force)try{const c=JSON.parse(localStorage.getItem(AQ24)||'null');if(c&&c.key===key&&Date.now()-c.t<1800000)q=c.q}catch(_){}if(!q){const u=new URL('https://air-quality-api.open-meteo.com/v1/air-quality');u.searchParams.set('latitude',String(loc.lat));u.searchParams.set('longitude',String(loc.lon));u.searchParams.set('current','european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,ragweed_pollen');u.searchParams.set('timezone','Europe/Amsterdam');const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw 0;q=await r.json();localStorage.setItem(AQ24,JSON.stringify({t:Date.now(),key,q}))}const c=q.current||{};const known=v=>typeof v==='number'&&Number.isFinite(v);const measurement=v=>known(v)?v.toFixed(1):'Niet beschikbaar';const pol=[['Gras',c.grass_pollen],['Berk',c.birch_pollen],['Els',c.alder_pollen],['Bijvoet',c.mugwort_pollen],['Ambrosia',c.ragweed_pollen]].sort((a,b)=>num24(b[1])-num24(a[1]));card.innerHTML=`<div class="air-head24"><div><small>OPEN-METEO · ${esc(loc.place.toUpperCase())}</small><h3>Pollen & luchtkwaliteit</h3></div><button data-air24-refresh>↻</button></div><div class="aqi24"><span class="aqi-badge24">AQI ${known(c.european_aqi)?Math.round(c.european_aqi):'–'}</span><div><strong>${known(c.european_aqi)?aqiText24(c.european_aqi):'Niet beschikbaar'}</strong><small>PM2.5 ${measurement(c.pm2_5)} · PM10 ${measurement(c.pm10)} µg/m³</small></div></div><div class="pollen-grid24">${pol.map(([n,v])=>`<div><span>${n}</span><b>${known(v)?level24(v):'Niet beschikbaar'}</b><small>${known(v)?measurement(v)+' korrels/m³':'–'}</small></div>`).join('')}</div><p class="air-note24">Indicatie van omgevingswaarden; geen persoonlijk medisch advies. Bron: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0).</p>`}catch(_){card.innerHTML='<strong>Pollen & luchtkwaliteit</strong><p>Gegevens tijdelijk niet beschikbaar. <button class="text-btn" data-air24-refresh>Opnieuw</button></p>'}}
-const baseRender24=render;render=function(...args){if(current==='auto24'){document.querySelector('#view').innerHTML=autoPage24();updateSyncBadge();if(!document.body.classList.contains('st-shell'))requestAnimationFrame(nav24);return}const r=baseRender24(...args);requestAnimationFrame(()=>{if(!document.body.classList.contains('st-shell'))nav24();air24()});return r};
-document.addEventListener('click',e=>{if(e.target.closest('[data-v24-auto]')){current='auto24';render();return}const t=e.target.closest('[data-auto24-tab]');if(t){autoTab24=t.dataset.auto24Tab;render();return}const ed=e.target.closest('[data-auto24-edit]');if(ed){autoTab24='add';document.querySelector('#view').innerHTML=`<div class="auto24">${tabs24()}<header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Tankbeurt bewerken</h1></div></header>${tabs24()}<section class="auto-body24">${fillForm24(data.fuelEntries.find(x=>x.id===ed.dataset.auto24Edit))}</section></div>`;return}const del=e.target.closest('[data-auto24-delete]');if(del&&confirm('Tankbeurt verwijderen?')){data.fuelEntries=data.fuelEntries.filter(x=>x.id!==del.dataset.auto24Delete);save();autoTab24='fills';render();return}const ca=e.target.closest('[data-auto24-car]');if(ca){editCar24(ca.dataset.auto24Car);return}if(e.target.closest('[data-auto24-newcar]')){editCar24();return}const dc=e.target.closest('[data-auto24-deletecar]');if(dc){deleteCar24(dc.dataset.auto24Deletecar);return}const p=e.target.closest('[data-auto24-period]');if(p){statsPeriod24=p.dataset.auto24Period;render();return}if(e.target.closest('[data-auto24-allcars]')){statsCars24=[];render();return}const sc=e.target.closest('[data-auto24-statcar]');if(sc){const id=sc.dataset.auto24Statcar;const currentIds=selectedCars24();if(sc.checked){statsCars24=[...new Set([...currentIds,id])]}else{statsCars24=currentIds.filter(x=>x!==id);if(!statsCars24.length){sc.checked=true;toast('Selecteer minimaal één auto');return}}render();return}if(e.target.closest('[data-air24-refresh]'))air24(true)});
+const baseRender24=render;render=function(...args){if(current==='auto24'){document.querySelector('#view').innerHTML=autoPage24();updateSyncBadge();return}const r=baseRender24(...args);requestAnimationFrame(()=>air24());return r};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-auto24-tab]');if(t){autoTab24=t.dataset.auto24Tab;render();return}const ed=e.target.closest('[data-auto24-edit]');if(ed){autoTab24='add';document.querySelector('#view').innerHTML=`<div class="auto24">${tabs24()}<header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Tankbeurt bewerken</h1></div></header><section class="auto-body24">${fillForm24(data.fuelEntries.find(x=>x.id===ed.dataset.auto24Edit))}</section></div>`;return}const del=e.target.closest('[data-auto24-delete]');if(del&&confirm('Tankbeurt verwijderen?')){data.fuelEntries=data.fuelEntries.filter(x=>x.id!==del.dataset.auto24Delete);save();autoTab24='fills';render();return}const ca=e.target.closest('[data-auto24-car]');if(ca){editCar24(ca.dataset.auto24Car);return}if(e.target.closest('[data-auto24-newcar]')){editCar24();return}const dc=e.target.closest('[data-auto24-deletecar]');if(dc){deleteCar24(dc.dataset.auto24Deletecar);return}const p=e.target.closest('[data-auto24-period]');if(p){statsPeriod24=p.dataset.auto24Period;render();return}if(e.target.closest('[data-auto24-allcars]')){statsCars24=[];render();return}const sc=e.target.closest('[data-auto24-statcar]');if(sc){const id=sc.dataset.auto24Statcar;const currentIds=selectedCars24();if(sc.checked){statsCars24=[...new Set([...currentIds,id])]}else{statsCars24=currentIds.filter(x=>x!==id);if(!statsCars24.length){sc.checked=true;toast('Selecteer minimaal één auto');return}}render();return}if(e.target.closest('[data-air24-refresh]'))air24(true)});
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-fuel24-form]');if(!f)return;e.preventDefault();const fd=new FormData(f),lit=num24(fd.get('liters'));let total=num24(fd.get('total')),price=num24(fd.get('pricePerLiter'));if(!total&&price&&lit)total=price*lit;if(!price&&total&&lit)price=total/lit;const old=data.fuelEntries.find(x=>x.id===f.dataset.editId)||{};const item={...old,id:old.id||id24(),carId:String(fd.get('carId')),date:String(fd.get('date')),odometer:num24(fd.get('odometer')),liters:lit,total,pricePerLiter:price,fuelGrade:String(fd.get('fuelGrade')),station:String(fd.get('station')||''),partialFill:fd.has('partialFill'),missedPrevious:fd.has('missedPrevious'),note:String(fd.get('note')||'')};if(old.id)Object.assign(old,item);else data.fuelEntries.push(item);save();autoTab24='fills';render();toast('Tankbeurt opgeslagen')});
-ensureCar24();save({touch:false,sync:false});requestAnimationFrame(()=>{if(!document.body.classList.contains('st-shell'))nav24();air24()});
+ensureCar24();save({touch:false,sync:false});requestAnimationFrame(()=>air24());
 })();
 
 /* build v24.2 · FuelMate stats/charts + vehicle owner/tank capacity + RDW/APK */
@@ -6565,13 +6545,8 @@ function template243(){
  if(importTarget243==='auto')content=JSON.stringify({app:'fuelmate',version:1,vehicles:[{id:1,name:'Kees',makeModel:'Seat Ibiza',year:2012,plate:'JB796D',tankLiters:45,isDefault:1}],fillups:[{id:1,vehicleId:1,date:'2026-09-19T11:43:00',odometer:165275,volume:46.4,totalCost:108.44,partial:0,missedFill:0,station:'',grade:0,note:''}]},null,2);
  const blob=new Blob([content],{type:isJson?'application/json':'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
-function navImport243(){if(document.body.classList.contains('st-shell'))return;
- const desktop=document.querySelector('.sidebar nav');if(desktop&&!desktop.querySelector('[data-import243-go]')){const settings=desktop.querySelector('[data-v19-go="settings"],[data-view="settings"]');const b=document.createElement('button');b.className=current==='imports243'?'active nav-item':'nav-item';b.dataset.import243Go='';b.innerHTML='<span>↥</span>Importeren';desktop.insertBefore(b,settings||null)}
- const scroll=document.querySelector('.mobile-nav-scroll23');if(scroll&&!scroll.querySelector('[data-import243-go]')){const b=document.createElement('button');b.dataset.import243Go='';b.className=current==='imports243'?'active':'';b.innerHTML='<span>↥</span><small>Import</small>';scroll.append(b)}
-}
-const prevRender243=render;render=function(...args){if(current==='imports243'){document.querySelector('#view').innerHTML=renderImport243();updateSyncBadge();if(!document.body.classList.contains('st-shell'))requestAnimationFrame(navImport243);return}const r=prevRender243(...args);if(!document.body.classList.contains('st-shell'))requestAnimationFrame(navImport243);return r};
+const prevRender243=render;render=function(...args){if(current==='imports243'){document.querySelector('#view').innerHTML=renderImport243();updateSyncBadge();return}return prevRender243(...args)};
 document.addEventListener('click',e=>{
- if(e.target.closest('[data-import243-go]')){current='imports243';render();return}
  const j=e.target.closest('[data-import243-jump]');if(j){importTarget243=j.dataset.import243Jump;importFile243=null;render();return}
  if(e.target.closest('[data-import243-run]')){runImport243();return}
  if(e.target.closest('[data-import243-template]')){template243();return}
@@ -6580,49 +6555,7 @@ document.addEventListener('change',e=>{
  if(e.target.matches('[data-import243-target]')){importTarget243=e.target.value;importFile243=null;render();return}
  if(e.target.matches('[data-import243-file]')){importFile243=e.target.files?.[0]||null;render();return}
 });
-requestAnimationFrame(navImport243);
 })();
-
-/* build v24.3 · centrale importpagina voor alle app-onderdelen */
-
-/* build v24.5 · fix Auto JSON/Excel importer scope (cars/fuelEntries/plate) */
-
-/* build v24.6 · veilige merge-import */
-
-/* build v24.7 · logische Auto-tabs + statistieken per geselecteerde auto(s) */
-
-
-/* =========================================================
-   SAMEN THUIS v24.8 — LOGISCHE LIQUID-GLASS ONDERNAVIGATIE
-   Volgorde: dagelijks -> huishouden -> geld/auto -> plannen -> beheer.
-   Auto en Import blijven hun bestaande handlers gebruiken.
-   ========================================================= */
-(()=>{'use strict';
- if(window.__ST248_DOCK__)return;window.__ST248_DOCK__=true;
- const ORDER248=['today','planning','tasks','groceries','stock','offers','budget19','meals','chores','challenges','weather','programs','ideas','home','trips','auto24','extra19','imports243','settings'];
- const LABEL248={today:'Dashboard',planning:'Agenda',tasks:'Taken',groceries:'Boodschappen',stock:'Voorraad',offers:'Aanbiedingen',budget19:'Budget',meals:'Weekmenu',chores:'Huishouden',challenges:'Challenges',weather:'Weer',programs:"Programma's",ideas:'Date ideeën',home:'Woning',trips:'Reizen',auto24:'Auto',extra19:'Extra',imports243:'Importeren',settings:'Instellingen'};
- function actualKey248(b){if(b.dataset.nav23)return b.dataset.nav23;if(b.hasAttribute('data-v24-auto'))return 'auto24';if(b.hasAttribute('data-import243-go'))return 'imports243';return ''}
- function arrangeDesktop248(){if(document.body.classList.contains('st-shell'))return;
-   const nav=document.querySelector('.sidebar nav');if(!nav)return;
-   const buttons=[...nav.querySelectorAll(':scope > button')],map=new Map(buttons.map(b=>[b.dataset.v19Go||(b.hasAttribute('data-v24-auto')?'auto24':b.hasAttribute('data-import243-go')?'imports243':''),b]));
-   ORDER248.forEach(k=>{const b=map.get(k);if(!b)return;b.classList.toggle('active',current===k);nav.appendChild(b)});
- }
- function arrange248(){if(document.body.classList.contains('st-shell'))return;
-   const sc=document.querySelector('.mobile-nav-scroll23');if(!sc){arrangeDesktop248();return}
-   const buttons=[...sc.querySelectorAll(':scope > button')],map=new Map(buttons.map(b=>[actualKey248(b),b]));
-   ORDER248.forEach(k=>{const b=map.get(k);if(!b)return;b.classList.toggle('active',current===k);const small=b.querySelector('small');if(small)small.textContent=LABEL248[k]||small.textContent;sc.appendChild(b)});
-   sc.dataset.glass248='true';
-   arrangeDesktop248();
- }
- const base248=render;
- const shellActive248=()=>document.body.classList.contains('st-shell');
- render=function(...args){const r=base248(...args);if(!shellActive248())requestAnimationFrame(()=>{if(!shellActive248())requestAnimationFrame(arrange248)});return r};
- const observer248=new MutationObserver(()=>{if(shellActive248()){observer248.disconnect();return}requestAnimationFrame(()=>{arrange248();arrangeDesktop248()})});
- const start248=()=>{if(shellActive248())return;const n=document.querySelector('#mobileNav23');if(n)observer248.observe(n,{childList:true,subtree:true});arrange248()};
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start248,{once:true});else start248();
- requestAnimationFrame(()=>requestAnimationFrame(()=>{arrange248();arrangeDesktop248()}));
-})();
-/* build v24.8 · liquid glass dock + logical navigation order */
 
 function getSyncConflict() {
   return syncConflictStore.get();
@@ -8726,8 +8659,8 @@ document.addEventListener('click', event => {
       document.querySelector('#view').innerHTML = (current === 'tasks' ? planningModuleNav('tasks') : activitiesModuleNav('programs')) + renderCollection25(current);
       document.querySelector('#pageTitle').textContent = sections[current].label;
       document.querySelector('#addBtn').style.display = 'none';
-      document.querySelectorAll('[data-nav23], [data-v19-go]').forEach(button => {
-        const page = button.dataset.nav23 || button.dataset.v19Go;
+      document.querySelectorAll('[data-v19-go]').forEach(button => {
+        const page = button.dataset.v19Go;
         button.classList.toggle('active', page === current);
       });
       updateSyncBadge();
@@ -8738,8 +8671,8 @@ document.addEventListener('click', event => {
       document.querySelector('#view').insertAdjacentHTML('afterbegin', activitiesModuleNav('challenges'));
       document.querySelector('#pageTitle').textContent = sections.challenges.label;
       document.querySelector('#addBtn').style.display = 'none';
-      document.querySelectorAll('[data-nav23], [data-v19-go]').forEach(button => {
-        const page = button.dataset.nav23 || button.dataset.v19Go;
+      document.querySelectorAll('[data-v19-go]').forEach(button => {
+        const page = button.dataset.v19Go;
         button.classList.toggle('active', page === 'challenges');
       });
       updateSyncBadge();
@@ -8749,8 +8682,8 @@ document.addEventListener('click', event => {
       document.querySelector('#view').innerHTML = renderWeather25();
       document.querySelector('#pageTitle').textContent = sections.weather.label;
       document.querySelector('#addBtn').style.display = 'none';
-      document.querySelectorAll('[data-nav23], [data-v19-go]').forEach(button => {
-        const page = button.dataset.nav23 || button.dataset.v19Go;
+      document.querySelectorAll('[data-v19-go]').forEach(button => {
+        const page = button.dataset.v19Go;
         button.classList.toggle('active', page === 'weather');
       });
       updateSyncBadge();
@@ -8761,8 +8694,8 @@ document.addEventListener('click', event => {
       document.querySelector('#view').innerHTML = renderOffers25();
       document.querySelector('#pageTitle').textContent = sections.offers.label;
       document.querySelector('#addBtn').style.display = 'none';
-      document.querySelectorAll('[data-nav23], [data-v19-go]').forEach(button => {
-        const page = button.dataset.nav23 || button.dataset.v19Go;
+      document.querySelectorAll('[data-v19-go]').forEach(button => {
+        const page = button.dataset.v19Go;
         button.classList.toggle('active', page === 'offers');
       });
       updateSyncBadge();

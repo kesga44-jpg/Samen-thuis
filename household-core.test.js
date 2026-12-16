@@ -13,3 +13,12 @@ test('receptregels vervangen met behoud van voorraad en handmatige boodschappen'
  d.groceries[1].done=true;assert.deepEqual(c.shopping(d),d.groceries);
  d.groceries[1].done=false;d.meals=[];assert.deepEqual(c.shopping(d),[manual]);assert.equal(d.stock[0].amount,0.1)
 });
+test('opnieuw berekenen bij gewijzigde voorraad behoudt handmatige en gekochte regels',()=>{
+ const manual={id:'a',title:'Rijst',amount:30,unit:'g'};
+ const bought={id:'b',title:'Rijst',amount:10,unit:'g',recipeKey:'rijst',mealRefs:['m'],done:true};
+ const d={meals:[{id:'m',recipeId:'r',shopPeople:1}],nutrition:{recipes:[{id:'r',servingsKnown:true,servings:1,ingredients:[{name:'rijst',grams:100}]}]},stock:[],groceries:[manual,bought]};
+ d.groceries=c.shopping(d);
+ assert.equal(d.groceries[2].amount,60);
+ d.stock.push({title:'Rijst',amount:60,unit:'g'});
+ assert.deepEqual(c.shopping(d),[manual,bought]);
+});
