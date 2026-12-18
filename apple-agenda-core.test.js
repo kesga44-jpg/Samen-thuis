@@ -39,3 +39,14 @@ test('excluded calendar leaves previously retained records alone',()=>{
  const a=run([],snapshot('Vitestro | 2026-12-18 | 09:00 | Overleg',1)).planning;
  const b=run(a,snapshot('',0),[{name:'Vitestro'}]);assert.deepEqual(a,b.planning);
 });
+
+test('existing iPhone text with trailing separator and 30 calendar days is accepted',()=>{
+ const extra={through:'2027-01-16'};
+ const text='Vitestro | 2026-12-18 | 09:00 | Overleg |\nSamen | 2027-01-16 | 19:30 | Afspraak |';
+ const s=snapshot(text,2,extra);
+ assert.equal(s.events[0].endTime,'');
+ assert.equal(s.events[1].date,'2027-01-16');
+ const a=run([],s);assert.equal(a.added,2);
+ assert.equal(run(a.planning,s).added,0);
+ assert.throws(()=>snapshot('Samen | 2027-01-17 | 09:00 | Buiten bereik |',1,extra),/ongeldige/);
+});
