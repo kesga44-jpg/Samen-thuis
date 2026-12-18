@@ -1,9 +1,17 @@
 // Device capability only permits submitting a snapshot to its paired encrypted inbox.
-// Gateway JWT verification stays on (legacy public anon JWT + independent random pairing token).
+// Gateway JWT verification stays on. Modern publishable API key + independent pairing token.
+// Docs: https://supabase.com/docs/guides/functions/auth-headers
 const limit=192*1024;
 const encoder=new TextEncoder();
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 const b64=(buffer:ArrayBuffer|Uint8Array)=>{const a=new Uint8Array(buffer);let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s);};
+// Supabase supplies modern runtime keys as JSON objects keyed by name.
+function runtimeKey(variable:string,prefix:string):string|null{
+  try {
+    const value=JSON.parse(Deno.env.get(variable)||'{}')?.default;
+    return typeof value==='string'&&value.startsWith(prefix)&&value.length>prefix.length?value:null;
+  }catch{return null;}
+}
 async function readBounded(req:Request){
   if(Number(req.headers.get('content-length')||0)>limit||!req.body) throw new Error('size');
   const reader=req.body.getReader();const parts:Uint8Array[]=[];let length=0;
@@ -17,10 +25,14 @@ Deno.serve(async(req:Request)=>{
   const token=req.headers.get('x-agenda-token')||'';
   if(!/^[a-f0-9]{64}$/.test(token))return reply(401,{error:'Invalid pairing'});
   try{
+    const publishable=runtimeKey('SUPABASE_PUBLISHABLE_KEYS','sb_publishable_');
+    const key=runtimeKey('SUPABASE_SECRET_KEYS','sb_secret_');
+    const base=Deno.env.get('SUPABASE_URL');
+    if(!base||!publishable||!key)return reply(503,{error:'Unavailable'});
+    // The public project key alone never authorizes an inbox write.
+    if(req.headers.get('apikey')!==publishable)return reply(401,{error:'Invalid API key'});
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(token))),b=>b.toString(16).padStart(2,'0')).join('');
-    const base=Deno.env.get('SUPABASE_URL'), key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    if(!base||!key)return reply(503,{error:'Unavailable'});
-    const headers={apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'};
+    const headers={apikey:key,'Content-Type':'application/json'};
     const url=base+'/rest/v1/apple_agenda_inbox?token_hash=eq.'+hash;
     const lookup=await fetch(url+'&select=pairing_id,public_key,captured_at,received_at',{headers});
     if(!lookup.ok)return reply(503,{error:'Unavailable'});
