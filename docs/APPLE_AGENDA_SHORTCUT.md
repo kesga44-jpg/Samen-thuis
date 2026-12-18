@@ -1,0 +1,67 @@
+# Apple Agenda naar Samen Thuis — installatie en test
+
+Status: PR, niet in productie. Project A / Samen Thuis (`vwfuetxgapzfivydzhxc`), GitHub Pages; geen Cloudflare. Geen wijziging in Coach of Personal Ecosystem.
+
+## Architectuur en grenzen
+
+De bestaande `planning` en `calendars` zijn versleuteld in `household_state`. Een server kan die niet zelfstandig ontsleutelen. De telefoon verstuurt een beperkte momentopname via HTTPS; de Edge Function verwerkt die tijdelijk in geheugen en versleutelt die vóór opslag met een unieke RSA-OAEP/AES-GCM-sleutel. De wachtrij bewaart alleen de laatste versleutelde momentopname (max 192 KiB aanvraag, maximaal één succesvolle inzending per minuut per koppeling); de browserprivate sleutel is lokaal versleuteld met de bestaande huishoudcode. De functie logt geen inhoud of token. Dit is **geen** end-to-end-versleuteling van telefoon tot browser: de Edge Function ziet de invoer kortstondig. Deel geen medische, cliënt-, werkvertrouwelijke of andere privéagenda’s. De bestaande versleutelde huishoudsync blijft intact.
+
+Een apparaatgebonden, willekeurige 256-bit koppelcode geeft uitsluitend schrijfrecht naar zijn eigen inbox; de database bewaart alleen de SHA-256-hash. Lidmaatschap is vereist voor koppelen, lezen en intrekken; het verwijderen van een lid trekt zijn koppeling in via de foreign key. De gateway blijft JWT-verificatie gebruiken. Een publiek legacy anon-JWT (onder Settings → API Keys) is alleen voor de gateway; zonder eigen koppelcode is er geen toegang. Geen service key, huishoudcode of persoonlijk wachtwoord in de opdracht. Gebruik de ingebouwde servergeheimen uitsluitend op de Edge Function. RLS en kolomgrants beperken de wachtrij; de Edge Function raakt `household_state` niet aan. De service-role sleutel is een bestaande server-side runtimevariabele en moet nooit aan de cliënt worden getoond.
+
+De gekoppelde browser verwerkt de laatste snapshot na een geslaagde accountsync. De volgende bestaande syncronde deelt de resultaten met de huisgenoot. iOS verstuurt wel op de achtergrond, maar zolang geen gekoppelde browser geopend is blijft de snapshot in de wachtrij. Geen tweede planning, geen nieuw Supabase-project. Eén koppeling per account/huishouden; opnieuw koppelen maakt de vorige code en inbox ongeldig. Bewaar koppeling in dezelfde browser/PWA; na wissen browserdata opnieuw koppelen. Intrekken wist alleen de inbox en laat planning intact.
+
+## Productie-installatie (beheerder, niet uitgevoerd)
+
+1. Controleer CI en SQL/RLS-tests en voer de lokale Supabase-stagingtest uit. Controleer de bestaande productie-isolatie (ISO-1–11), maak een verse versleutelde database- én Storage-back-up en test herstel volgens ADR 0010. Vraag expliciet akkoord vlak voor uitvoering.
+2. Pas alleen de nieuwe migratie `20261218092400_apple_agenda_inbox.sql` op project A toe; geen seed, geen project B. Controleer grants, RLS en advisors.
+3. Deploy alleen `apple-agenda` met `verify_jwt=true`; controleer dat het legacy anon JWT nog actief is. Gebruik de bestaande project-URL en runtimegeheimen. Verifieer: geen token → 401, verkeerd token → 401, juiste token → 200; controleer dat uitsluitend ciphertext is opgeslagen.
+4. Merge de PR na succesvolle staging en productievoorbereiding; vernieuw de PWA. Bij rollback eerst de functie verwijderen/deactiveren en importkoppeling stoppen, dan rollback-SQL (wachtrij vervalt; bestaande planning blijft).
+5. Verifieer met twee testaccounts/huishoudens en een synthetische afspraak op een echte iPhone, niet met privéafspraken.
+
+## Samen Thuis
+
+1. Open en meld aan in Samen Thuis. Zorg dat accountsync en huishoudcode werken; synchroniseer.
+2. Instellingen → Huishouden → Agenda’s beheren: maak zo nodig de gewenste Apple-agenda aan met exact dezelfde naam. Kies Kees, Daphne of Samen. Gebruik geen agenda met dezelfde naam tweemaal.
+3. In hetzelfde onderdeel: Apple Agenda automatisch importeren. Vink uitsluitend de agenda’s aan die je wilt delen, druk Koppelen en kopieer de eenmalige 64-tekens koppelcode. Opnieuw koppelen trekt de oude code in.
+4. Ga naar Supabase-dashboard → Samen Thuis → Settings → API Keys → Legacy anon key. Kopieer **anon** (JWT beginnend met eyJ), nooit service_role. Het publieke JWT is niet je koppelcode.
+
+## iPhone (Opdrachten)
+
+De publieke deelpagina van de opdracht 'Agenda naar samen thuis' toont uitsluitend de naam en de importknop, niet het actieprogramma. Onderstaand is het vereiste uitvoercontract; gebruik bestaande acties waar mogelijk.
+
+1. Open Opdrachten, open de opdracht 'Agenda naar samen thuis' via de drie puntjes. Dupliceer hem eventueel voor de eerste test.
+2. Leg aan het begin één huidige datum/tijd vast (variabele Nu). Formatteer als ISO 8601 met tijdzone (`yyyy-MM-dd'T'HH:mm:ssZZZZZ`) → CapturedAt. Maak vanuit Nu de begindatum (vandaag) en einddatum (vandaag + 60 dagen), beide als `yyyy-MM-dd` → From en Through.
+3. Gebruik Zoek agenda-activiteiten / Find Calendar Events met startdatum vanaf begin van vandaag t/m einde van Through (of vóór begin van de volgende dag). Filter exact op dezelfde geselecteerde agenda’s (OR voor meerdere agenda’s; als nodig afzonderlijk zoeken en resultaten samenvoegen). Geen resultaatlimiet. Gebruik lokale datum/tijd, ook tijdens reizen. Maak geen momentopname na een fout bij toegang tot Agenda.
+4. Tel het aantal gevonden agenda-activiteiten → Count. Herhaal met elk gevonden item: haal agendanaam, startdatum, starttijd, titel, eindtijd op. Formatteer startdatum als `yyyy-MM-dd`, tijden als `HH:mm`; bij de hele dag laat je tijd en eindtijd leeg. Vervang regeleinden en verticale strepen in titels door een spatie zodat elke afspraak één regel houdt. Genereer een tekstregel met zes velden:
+   `Agendanaam | 2026-12-18 | 09:00 | Titel | | 10:00`.
+   Combineer de herhalingsresultaten met nieuwe regels → AgendaTekst. Bij Count = 0: gebruik expliciet een lege tekst. De bestaande vier- en vijfveldsregels zijn ook geldig; optioneel zesde veld voor eindtijd. Persoon volgt altijd de instelling in Samen Thuis. Meerdere dagen worden in deze versie op de startdatum getoond.
+5. Voeg een Tekst-actie toe → AgendaNamen. Schrijf elke geselecteerde agendanaam exact één keer op een eigen regel, ook als die agenda leeg is. Voorbeeld Vitestro en Samen op twee regels.
+6. Verwijder of schakel interactieve eindacties uit (Toon resultaat, Kopieer naar klembord, Open app, Deel). Voeg 'Haal inhoud van URL op' toe:
+   URL: `https://vwfuetxgapzfivydzhxc.supabase.co/functions/v1/apple-agenda`
+   Methode: POST. Headers:
+   - Authorization: Bearer [legacy anon JWT — na Bearer één spatie]
+   - apikey: [dezelfde legacy anon JWT]
+   - x-agenda-token: [eenmalige koppelcode]
+   - Content-Type: application/json
+   Request body: JSON, voeg velden toe zoals hieronder. Getallen zijn type **Getal**, de rest **Tekst**.
+
+   | Veld | Type | Waarde |
+   |---|---|---|
+   | version | Getal | 1 |
+   | capturedAt | Tekst | CapturedAt |
+   | from | Tekst | From |
+   | through | Tekst | Through |
+   | calendars | Tekst | AgendaNamen |
+   | count | Getal | Count |
+   | text | Tekst | AgendaTekst |
+
+7. Test handmatig, sta toegang tot gekozen agenda’s en de URL toe. Verwachte JSON: `{"accepted":true}`. Open dezelfde Samen Thuis-app, kies Nu synchroniseren, controleer agenda; een extra syncronde deelt het resultaat. Herhaal (wacht minstens 60 seconden) en controleer dat geen dubbel item verschijnt. Wijzig daarna de testafspraak, verifieer dat de oude positie weg is; verwijder de testafspraak en controleer.
+8. Personaliseer de automatie: Opdrachten → Automatisering → + → Tijdstip → dagelijks 07:00 → Voer onmiddellijk uit → selecteer 'Agenda naar samen thuis'. Herhaal 12:00 en 18:00. Optioneel App → Agenda → Is gesloten → Voer onmiddellijk uit. Schakel meldingen van geslaagde runs desgewenst uit. Test ook terwijl vergrendeld. De wachtrij wordt pas door de gekoppelde browser verwerkt wanneer die online geopend is.
+
+## Reconciliatie en veiligheid
+
+- Eén snapshot voor de exact gekoppelde agenda’s, inclusief lege agenda’s; een ongeldig veld, aantal of scope weigert de hele import. Een valide telling van nul betekent werkelijk nul afspraken binnen de periode. Schakel de opdracht uit bij veranderde agendatoegang.
+- Alleen bronrecords van hetzelfde account die binnen het meegegeven datumvenster én actieve agenda vallen kunnen verdwijnen. Uitgesloten of ongemapte agenda’s, historische items, handmatige afspraken en eerdere handimports blijven behouden. Een match met eerder handmatig geïmporteerd item maakt geen duplicaat maar neemt het item niet over; zulke oudere exemplaren worden dus niet automatisch verplaatst/gewist.
+- Geen stabiele Apple event-ID beschikbaar via het bestaande tekstformaat; herkenning gaat via agenda/datum/tijd/titel. Wijzigingen in deze velden zijn verwijderen + toevoegen. Gelijknamige afspraken op exact hetzelfde tijdstip worden samengevoegd. Eindtijd wordt bijgewerkt. Geen locaties, notities of deelnemers verstuurd. Geen terugschrijven naar Apple.
+- Als een eerder automatisch geïmporteerde afspraak handmatig in Samen Thuis wordt verwijderd, keert hij bij een volgende Apple-snapshot terug zolang hij in Apple bestaat. Wijzig de bron in Apple om dit te voorkomen.
+- De app gebruikt het huidige datamodel; geen nieuwe kalenderfunctie en geen wijziging van de bestaande conflictbehandeling. De laatste ontvangen snapshot wordt overschreven, niet als tweede kalender bewaard. Niet buiten datumvenster verwijderen; oude gebeurtenissen blijven historie.
