@@ -1,0 +1,83 @@
+name: Agenda staging (local)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/agenda-staging.yml'
+      - 'supabase/**'
+      - 'supabase-local.test.js'
+      - 'apple-agenda*.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: agenda-staging-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Start isolated local Supabase (no remote project)
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker info >/dev/null
+          npx --yes supabase@3.1.0 --version
+          test ! -f supabase/.temp/project-ref
+          npx --yes supabase@3.1.0 start -x imgproxy,vector,logflare,realtime,mailpit >"$RUNNER_TEMP/local-start.log" 2>&1 || { echo "Local Supabase start failed"; exit 1; }
+          test "$(docker inspect --format '{{.State.Running}}' supabase_db_samen-thuis-staging)" = true
+      - name: Require existing local database isolation tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test supabase-local.test.js | tee "$RUNNER_TEMP/local-tests.log"
+          grep -Eq '^# skipped 0$' "$RUNNER_TEMP/local-tests.log"
+      - name: Test actual local agenda gateway and encrypted inbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          import {randomUUID,randomBytes,createHash,webcrypto} from 'node:crypto';
+          const status=execFileSync('npx',['--yes','supabase@3.1.0','status','-o','env'],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+          const get=name=>status.match(new RegExp('^'+name+'="?([^"\\r\\n]+)"?$','m'))?.[1];
+          const base=get('API_URL');
+          assert.ok(base==='http://127.0.0.1:54321'||base==='http://localhost:54321','Expected local API only');
+          const key=get('PUBLISHABLE_KEY');
+          assert.ok(key?.startsWith('sb_publishable_'),'No modern local publishable key; gateway behavior cannot be validated');
+          const user=randomUUID(), household=randomUUID(), pair=randomUUID(), token=randomBytes(32).toString('hex');
+          const hash=createHash('sha256').update(token).digest('hex');
+          const keys=await webcrypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt']);
+          const pub=await webcrypto.subtle.exportKey('jwk',keys.publicKey);
+          const sql=q=>execFileSync('docker',['exec','-i','supabase_db_samen-thuis-staging','psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-qAt'],{input:q,encoding:'utf8',stdio:['pipe','pipe','pipe']}).trim();
+          sql(`insert into auth.users(id,aud,role,email) values ('${user}','authenticated','authenticated','agenda-smoke@example.invalid');
+          insert into public.households(id,name,created_by) values ('${household}','Synthetic agenda staging','${user}');
+          insert into public.household_members(household_id,user_id,role) values ('${household}','${user}','owner');
+          insert into public.apple_agenda_inbox(household_id,user_id,pairing_id,token_hash,public_key) values ('${household}','${user}','${pair}','${hash}','${JSON.stringify(pub)}'::jsonb);`);
+          const now=new Date(), through=new Date(now); through.setUTCDate(through.getUTCDate()+29);
+          const payload={version:1,capturedAt:now.toISOString(),from:now.toISOString().slice(0,10),through:through.toISOString().slice(0,10),calendars:'Synthetic',count:1,text:'Synthetic | '+now.toISOString().slice(0,10)+' | 12:00 | SYNTHETIC-EVENT |'};
+          const submit=async(api,t)=>fetch(base+'/functions/v1/apple-agenda',{method:'POST',headers:{'Content-Type':'application/json',...(api?{apikey:api}:{}),...(t?{'x-agenda-token':t}:{})},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
+          for(const [api,t] of [[null,token],['sb_publishable_invalid',token],[key,null],[key,'0'.repeat(64)]]){
+            const r=await submit(api,t); assert.equal(r.status,401,'Missing/invalid credentials must be rejected');
+          }
+          const positive=await submit(key,token);
+          assert.equal(positive.status,200,'Modern apikey + paired token must pass the actual local gateway');
+          assert.deepEqual(await positive.json(),{accepted:true});
+          const stored=sql(`select envelope::text from public.apple_agenda_inbox where pairing_id='${pair}';`);
+          assert.ok(stored&&!stored.includes('SYNTHETIC-EVENT'),'Only ciphertext may be stored');
+          const envelope=JSON.parse(stored);
+          const aesRaw=await webcrypto.subtle.decrypt({name:'RSA-OAEP'},keys.privateKey,Buffer.from(envelope.key,'base64'));
+          const aes=await webcrypto.subtle.importKey('raw',aesRaw,'AES-GCM',false,['decrypt']);
+          const clear=await webcrypto.subtle.decrypt({name:'AES-GCM',iv:Buffer.from(envelope.iv,'base64'),additionalData:Buffer.from(pair)},aes,Buffer.from(envelope.data,'base64'));
+          assert.deepEqual(JSON.parse(Buffer.from(clear).toString('utf8')),payload);
+          assert.equal((await submit(key,token)).status,429,'Immediate repeat must be rejected');
+          console.log('Local gateway, authorization, encrypted roundtrip and retry limit passed');
+          JS
+      - name: Dispose local test stack
+        if: always()
+        run: npx --yes supabase@3.1.0 stop --no-backup
