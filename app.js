@@ -1130,7 +1130,7 @@ function renderSettings() {
     <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Gegevens</p><h2>Back-up</h2></div></div><p>Maak een JSON-back-up of herstel een eerdere back-up. SportCoach-gegevens en apparaatinstellingen (zoals de weerlocatie) worden niet in deze JSON opgenomen of erdoor hersteld. Een back-up wordt alleen teruggezet in het account en huishouden waar hij vandaan komt. Een afzonderlijke veilige SportCoach-export is nog niet beschikbaar. Herstellen vervangt de overige gegevens op dit apparaat; Importeren voegt die samen. De synchronisatiecode en sleutel worden niet in de back-up gezet.</p><div class="button-row"><button class="secondary" data-action="backup">Back-up maken</button><button class="secondary" data-action="restore">Back-up herstellen (vervangen)</button></div></section>
     ${recoveryCard()}
     ${retainedDataCard()}
-    <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Apple Opdracht</p><h2>Eenvoudig tekstformaat</h2></div></div><p>Laat de Opdracht per afspraak één regel maken:</p><pre><code>Agendanaam | 2026-09-04 | 09:00 | Titel</code></pre><p>De persoon volgt uit de agenda. Een vijfde veld met Kees, Daphne of Samen is optioneel en gaat voor de agendakeuze. Een zesde veld mag de eindtijd bevatten. Bij onbekende namen kies je de persoon één keer.</p><p>Dit is een import, geen tweerichtingskoppeling. Verplaatsen of verwijderen in Apple Agenda wordt niet automatisch overgenomen.</p></section>
+    <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Apple Opdracht</p><h2>Eenvoudig tekstformaat</h2></div></div><p>Laat de Opdracht per afspraak één regel maken:</p><pre><code>Agendanaam | 2026-09-04 | 09:00 | Titel</code></pre><p>De persoon volgt uit de agenda. Een vijfde veld met Kees, Daphne of Samen is optioneel en gaat voor de agendakeuze. Een zesde veld mag de eindtijd bevatten. Bij onbekende namen kies je de persoon één keer.</p><p>Dit is de handmatige import. Voor automatische verwerking gebruik je de Apple Agenda-koppeling in Instellingen.</p></section>
   </div>`;
 }
 
@@ -1651,10 +1651,10 @@ function finishCalendarImport(events, choices = new Map()) {
     }
     const person = validCalendarPerson(event.person) || calendar.person || inferCalendarPerson(calendar.name) || 'Samen';
     const personSource = validCalendarPerson(event.person) ? 'explicit' : 'calendar';
-    const duplicate = data.planning.find(item => item.date === event.date && item.time === event.time && item.title.toLowerCase() === event.title.toLowerCase() && item.calendarId === calendar.id);
+    const duplicate = data.planning.find(item => item.calendarId === calendar.id && SamenThuisAppleAgenda.eventKey(calendar.id, item) === SamenThuisAppleAgenda.eventKey(calendar.id, event));
     if (duplicate) {
       // Een handmatig gemaakte afspraak wordt nooit door een import overschreven.
-      if (duplicate.personSource !== 'manual' && (duplicate.person !== person || duplicate.endTime !== event.endTime || duplicate.personSource !== personSource)) {
+      if (!duplicate.appleAgendaSource && duplicate.personSource !== 'manual' && (duplicate.person !== person || duplicate.endTime !== event.endTime || duplicate.personSource !== personSource)) {
         Object.assign(duplicate, { person, personSource, endTime: event.endTime });
         updated += 1;
       }

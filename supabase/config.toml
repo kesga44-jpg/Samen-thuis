@@ -65,3 +65,6 @@ enable_confirmations = false
 [edge_runtime]
 enabled = true
 policy = "oneshot"
+
+[functions.apple-agenda]
+verify_jwt = true

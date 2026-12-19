@@ -436,3 +436,20 @@ test('save_finance_config: alleen de eigen rij, niet voor anon, alleen een geldi
   bad(psql(`select * from public.save_finance_config(0, '{}'::jsonb)`), /Niet aangemeld/);
 });
 
+
+test('Apple Agenda inbox: only owner can pair/read/revoke, no direct writes or anon access', { skip }, () => {
+  const pair='00000000-0000-4000-8000-000000000091', hash='a'.repeat(64), pub='{"kty":"RSA","n":"test","e":"AQAB"}';
+  const sql=`select public.pair_apple_agenda('${hhAB}','${pair}','${hash}','${pub}'::jsonb)`;
+  bad(psql(sql,C),/Geen toegang/);
+  ok(psql(sql,A));
+  assert.equal(psql(`select pairing_id from public.apple_agenda_inbox where household_id='${hhAB}'`,A).out,pair);
+  assert.equal(psql(`select count(pairing_id) from public.apple_agenda_inbox where household_id='${hhAB}'`,B).out,'0');
+  bad(psql('select token_hash from public.apple_agenda_inbox',A),/permission denied/);
+  bad(psql('update public.apple_agenda_inbox set envelope=null',A),/permission denied/);
+  assert.equal(psql("select has_function_privilege('anon','public.pair_apple_agenda(uuid,uuid,text,jsonb)','EXECUTE')").out,'f');
+  assert.equal(psql("select has_column_privilege('anon','public.apple_agenda_inbox','envelope','SELECT')").out,'f');
+  ok(psql(`select public.revoke_apple_agenda('${hhAB}')`,B));
+  assert.equal(psql('select count(pairing_id) from public.apple_agenda_inbox',A).out,'1');
+  ok(psql(`select public.revoke_apple_agenda('${hhAB}')`,A));
+  assert.equal(psql('select count(pairing_id) from public.apple_agenda_inbox',A).out,'0');
+});
