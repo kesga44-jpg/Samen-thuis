@@ -77,7 +77,21 @@ jobs:
           for(const [api,t] of [[null,token],['sb_publishable_invalid',token],[key,null],[key,'0'.repeat(64)]]){
             const r=await submit(api,t); assert.equal(r.status,401,'Missing/invalid credentials must be rejected');
           }
+          const secret=get('SECRET_KEY');
+          assert.ok(secret?.startsWith('sb_secret_'),'No modern local secret key');
+          const direct=await fetch(base+'/rest/v1/apple_agenda_inbox?token_hash=eq.'+hash+'&select=pairing_id,public_key,captured_at,received_at',{headers:{apikey:secret},signal:AbortSignal.timeout(30000)});
+          assert.equal(direct.status,200,'Direct local Data API must accept the modern server key');
+          assert.equal((await direct.json())[0]?.pairing_id,pair,'Modern key must find the synthetic inbox');
           const positive=await submit(key,token);
+          if(positive.status!==200){
+            const containers=execFileSync('docker',['ps','--format','{{.Names}}'],{encoding:'utf8'}).split(/\r?\n/);
+            const runtime=containers.find(x=>x.startsWith('supabase_edge_runtime_')&&x.endsWith('samen-thuis-staging'));
+            if(runtime){
+              const inspection=JSON.parse(execFileSync('docker',['inspect',runtime],{encoding:'utf8'}));
+              const names=new Set(inspection[0].Config.Env.map(x=>x.split('=',1)[0]));
+              console.log('Runtime modern variable names present: '+['SUPABASE_PUBLISHABLE_KEYS','SUPABASE_SECRET_KEYS','SUPABASE_PUBLISHABLE_KEY','SUPABASE_SECRET_KEY','SUPABASE_URL'].filter(x=>names.has(x)).join(', '));
+            }
+          }
           assert.equal(positive.status,200,'Modern apikey + paired token must pass the actual local gateway');
           assert.deepEqual(await positive.json(),{accepted:true});
           const stored=sql(`select envelope::text from public.apple_agenda_inbox where pairing_id='${pair}';`);

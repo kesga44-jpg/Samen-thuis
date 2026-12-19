@@ -5,10 +5,12 @@ const limit=192*1024;
 const encoder=new TextEncoder();
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 const b64=(buffer:ArrayBuffer|Uint8Array)=>{const a=new Uint8Array(buffer);let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s);};
-// Supabase supplies modern runtime keys as JSON objects keyed by name.
-function runtimeKey(variable:string,prefix:string):string|null{
+// Hosted Supabase supplies named keys; local CLI also supports singular modern keys.
+// An invalid named configuration never falls back to another credential.
+function runtimeKey(variable:string,singular:string,prefix:string):string|null{
   try {
-    const value=JSON.parse(Deno.env.get(variable)||'{}')?.default;
+    const named=Deno.env.get(variable);
+    const value=named===undefined?Deno.env.get(singular):JSON.parse(named)?.default;
     return typeof value==='string'&&value.startsWith(prefix)&&value.length>prefix.length?value:null;
   }catch{return null;}
 }
@@ -25,8 +27,8 @@ Deno.serve(async(req:Request)=>{
   const token=req.headers.get('x-agenda-token')||'';
   if(!/^[a-f0-9]{64}$/.test(token))return reply(401,{error:'Invalid pairing'});
   try{
-    const publishable=runtimeKey('SUPABASE_PUBLISHABLE_KEYS','sb_publishable_');
-    const key=runtimeKey('SUPABASE_SECRET_KEYS','sb_secret_');
+    const publishable=runtimeKey('SUPABASE_PUBLISHABLE_KEYS','SUPABASE_PUBLISHABLE_KEY','sb_publishable_');
+    const key=runtimeKey('SUPABASE_SECRET_KEYS','SUPABASE_SECRET_KEY','sb_secret_');
     const base=Deno.env.get('SUPABASE_URL');
     if(!base||!publishable||!key)return reply(503,{error:'Unavailable'});
     // The public project key alone never authorizes an inbox write.
