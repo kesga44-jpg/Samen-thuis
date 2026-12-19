@@ -48,38 +48,56 @@ jobs:
           node --test --test-name-pattern='supabase_admin-defaults|Phase 3 security-migratie|Phase 3 v2 blokkeert' supabase-local.test.js | tee "$RUNNER_TEMP/local-tests.log"
           grep -Eq '^# pass 3$' "$RUNNER_TEMP/local-tests.log"
           grep -Eq '^# fail 0$' "$RUNNER_TEMP/local-tests.log"
-      - name: Provision modern runtime keys in the disposable local stack
+      - name: Configure hosted-style modern keys in disposable local Edge Runtime
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import {execFileSync} from 'node:child_process';
-          import {writeFileSync} from 'node:fs';
-          import {join} from 'node:path';
-          const status=execFileSync('npx',['--yes','supabase@3.1.0','status','-o','env'],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
-          const get=name=>status.match(new RegExp('^'+name+'="?([^"\\r\\n]+)"?$','m'))?.[1];
-          assert.ok(['http://127.0.0.1:54321','http://localhost:54321'].includes(get('API_URL')));
-          const pub=get('PUBLISHABLE_KEY'), secret=get('SECRET_KEY');
-          assert.ok(pub?.startsWith('sb_publishable_')&&secret?.startsWith('sb_secret_'));
-          // These are ephemeral LOOPBACK keys, not GitHub or production secrets.
-          writeFileSync(join(process.env.RUNNER_TEMP,'agenda-runtime.env'),
-            'SUPABASE_PUBLISHABLE_KEYS='+JSON.stringify({default:pub})+'\nSUPABASE_SECRET_KEYS='+JSON.stringify({default:secret})+'\n',{mode:0o600});
-          JS
-          test ! -f supabase/.temp/project-ref
-          # Serving locally replaces the runtime; never use --no-verify-jwt.
-          npx --yes supabase@3.1.0 functions serve apple-agenda --env-file "$RUNNER_TEMP/agenda-runtime.env" > "$RUNNER_TEMP/agenda-serve.log" 2>&1 &
-          serve_pid=$!
+          # Local CLI 3.1.0 does not inject the hosted runtime key variables.
+          # Recreate ONLY its ephemeral edge container with identical configuration
+          # and the generated local modern keys. Never disable JWT verification.
+          python3 - <<'PY'
+          import http.client, json, re, socket, subprocess
+          name='supabase_edge_runtime_samen-thuis-staging'
+          status=subprocess.check_output(['npx','--yes','supabase@3.1.0','status','-o','env'],text=True,stderr=subprocess.DEVNULL)
+          def get(key):
+              m=re.search(r'^'+key+r'="?([^"\r\n]+)"?$',status,re.M)
+              return m.group(1) if m else ''
+          assert get('API_URL') in ('http://127.0.0.1:54321','http://localhost:54321')
+          pub,secret=get('PUBLISHABLE_KEY'),get('SECRET_KEY')
+          assert pub.startswith('sb_publishable_') and secret.startswith('sb_secret_')
+          old=json.loads(subprocess.check_output(['docker','inspect',name]))[0]
+          assert old['Name']=='/'+name and old['State']['Running']
+          assert old['NetworkSettings']['Networks']
+          assert all('samen-thuis-staging' in n for n in old['NetworkSettings']['Networks'])
+          config=dict(old['Config'])
+          config['Image']=old['Image']
+          config['Env']=[e for e in config.get('Env',[]) if e.split('=',1)[0] not in ('SUPABASE_PUBLISHABLE_KEYS','SUPABASE_SECRET_KEYS')]
+          config['Env'] += ['SUPABASE_PUBLISHABLE_KEYS='+json.dumps({'default':pub}),'SUPABASE_SECRET_KEYS='+json.dumps({'default':secret})]
+          config['HostConfig']=old['HostConfig']
+          config['NetworkingConfig']={'EndpointsConfig':{n:{'Aliases':v.get('Aliases') or []} for n,v in old['NetworkSettings']['Networks'].items()}}
+          # The Engine API accepts the original container Config plus HostConfig
+          # and networking settings. Never print its response or key values.
+          class Docker(http.client.HTTPConnection):
+              def connect(self):
+                  self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+                  self.sock.connect('/var/run/docker.sock')
+          def request(method,path,body=None,expected=201):
+              conn=Docker('localhost',timeout=30)
+              conn.request(method,path,body=json.dumps(body) if body is not None else None,headers={'Content-Type':'application/json'})
+              resp=conn.getresponse(); resp.read(); conn.close()
+              if resp.status!=expected:
+                  raise RuntimeError(f'Local Docker operation failed: HTTP {resp.status}')
+          subprocess.run(['docker','rm','-f',name],check=True,stdout=subprocess.DEVNULL)
+          request('POST','/containers/create?name='+name,config)
+          request('POST','/containers/'+name+'/start',expected=204)
+          print('Ephemeral edge runtime configured with named modern keys (values not logged)')
+          PY
           for attempt in $(seq 1 60); do
-            kill -0 "$serve_pid" 2>/dev/null || { echo "Local functions serve exited"; exit 1; }
-            if docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' supabase_edge_runtime_samen-thuis-staging 2>/dev/null | cut -d= -f1 | grep -Fxq SUPABASE_SECRET_KEYS; then
-              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:54321/functions/v1/apple-agenda || true)
-              if [ "$code" = 401 ] || [ "$code" = 405 ]; then exit 0; fi
-            fi
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:54321/functions/v1/apple-agenda || true)
+            if [ "$code" = 401 ] || [ "$code" = 405 ]; then exit 0; fi
             sleep 2
           done
-          echo "Local modern key injection or gateway readiness not confirmed"; exit 1
+          echo "Local gateway readiness not confirmed"; exit 1
       - name: Test actual local agenda gateway and encrypted inbox
         shell: bash
         run: |
@@ -139,7 +157,6 @@ jobs:
       - name: Dispose local test stack
         if: always()
         run: |
-          rm -f "$RUNNER_TEMP/agenda-runtime.env"
           npx --yes supabase@3.1.0 stop --no-backup
   historical:
     # Preserve the old Phase 3 test contract on its actual historical schema.
