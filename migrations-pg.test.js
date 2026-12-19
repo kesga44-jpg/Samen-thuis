@@ -448,6 +448,18 @@ test('Apple Agenda inbox: only owner can pair/read/revoke, no direct writes or a
   bad(psql('update public.apple_agenda_inbox set envelope=null',A),/permission denied/);
   assert.equal(psql("select has_function_privilege('anon','public.pair_apple_agenda(uuid,uuid,text,jsonb)','EXECUTE')").out,'f');
   assert.equal(psql("select has_column_privilege('anon','public.apple_agenda_inbox','envelope','SELECT')").out,'f');
+  const signature='public.store_apple_agenda_snapshot(text,uuid,timestamptz,timestamptz,jsonb)';
+  assert.equal(psql(`select has_function_privilege('anon','${signature}','EXECUTE')`).out,'f');
+  assert.equal(psql(`select has_function_privilege('authenticated','${signature}','EXECUTE')`).out,'f');
+  assert.equal(psql(`select has_function_privilege('service_role','${signature}','EXECUTE')`).out,'t');
+  assert.equal(psql(`select prosecdef from pg_proc where oid='${signature}'::regprocedure`).out,'f');
+  assert.equal(psql("select has_column_privilege('service_role','public.apple_agenda_inbox','envelope','SELECT')").out,'f');
+  const save=`select public.store_apple_agenda_snapshot('${hash}','${pair}',null,clock_timestamp(),'{"iv":"test","key":"test","data":"test"}'::jsonb)`;
+  bad(psql(save,A),/permission denied/);
+  const successful=psql('set role service_role; '+save);ok(successful);
+  assert.equal(successful.out,'t');
+  const again=psql('set role service_role; '+save);ok(again);
+  assert.equal(again.out,'f');
   ok(psql(`select public.revoke_apple_agenda('${hhAB}')`,B));
   assert.equal(psql('select count(pairing_id) from public.apple_agenda_inbox',A).out,'1');
   ok(psql(`select public.revoke_apple_agenda('${hhAB}')`,A));

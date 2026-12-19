@@ -46,3 +46,30 @@ begin
 end $$;
 revoke all on function public.pair_apple_agenda(uuid,uuid,text,jsonb), public.revoke_apple_agenda(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.pair_apple_agenda(uuid,uuid,text,jsonb), public.revoke_apple_agenda(uuid) to authenticated;
+
+-- Scope PostgREST writes without broadening the existing column grants.
+-- SECURITY INVOKER: the server role retains only its already granted columns.
+create or replace function public.store_apple_agenda_snapshot(
+  p_token_hash text, p_pairing uuid, p_previous_stamp timestamptz,
+  p_stamp timestamptz, p_envelope jsonb
+) returns boolean language plpgsql security invoker set search_path = '' as $$
+declare affected integer;
+begin
+  if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$'
+     or p_pairing is null or p_stamp is null or p_envelope is null
+     or jsonb_typeof(p_envelope) <> 'object'
+     or octet_length(p_envelope::text) > 400000
+     or (p_previous_stamp is not null and p_stamp <= p_previous_stamp)
+     or abs(extract(epoch from (clock_timestamp() - p_stamp))) > 900 then
+    return false;
+  end if;
+  update public.apple_agenda_inbox
+  set envelope=p_envelope,captured_at=p_stamp,received_at=clock_timestamp()
+  where token_hash=p_token_hash and pairing_id=p_pairing
+    and captured_at is not distinct from p_previous_stamp
+    and (received_at is null or received_at <= clock_timestamp()-interval '60 seconds');
+  get diagnostics affected = row_count;
+  return affected = 1;
+end $$;
+revoke all on function public.store_apple_agenda_snapshot(text,uuid,timestamptz,timestamptz,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.store_apple_agenda_snapshot(text,uuid,timestamptz,timestamptz,jsonb) to service_role;

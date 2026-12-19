@@ -54,12 +54,11 @@ Deno.serve(async(req:Request)=>{
     const plaintext=encoder.encode(JSON.stringify({version:1,from:body.from,through:body.through,calendars:body.calendars,count:body.count,text:body.text,capturedAt:captured}));
     const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(row.pairing_id)},aes,plaintext);
     const wrapped=await crypto.subtle.encrypt({name:'RSA-OAEP'},publicKey,await crypto.subtle.exportKey('raw',aes));
-    const condition='&pairing_id=eq.'+row.pairing_id+'&captured_at='+ (row.captured_at?'eq.'+encodeURIComponent(row.captured_at):'is.null');
-    const saved=await fetch(url+condition+'&select=pairing_id',{method:'PATCH',headers:{...headers,Prefer:'return=representation'},body:JSON.stringify({envelope:{iv:b64(iv),key:b64(wrapped),data:b64(encrypted)},captured_at:captured,received_at:new Date().toISOString()})});
-    // PATCH cannot read envelope with the relay's column grants. Use explicit returned pairing_id.
+    // PostgREST PATCH may require additional SELECT privileges on its internal
+    // returning row. Keep the existing column grants and use a narrow invoker RPC.
+    const saved=await fetch(base+'/rest/v1/rpc/store_apple_agenda_snapshot',{method:'POST',headers,body:JSON.stringify({p_token_hash:hash,p_pairing:row.pairing_id,p_previous_stamp:row.captured_at,p_stamp:captured,p_envelope:{iv:b64(iv),key:b64(wrapped),data:b64(encrypted)}})});
     if(!saved.ok)return reply(503,{error:'Unavailable'});
-    const rows=await saved.json();
-    if(rows.length!==1)return reply(409,{error:'Pairing changed; retry'});
+    if(await saved.json()!==true)return reply(409,{error:'Pairing changed; retry'});
     return reply(200,{accepted:true});
   }catch{return reply(503,{error:'Unavailable'});}
 });
