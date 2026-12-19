@@ -30,12 +30,24 @@ jobs:
           test ! -f supabase/.temp/project-ref
           npx --yes supabase@3.1.0 start -x imgproxy,vector,logflare,realtime,mailpit >"$RUNNER_TEMP/local-start.log" 2>&1 || { echo "Local Supabase start failed"; exit 1; }
           test "$(docker inspect --format '{{.State.Running}}' supabase_db_samen-thuis-staging)" = true
-      - name: Require existing local database isolation tests
+      - name: Verify current grants and household isolation (no legacy reopening)
         shell: bash
         run: |
           set -euo pipefail
-          node --test supabase-local.test.js | tee "$RUNNER_TEMP/local-tests.log"
-          grep -Eq '^# skipped 0$' "$RUNNER_TEMP/local-tests.log"
+          # The old test's second half exercises the retired legacy import RPC.
+          # The historical job below runs the entire original suite unmodified.
+          python3 - <<'PY' > "$RUNNER_TEMP/current-security.sql"
+          from pathlib import Path
+          sql = Path('supabase/test-support/local_security.sql').read_text()
+          marker = '-- Synthetic legacy rows:'
+          assert sql.count(marker) == 1
+          print(sql.split(marker)[0])
+          print("do $ begin if has_function_privilege('authenticated','public.import_legacy_household_data(uuid,text)','EXECUTE') then raise exception 'Retired import unexpectedly accessible'; end if; end $;")
+          print('rollback;')
+          PY
+          docker exec -i supabase_db_samen-thuis-staging psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < "$RUNNER_TEMP/current-security.sql" > "$RUNNER_TEMP/current-security.log" 2>&1 || { cat "$RUNNER_TEMP/current-security.log"; exit 1; }
+          node --test --test-name-pattern='supabase_admin-defaults|Phase 3 security-migratie|Phase 3 v2 blokkeert' supabase-local.test.js | tee "$RUNNER_TEMP/local-tests.log"
+          grep -Eq '^# pass 3
       - name: Test actual local agenda gateway and encrypted inbox
         shell: bash
         run: |
@@ -79,5 +91,137 @@ jobs:
           console.log('Local gateway, authorization, encrypted roundtrip and retry limit passed');
           JS
       - name: Dispose local test stack
+        if: always()
+        run: npx --yes supabase@3.1.0 stop --no-backup
+ "$RUNNER_TEMP/local-tests.log"
+          grep -Eq '^# fail 0
+      - name: Test actual local agenda gateway and encrypted inbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          import {randomUUID,randomBytes,createHash,webcrypto} from 'node:crypto';
+          const status=execFileSync('npx',['--yes','supabase@3.1.0','status','-o','env'],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+          const get=name=>status.match(new RegExp('^'+name+'="?([^"\\r\\n]+)"?$','m'))?.[1];
+          const base=get('API_URL');
+          assert.ok(base==='http://127.0.0.1:54321'||base==='http://localhost:54321','Expected local API only');
+          const key=get('PUBLISHABLE_KEY');
+          assert.ok(key?.startsWith('sb_publishable_'),'No modern local publishable key; gateway behavior cannot be validated');
+          const user=randomUUID(), household=randomUUID(), pair=randomUUID(), token=randomBytes(32).toString('hex');
+          const hash=createHash('sha256').update(token).digest('hex');
+          const keys=await webcrypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt']);
+          const pub=await webcrypto.subtle.exportKey('jwk',keys.publicKey);
+          const sql=q=>execFileSync('docker',['exec','-i','supabase_db_samen-thuis-staging','psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-qAt'],{input:q,encoding:'utf8',stdio:['pipe','pipe','pipe']}).trim();
+          sql(`insert into auth.users(id,aud,role,email) values ('${user}','authenticated','authenticated','agenda-smoke@example.invalid');
+          insert into public.households(id,name,created_by) values ('${household}','Synthetic agenda staging','${user}');
+          insert into public.household_members(household_id,user_id,role) values ('${household}','${user}','owner');
+          insert into public.apple_agenda_inbox(household_id,user_id,pairing_id,token_hash,public_key) values ('${household}','${user}','${pair}','${hash}','${JSON.stringify(pub)}'::jsonb);`);
+          const now=new Date(), through=new Date(now); through.setUTCDate(through.getUTCDate()+29);
+          const payload={version:1,capturedAt:now.toISOString(),from:now.toISOString().slice(0,10),through:through.toISOString().slice(0,10),calendars:'Synthetic',count:1,text:'Synthetic | '+now.toISOString().slice(0,10)+' | 12:00 | SYNTHETIC-EVENT |'};
+          const submit=async(api,t)=>fetch(base+'/functions/v1/apple-agenda',{method:'POST',headers:{'Content-Type':'application/json',...(api?{apikey:api}:{}),...(t?{'x-agenda-token':t}:{})},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
+          for(const [api,t] of [[null,token],['sb_publishable_invalid',token],[key,null],[key,'0'.repeat(64)]]){
+            const r=await submit(api,t); assert.equal(r.status,401,'Missing/invalid credentials must be rejected');
+          }
+          const positive=await submit(key,token);
+          assert.equal(positive.status,200,'Modern apikey + paired token must pass the actual local gateway');
+          assert.deepEqual(await positive.json(),{accepted:true});
+          const stored=sql(`select envelope::text from public.apple_agenda_inbox where pairing_id='${pair}';`);
+          assert.ok(stored&&!stored.includes('SYNTHETIC-EVENT'),'Only ciphertext may be stored');
+          const envelope=JSON.parse(stored);
+          const aesRaw=await webcrypto.subtle.decrypt({name:'RSA-OAEP'},keys.privateKey,Buffer.from(envelope.key,'base64'));
+          const aes=await webcrypto.subtle.importKey('raw',aesRaw,'AES-GCM',false,['decrypt']);
+          const clear=await webcrypto.subtle.decrypt({name:'AES-GCM',iv:Buffer.from(envelope.iv,'base64'),additionalData:Buffer.from(pair)},aes,Buffer.from(envelope.data,'base64'));
+          assert.deepEqual(JSON.parse(Buffer.from(clear).toString('utf8')),payload);
+          assert.equal((await submit(key,token)).status,429,'Immediate repeat must be rejected');
+          console.log('Local gateway, authorization, encrypted roundtrip and retry limit passed');
+          JS
+      - name: Dispose local test stack
+        if: always()
+        run: npx --yes supabase@3.1.0 stop --no-backup
+ "$RUNNER_TEMP/local-tests.log"
+      - name: Test actual local agenda gateway and encrypted inbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          import {randomUUID,randomBytes,createHash,webcrypto} from 'node:crypto';
+          const status=execFileSync('npx',['--yes','supabase@3.1.0','status','-o','env'],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+          const get=name=>status.match(new RegExp('^'+name+'="?([^"\\r\\n]+)"?$','m'))?.[1];
+          const base=get('API_URL');
+          assert.ok(base==='http://127.0.0.1:54321'||base==='http://localhost:54321','Expected local API only');
+          const key=get('PUBLISHABLE_KEY');
+          assert.ok(key?.startsWith('sb_publishable_'),'No modern local publishable key; gateway behavior cannot be validated');
+          const user=randomUUID(), household=randomUUID(), pair=randomUUID(), token=randomBytes(32).toString('hex');
+          const hash=createHash('sha256').update(token).digest('hex');
+          const keys=await webcrypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt']);
+          const pub=await webcrypto.subtle.exportKey('jwk',keys.publicKey);
+          const sql=q=>execFileSync('docker',['exec','-i','supabase_db_samen-thuis-staging','psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-qAt'],{input:q,encoding:'utf8',stdio:['pipe','pipe','pipe']}).trim();
+          sql(`insert into auth.users(id,aud,role,email) values ('${user}','authenticated','authenticated','agenda-smoke@example.invalid');
+          insert into public.households(id,name,created_by) values ('${household}','Synthetic agenda staging','${user}');
+          insert into public.household_members(household_id,user_id,role) values ('${household}','${user}','owner');
+          insert into public.apple_agenda_inbox(household_id,user_id,pairing_id,token_hash,public_key) values ('${household}','${user}','${pair}','${hash}','${JSON.stringify(pub)}'::jsonb);`);
+          const now=new Date(), through=new Date(now); through.setUTCDate(through.getUTCDate()+29);
+          const payload={version:1,capturedAt:now.toISOString(),from:now.toISOString().slice(0,10),through:through.toISOString().slice(0,10),calendars:'Synthetic',count:1,text:'Synthetic | '+now.toISOString().slice(0,10)+' | 12:00 | SYNTHETIC-EVENT |'};
+          const submit=async(api,t)=>fetch(base+'/functions/v1/apple-agenda',{method:'POST',headers:{'Content-Type':'application/json',...(api?{apikey:api}:{}),...(t?{'x-agenda-token':t}:{})},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
+          for(const [api,t] of [[null,token],['sb_publishable_invalid',token],[key,null],[key,'0'.repeat(64)]]){
+            const r=await submit(api,t); assert.equal(r.status,401,'Missing/invalid credentials must be rejected');
+          }
+          const positive=await submit(key,token);
+          assert.equal(positive.status,200,'Modern apikey + paired token must pass the actual local gateway');
+          assert.deepEqual(await positive.json(),{accepted:true});
+          const stored=sql(`select envelope::text from public.apple_agenda_inbox where pairing_id='${pair}';`);
+          assert.ok(stored&&!stored.includes('SYNTHETIC-EVENT'),'Only ciphertext may be stored');
+          const envelope=JSON.parse(stored);
+          const aesRaw=await webcrypto.subtle.decrypt({name:'RSA-OAEP'},keys.privateKey,Buffer.from(envelope.key,'base64'));
+          const aes=await webcrypto.subtle.importKey('raw',aesRaw,'AES-GCM',false,['decrypt']);
+          const clear=await webcrypto.subtle.decrypt({name:'AES-GCM',iv:Buffer.from(envelope.iv,'base64'),additionalData:Buffer.from(pair)},aes,Buffer.from(envelope.data,'base64'));
+          assert.deepEqual(JSON.parse(Buffer.from(clear).toString('utf8')),payload);
+          assert.equal((await submit(key,token)).status,429,'Immediate repeat must be rejected');
+          console.log('Local gateway, authorization, encrypted roundtrip and retry limit passed');
+          JS
+      - name: Dispose local test stack
+        if: always()
+        run: npx --yes supabase@3.1.0 stop --no-backup
+  historical:
+    # Preserve the old Phase 3 test contract on its actual historical schema.
+    # This job runs on a separate ephemeral runner; never grant legacy access
+    # on the current migrated stack or on a remote database.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare historical local schema through Phase 3 security
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -f supabase/.temp/project-ref
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          target = Path(os.environ['RUNNER_TEMP']) / 'later-migrations'
+          target.mkdir()
+          removed = []
+          for f in Path('supabase/migrations').glob('*.sql'):
+              if f.name.split('_', 1)[0] > '20261114010000':
+                  removed.append(f.name)
+                  f.rename(target / f.name)
+          assert any(n.startswith('20261115090000_') for n in removed)
+          PY
+          npx --yes supabase@3.1.0 start -x imgproxy,vector,logflare,realtime,mailpit >"$RUNNER_TEMP/local-start.log" 2>&1 || { echo "Historical local Supabase start failed"; exit 1; }
+          test "$(docker inspect --format '{{.State.Running}}' supabase_db_samen-thuis-staging)" = true
+      - name: Run full unchanged historical test suite without skips
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test supabase-local.test.js | tee "$RUNNER_TEMP/historical-tests.log"
+          grep -Eq '^# pass 5$' "$RUNNER_TEMP/historical-tests.log"
+          grep -Eq '^# skipped 0$' "$RUNNER_TEMP/historical-tests.log"
+      - name: Dispose historical test stack
         if: always()
         run: npx --yes supabase@3.1.0 stop --no-backup
