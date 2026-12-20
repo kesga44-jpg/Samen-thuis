@@ -24,11 +24,11 @@
         !timeOK(time)||!timeOK(endTime)||!title||title.length>300||person&&!['Kees','Daphne','Samen'].includes(person)) fail();
       return {calendar,date,time,title,endTime}; // person always follows the household's existing mapping
     });
-    return {from:body.from,through:body.through,scope,events,...(discover?{discovered:scope.filter(n=>!permitted.includes(n))}:{})};
+    return {from:body.from,through:body.through,scope,events,...(discover?{discovered:scope.filter(n=>!permitted.includes(n)),calendarNames:body.calendars.split(/\r?\n/).map(n=>n.trim()).filter(Boolean)}:{})};
   }
   function discoverCalendars(snapshot,calendars,excluded){
     const known=new Set([...calendars,...excluded].map(c=>nameKey(c.name)));
-    return snapshot.scope.filter(n=>!known.has(n)).map(n=>({key:n,name:snapshot.events.find(e=>nameKey(e.calendar)===n)?.calendar||n}));
+    return snapshot.scope.filter(n=>!known.has(n)).map(n=>({key:n,name:snapshot.calendarNames?.find(v=>nameKey(v)===n)||snapshot.events.find(e=>nameKey(e.calendar)===n)?.calendar||n}));
   }
   function reconcile(planning,calendars,excluded,snapshot,source,makeId){
     const mappings=new Map(calendars.filter(c=>snapshot.scope.includes(nameKey(c.name))&&!excluded.some(x=>nameKey(x.name)===nameKey(c.name))&&['Kees','Daphne','Samen'].includes(c.person)).map(c=>[nameKey(c.name),c]));
