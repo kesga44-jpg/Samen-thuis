@@ -90,8 +90,10 @@
         const previous=data;data={...data,planning:result.planning};
         if(save({sync:false})===false){data=previous;throw new Error('Opslaan mislukt; de import wordt opnieuw geprobeerd.');}
       }
-      message='Apple Agenda ('+snapshot.from+' t/m '+snapshot.through+'): '+snapshot.events.length+' ontvangen, '+snapshot.events.filter(e=>safeSnapshot.scope.includes(core.nameKey(e.calendar))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===core.nameKey(e.calendar))).length+' binnen toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd.'+(snapshot.events.length===0?' De iPhone heeft geen afspraken meegestuurd. Controleer de zoekactie en datumperiode in Opdrachten.':'');
-      try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:row.captured_at,lastReport:message}));}catch{} // idempotent retry
+      message='Apple Agenda ('+snapshot.from+' t/m '+snapshot.through+'): '+snapshot.events.length+' ontvangen, '+snapshot.events.filter(e=>safeSnapshot.scope.includes(core.nameKey(e.calendar))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===core.nameKey(e.calendar))).length+' binnen toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd.'+(snapshot.events.length===0?' De iPhone heeft geen afspraken meegestuurd. Controleer de zoekactie en datumperiode in Opdrachten.':'')+(changed?' Bevestigen in huishoudsync…':'');
+      // Mark the snapshot processed only after a following clean household-sync round. Otherwise a
+      // concurrent pull could overwrite the local import and prevent the retry that restores it.
+      try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:changed?null:row.captured_at,lastReport:message}));}catch{}
       if(changed||current==='settings')render();
       return changed;
     }catch(error){message=error.message||'Apple Agenda-import mislukt';if(live()?.key===i.key&&current==='settings')render();return false;}
