@@ -92,7 +92,9 @@ test('manual text formats normalize to identical automatic records',()=>{
 
 test('validation identifies the structural cause without exposing appointment content',()=>{
  const body={version:1,calendars:'Vitestro\nSamen',from:'2026-12-18',through:'2027-01-18',text:'Vitestro | 2026-12-20 | 09:00 | Vertrouwelijke afspraak',count:2};
- const error=assert.throws(()=>C.parseSnapshot(body,allowed));
+ let error;
+ try{C.parseSnapshot(body,allowed);}catch(caught){error=caught;}
+ assert.ok(error);
  assert.match(error.message,/count 2 verschilt van 1/);
  assert.doesNotMatch(error.message,/Vertrouwelijke afspraak/);
 });
