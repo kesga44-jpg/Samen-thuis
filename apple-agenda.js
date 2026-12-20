@@ -112,6 +112,11 @@
     render();
     if(!pendingDiscovery)void syncNow();
   }
+  function enableDiscovery(){
+    const i=live(),cfg=i&&load(i);if(!cfg||busy||cfg.discover)return;
+    if(!confirm('Nieuwe agenda’s uit de bestaande iPhone-opdracht herkennen? Je bevestigt afzonderlijk welke agenda’s je deelt.'))return;
+    try{localStorage.setItem(key(i),JSON.stringify({...cfg,discover:true,last:null}));message='Agendaherkenning ingeschakeld. De bestaande koppelcode blijft geldig.';render();void syncNow();}catch(error){message=error.message;render();}
+  }
   async function syncNow(){
     const i=live();if(!i||busy||!window.SamenThuisAccountSync?.active())return;
     message='Synchronisatie gestart…';render();
@@ -129,7 +134,7 @@
     section.innerHTML='<h2>Apple Agenda automatisch importeren</h2><p>Kies welke bestaande agenda’s je met je huishouden deelt. De afspraken worden verwerkt als dit gekoppelde apparaat online Samen Thuis opent.</p>'+
       '<form data-apple-agenda-form class="form-grid">'+(choices||'<p>Stel eerst een persoon in bij je agenda’s.</p>')+'<label><input type="checkbox" name="discover" '+(cfg?.discover?'checked':'')+'> Nieuwe agenda’s uit mijn iPhone-opdracht herkennen</label>'+
       '<button class="primary" type="submit" '+(busy?'disabled':'')+'>'+(cfg?'Opnieuw koppelen':'Koppelen')+'</button></form>'+
-      (cfg?'<button class="secondary" data-apple-sync '+(busy?'disabled':'')+'>Nu synchroniseren</button>':'')+'<button class="secondary" data-apple-revoke '+(busy?'disabled':'')+'>Koppeling intrekken</button>'+
+      (cfg&&!cfg.discover?'<button class="secondary" data-apple-enable>Agendaherkenning inschakelen zonder opnieuw koppelen</button>':'')+(cfg?'<button class="secondary" data-apple-sync '+(busy?'disabled':'')+'>Nu synchroniseren</button>':'')+'<button class="secondary" data-apple-revoke '+(busy?'disabled':'')+'>Koppeling intrekken</button>'+
       (cfg?'<p>Gekoppeld: '+esc(cfg.allowed.join(', '))+' · '+(cfg.last?'Laatst verwerkt: '+esc(new Date(cfg.last).toLocaleString('nl-NL')):'Nog geen import verwerkt')+'</p>':'')+
       (displayToken?'<label class="field">Koppelcode (eenmalig)<input readonly data-apple-token autocomplete="off"></label><button class="secondary" data-apple-copy>Kopieer code</button>':'')+
       (pendingDiscovery?.key===i.key&&pendingDiscovery.pairing===cfg?.pairing?'<form data-apple-discovery-form><h3>Nieuwe agenda’s bevestigen</h3>'+pendingDiscovery.names.map((name,index)=>'<label>'+esc(name)+'<select required name="person-'+index+'">'+calendarPersonOptions(data.calendars.find(c=>core.nameKey(c.name)===core.nameKey(name))?.person||inferCalendarPerson(name))+'<option value="ignore">Niet delen</option></select></label>').join('')+'<button type="submit" class="primary">Agenda’s bevestigen</button></form>':'')+'<p role="status">'+esc(message)+'</p><p class="muted">De handmatige agenda-import blijft beschikbaar. Aanpassingen gaan alleen van Apple naar Samen Thuis.</p>';
@@ -138,6 +143,7 @@
   };
   document.addEventListener('submit',e=>{if(e.target.matches('[data-apple-discovery-form]')){e.preventDefault();approveDiscovery(e.target);return;}if(!e.target.matches('[data-apple-agenda-form]'))return;e.preventDefault();const form=new FormData(e.target);pair(form.getAll('agenda'),form.has('discover'));});
   document.addEventListener('click',e=>{
+    if(e.target.closest('[data-apple-enable]'))enableDiscovery();
     if(e.target.closest('[data-apple-sync]'))syncNow();
     if(e.target.closest('[data-apple-revoke]'))revoke();
     if(e.target.closest('[data-apple-copy]')&&displayToken)navigator.clipboard.writeText(displayToken).then(()=>toast('Code gekopieerd')).catch(()=>toast('Selecteer de code en kopieer handmatig.'));
