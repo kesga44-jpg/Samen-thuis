@@ -61,3 +61,9 @@ test('discovery is explicit and retains validation of every event',()=>{
  assert.throws(()=>C.parseSnapshot({...body,text:'Privé | 2026-12-20 | 09:00 | Test'},allowed,{discover:true}),/ongeldige/);
  assert.throws(()=>C.parseSnapshot({...body,calendars:'Nieuw\nNieuw'},allowed,{discover:true}),/ongeldige/);
 });
+
+test('discovery ignores existing and excluded calendars and preserves display names',()=>{
+ const body={version:1,calendars:'Vitestro\nPrivé\nNieuwe Agenda',from:'2026-12-18',through:'2027-01-18',text:'Nieuwe Agenda | 2026-12-20 | 09:00 | Test',count:1};
+ const snap=C.parseSnapshot(body,allowed,{discover:true});
+ assert.deepEqual(C.discoverCalendars(snap,calendars,[{name:' PRIVÉ '}]),[{key:'nieuwe agenda',name:'Nieuwe Agenda'}]);
+});
