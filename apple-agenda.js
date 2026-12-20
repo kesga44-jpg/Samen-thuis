@@ -10,7 +10,7 @@
   const assert=i=>{if(live()?.key!==i.key)throw new Error('Account gewijzigd');};
   const hex=a=>Array.from(new Uint8Array(a),b=>b.toString(16).padStart(2,'0')).join('');
   const hash=async s=>hex(await crypto.subtle.digest('SHA-256',encoder.encode(s)));
-  let busy=false,displayToken='',message='';
+  let busy=false,displayToken='',message='',pendingDiscovery=null;
   async function rest(i,path,options={}){
     const session=await auth.ready();assert(i);
     if(!session?.access_token||session.user?.id!==i.accountId)throw new Error('Aanmelden vereist');
@@ -67,6 +67,7 @@
         const candidates=core.discoverCalendars(snapshot,data.calendars,data.excludedCalendars);
         const pending=snapshot.scope.filter(n=>!permitted.has(n)&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===n));
         if(pending.length){
+          pendingDiscovery={key:i.key,pairing:cfg.pairing,names:pending.map(n=>snapshot.calendarNames.find(v=>core.nameKey(v)===n)||n)};
           message='Nieuwe agenda’s wachten op toestemming: '+pending.map(n=>candidates.find(c=>c.key===n)?.name||snapshot.calendarNames.find(v=>core.nameKey(v)===n)||n).join(', ')+'. Er is niets gewijzigd.';
           if(current==='settings')render();return false;
         }
@@ -93,6 +94,21 @@
       return changed;
     }catch(error){message=error.message||'Apple Agenda-import mislukt';if(live()?.key===i.key&&current==='settings')render();return false;}
   }
+  function approveDiscovery(form){
+    const i=live(),cfg=i&&load(i),p=pendingDiscovery;
+    if(!p||!cfg||p.key!==i.key||p.pairing!==cfg.pairing||busy)return;
+    const values=new FormData(form),choices=p.names.map((name,index)=>({name,person:validCalendarPerson(values.get('person-'+index))}));
+    if(choices.some(c=>!c.person)){toast('Kies voor iedere agenda een persoon.');return;}
+    if(!confirm('Deze agenda’s en hun afspraken delen met je huishouden?'))return;
+    const previous=data;data={...data,calendars:data.calendars.map(c=>({...c}))};
+    try{
+      for(const choice of choices){const c=ensureCalendar(choice.name);if(!c)throw new Error('Agenda is uitgesloten.');if(!validCalendarPerson(c.person))c.person=choice.person;}
+      if(save({sync:false})===false)throw new Error('Opslaan mislukt');
+      localStorage.setItem(key(i),JSON.stringify({...cfg,allowed:[...new Set([...cfg.allowed,...choices.map(c=>c.name)])]}));
+      pendingDiscovery=null;message='Agenda’s bevestigd. Open Samen Thuis opnieuw om afspraken te verwerken.';
+    }catch(error){data=previous;message=error.message;}
+    render();
+  }
   const baseRender=render;
   render=function(...args){
     const r=baseRender.apply(this,args);
@@ -107,11 +123,11 @@
       '<button class="secondary" data-apple-revoke '+(busy?'disabled':'')+'>Koppeling intrekken</button>'+
       (cfg?'<p>Gekoppeld: '+esc(cfg.allowed.join(', '))+' · '+(cfg.last?'Laatst verwerkt: '+esc(new Date(cfg.last).toLocaleString('nl-NL')):'Nog geen import verwerkt')+'</p>':'')+
       (displayToken?'<label class="field">Koppelcode (eenmalig)<input readonly data-apple-token autocomplete="off"></label><button class="secondary" data-apple-copy>Kopieer code</button>':'')+
-      '<p role="status">'+esc(message)+'</p><p class="muted">De handmatige agenda-import blijft beschikbaar. Aanpassingen gaan alleen van Apple naar Samen Thuis.</p>';
+      (pendingDiscovery?.key===i.key&&pendingDiscovery.pairing===cfg?.pairing?'<form data-apple-discovery-form><h3>Nieuwe agenda’s bevestigen</h3>'+pendingDiscovery.names.map((name,index)=>'<label>'+esc(name)+'<select required name="person-'+index+'">'+calendarPersonOptions(data.calendars.find(c=>core.nameKey(c.name)===core.nameKey(name))?.person||inferCalendarPerson(name))+'</select></label>').join('')+'<button type="submit" class="primary">Agenda’s bevestigen</button></form>':'')+'<p role="status">'+esc(message)+'</p><p class="muted">De handmatige agenda-import blijft beschikbaar. Aanpassingen gaan alleen van Apple naar Samen Thuis.</p>';
     if(displayToken)section.querySelector('[data-apple-token]').value=displayToken;
     view.append(section);return r;
   };
-  document.addEventListener('submit',e=>{if(!e.target.matches('[data-apple-agenda-form]'))return;e.preventDefault();const form=new FormData(e.target);pair(form.getAll('agenda'),form.has('discover'));});
+  document.addEventListener('submit',e=>{if(e.target.matches('[data-apple-discovery-form]')){e.preventDefault();approveDiscovery(e.target);return;}if(!e.target.matches('[data-apple-agenda-form]'))return;e.preventDefault();const form=new FormData(e.target);pair(form.getAll('agenda'),form.has('discover'));});
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-apple-revoke]'))revoke();
     if(e.target.closest('[data-apple-copy]')&&displayToken)navigator.clipboard.writeText(displayToken).then(()=>toast('Code gekopieerd')).catch(()=>toast('Selecteer de code en kopieer handmatig.'));
