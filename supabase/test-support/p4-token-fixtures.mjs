@@ -1,7 +1,7 @@
 // Temporary loopback-only P-4 fixtures. Never pass a hosted URL or existing user.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { randomBytes, randomUUID, createHmac, createPrivateKey, generateKeyPairSync, sign } from 'node:crypto';
+import { randomBytes, randomUUID, createHmac, createPrivateKey, sign } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -15,7 +15,7 @@ function checked(cmd, args, label, options = {}) {
     // Only print an allowlisted diagnostic vocabulary, never raw CLI output.
     const all = (r.stderr ?? '') + '\n' + (r.stdout ?? '');
     const lines = all.split('\n').filter(l => /error|fail|invalid|unable|unknown|denied|timed out|not found|unhealthy|already in use/i.test(l));
-    const safeWords = /\b(?:failed|error|invalid|unable|unknown|denied|timeout|timed out|not found|unhealthy|already in use|config|configuration|decode|parse|unmarshal|missing|file|signing_keys_path|signing|keys|auth|email|enabled|enable_signup|jwt|issuer|algorithm|storage|port|health|container|docker|image|pull|postgres|database|permission|schema|migration|network|connection|refused|address|unsupported|version|major_version|health_timeout|local_smtp|pooler|analytics|start|stop|no such|manifest|rate limit|restart|service|resource|memory|disk|space|flag|argument)\b/gi;
+    const safeWords = /\b(?:failed|error|invalid|unable|unknown|denied|timeout|timed out|not found|unhealthy|already in use|config|configuration|decode|parse|unmarshal|missing|file|signing_keys_path|signing|keys|key|key_ops|use|sig|sign|verify|active|required|private|public|unsupported|algorithm|auth|email|enabled|enable_signup|jwt|issuer|algorithm|storage|port|health|container|docker|image|pull|postgres|database|permission|schema|migration|network|connection|refused|address|unsupported|version|major_version|health_timeout|local_smtp|pooler|analytics|start|stop|no such|manifest|rate limit|restart|service|resource|memory|disk|space|flag|argument)\b/gi;
     for (const line of lines.slice(-8)) console.error(label + ' diagnostic: ' + (line.match(safeWords) ?? []).join(' '));
     throw new Error(label + ' failed; raw output suppressed');
   }
@@ -64,10 +64,14 @@ async function start(label, port, pe) {
   const s = { label, port, pe, id: 'p4-' + label + '-' + randomBytes(6).toString('hex'), dir: join(root,label) };
   mkdirSync(join(s.dir,'supabase'), { recursive: true });
   const dir = join(s.dir,'supabase');
-  writeFileSync(join(dir,'config.toml'), config(s));
-  const {privateKey} = generateKeyPairSync('ec',{namedCurve:'prime256v1'});
-  const keys = [{...privateKey.export({format:'jwk'}),kid:randomUUID(),alg:'ES256',use:'sig'}];
+  // The CLI reads config even when generating a key. Do not reference a
+  // signing-key file before it exists.
+  writeFileSync(join(dir,'config.toml'), config(s).replace('signing_keys_path = "./signing_keys.json"\n',''));
+  const raw = parseJSON(cli(['gen','signing-key','--algorithm','ES256'], label+' generate signing key', s.dir),label+' generated key');
+  const keys = Array.isArray(raw) ? raw : raw.keys ?? [raw];
+  ensure(keys.length===1 && keys[0].kty==='EC' && keys[0].d && keys[0].kid,'Expected one independent private signing key');
   writeFileSync(join(dir,'signing_keys.json'), JSON.stringify(keys), { mode: 0o600 });
+  writeFileSync(join(dir,'config.toml'), config(s));
   const existing = checked('docker',['ps','-a','--filter','name='+s.id,'--format','{{.Names}}'], label+' container check');
   ensure(!existing.trim(), 'Unexpected existing fixture');
   stacks.push(s);
