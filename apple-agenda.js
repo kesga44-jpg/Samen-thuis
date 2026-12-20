@@ -56,7 +56,7 @@
       assertIdentity();const row=rows[0];
       if(!row||row.pairing_id!==cfg.pairing){message='Koppeling ingetrokken of op een ander apparaat opnieuw gemaakt.';if(current==='settings')render();return false;}
       if(!row.envelope||!row.captured_at){message='Nog geen momentopname ontvangen van je iPhone.';if(current==='settings')render();return false;}
-      if(cfg.last&&Date.parse(row.captured_at)<=Date.parse(cfg.last)){message='Geen nieuwe momentopname; laatste import is al verwerkt.';if(current==='settings')render();return false;}
+      if(cfg.last&&Date.parse(row.captured_at)<=Date.parse(cfg.last)){message=cfg.lastReport||'Geen nieuwe momentopname; laatste import is al verwerkt.';if(current==='settings')render();return false;}
       const privateJwk=await decryptData(cfg.privateKey,code);
       const privateKey=await crypto.subtle.importKey('jwk',privateJwk,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
       const raw=await crypto.subtle.decrypt({name:'RSA-OAEP'},privateKey,bytes(row.envelope.key));
@@ -80,7 +80,7 @@
         if(calendar){const k=core.eventKey(calendar.id,event);ids.set(k,'apple-'+await hash(k));}
       }
       assertIdentity();
-      if(busy||load(i)?.pairing!==cfg.pairing)return false;
+      if(busy||JSON.stringify(load(i))!==JSON.stringify(cfg))return false;
       const missing=snapshot.scope.filter(n=>!cfg.discover||cfg.allowed.some(v=>core.nameKey(v)===n)).some(n=>!data.calendars.some(c=>core.nameKey(c.name)===n&&validCalendarPerson(c.person))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===n));
       if(missing)throw new Error('Stel eerst de persoon in bij alle gekoppelde agenda’s.');
       const safeSnapshot=cfg.discover?{...snapshot,scope:snapshot.scope.filter(n=>cfg.allowed.some(v=>core.nameKey(v)===n))}:snapshot;
@@ -91,7 +91,7 @@
         if(save({sync:false})===false){data=previous;throw new Error('Opslaan mislukt; de import wordt opnieuw geprobeerd.');}
       }
       message='Apple Agenda ('+snapshot.from+' t/m '+snapshot.through+'): '+snapshot.events.length+' ontvangen, '+snapshot.events.filter(e=>safeSnapshot.scope.includes(core.nameKey(e.calendar))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===core.nameKey(e.calendar))).length+' binnen toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd.'+(snapshot.events.length===0?' De iPhone heeft geen afspraken meegestuurd. Controleer de zoekactie en datumperiode in Opdrachten.':'');
-      try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:row.captured_at}));}catch{} // idempotent retry
+      try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:row.captured_at,lastReport:message}));}catch{} // idempotent retry
       if(changed||current==='settings')render();
       return changed;
     }catch(error){message=error.message||'Apple Agenda-import mislukt';if(live()?.key===i.key&&current==='settings')render();return false;}
@@ -117,8 +117,9 @@
     if(!confirm('Nieuwe agenda’s uit de bestaande iPhone-opdracht herkennen? Je bevestigt afzonderlijk welke agenda’s je deelt.'))return;
     try{localStorage.setItem(key(i),JSON.stringify({...cfg,discover:true,last:null}));message='Agendaherkenning ingeschakeld. De bestaande koppelcode blijft geldig.';render();void syncNow();}catch(error){message=error.message;render();}
   }
-  async function syncNow(){
+  async function syncNow(replay=false){
     const i=live();if(!i||busy||!window.SamenThuisAccountSync?.active())return;
+    if(replay){const cfg=load(i);if(!cfg)return;try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:null}));}catch(error){message=error.message;render();return;}}
     message='Synchronisatie gestart…';render();
     try{await window.SamenThuisAccountSync.sync({manual:true});}catch(error){if(live()?.key===i.key)message=error.message||'Synchronisatie mislukt';}
     if(live()?.key===i.key)render();
@@ -144,7 +145,7 @@
   document.addEventListener('submit',e=>{if(e.target.matches('[data-apple-discovery-form]')){e.preventDefault();approveDiscovery(e.target);return;}if(!e.target.matches('[data-apple-agenda-form]'))return;e.preventDefault();const form=new FormData(e.target);pair(form.getAll('agenda'),form.has('discover'));});
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-apple-enable]'))enableDiscovery();
-    if(e.target.closest('[data-apple-sync]'))syncNow();
+    if(e.target.closest('[data-apple-sync]'))syncNow(true);
     if(e.target.closest('[data-apple-revoke]'))revoke();
     if(e.target.closest('[data-apple-copy]')&&displayToken)navigator.clipboard.writeText(displayToken).then(()=>toast('Code gekopieerd')).catch(()=>toast('Selecteer de code en kopieer handmatig.'));
   });
