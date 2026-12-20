@@ -1,6 +1,6 @@
 # Apple Agenda naar Samen Thuis — installatie en test
 
-Status: PR, niet in productie. Project A / Samen Thuis (`vwfuetxgapzfivydzhxc`), GitHub Pages; geen Cloudflare. Geen wijziging in Coach of Personal Ecosystem.
+Status: backend uitgerold op productie (20 december 2026); frontend nog in PR #132, iPhone-test open. Project A / Samen Thuis (`vwfuetxgapzfivydzhxc`), GitHub Pages; geen Cloudflare. Geen wijziging in Coach of Personal Ecosystem.
 
 ## Architectuur en grenzen
 
@@ -10,10 +10,10 @@ Een apparaatgebonden, willekeurige 256-bit koppelcode geeft uitsluitend schrijfr
 
 De gekoppelde browser verwerkt de laatste snapshot na een geslaagde accountsync. De volgende bestaande syncronde deelt de resultaten met de huisgenoot. iOS verstuurt wel op de achtergrond, maar zolang geen gekoppelde browser geopend is blijft de snapshot in de wachtrij. Geen tweede planning, geen nieuw Supabase-project. Eén koppeling per account/huishouden; opnieuw koppelen maakt de vorige code en inbox ongeldig. Bewaar koppeling in dezelfde browser/PWA; na wissen browserdata opnieuw koppelen. Intrekken wist alleen de inbox en laat planning intact.
 
-## Productie-installatie (beheerder, niet uitgevoerd)
+## Productie-installatie (backend uitgevoerd op 20 december 2026)
 
 1. Controleer CI en SQL/RLS-tests en het [hosted stagingrapport](APPLE_AGENDA_STAGING_REPORT.md). De lokale CLI levert niet dezelfde moderne key-omgevingsvariabelen als hosted Supabase; het hosted gatewaybewijs is daarom apart uitgevoerd. Controleer de bestaande productie-isolatie (ISO-1–11), maak een verse versleutelde database- én Storage-back-up en test herstel volgens ADR 0010. Vraag expliciet akkoord vlak voor uitvoering.
-2. Pas alleen de nieuwe migratie `20261218092400_apple_agenda_inbox.sql` op project A toe; geen seed, geen project B. Controleer grants, RLS en advisors.
+2. Productie heeft de geteste SQL via Supabase MCP geregistreerd als versie `20261220164159`. De oorspronkelijke staging/CI-versie `20261218092400` is daarom in deze PR hernoemd; SQL-inhoud ongewijzigd. Voer deze migratie niet opnieuw uit op productie. Voor een nieuw project: pas alleen de nieuwe migratie `20261220164159_apple_agenda_inbox.sql` op project A toe; geen seed, geen project B. Controleer grants, RLS en advisors.
 3. Deploy alleen `apple-agenda` met `verify_jwt=true`. Controleer in Edge Functions → Secrets dat de standaard runtimevariabelen SUPABASE_PUBLISHABLE_KEYS en SUPABASE_SECRET_KEYS aanwezig zijn met een default-key. Gebruik de bestaande project-URL, maak geen aparte sleutels aan als dat niet nodig is. Verifieer via de echte gateway (zonder Authorization-header): ontbrekende/verkeerde apikey → 401, geldige apikey zonder koppelcode of met verkeerde code → 401, beide correct → 200. Controleer dat uitsluitend ciphertext is opgeslagen. Verifieer ook de moderne server-side Data API-call. Als de gateway de moderne apikey nog niet accepteert, stop de uitrol; schakel JWT-verificatie niet uit. De bestaande andere functies en legacy keys worden niet gewijzigd.
 4. Merge de PR na succesvolle staging en productievoorbereiding; vernieuw de PWA. Bij rollback eerst de functie verwijderen/deactiveren en importkoppeling stoppen, dan rollback-SQL (wachtrij vervalt; bestaande planning blijft).
 5. Verifieer met twee testaccounts/huishoudens en een synthetische afspraak op een echte iPhone, niet met privéafspraken.

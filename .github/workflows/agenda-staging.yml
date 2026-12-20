@@ -108,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           test ! -f supabase/.temp/project-ref
-          mv supabase/migrations/20261218092400_apple_agenda_inbox.sql "$RUNNER_TEMP/agenda.sql"
+          mv supabase/migrations/20261220164159_apple_agenda_inbox.sql "$RUNNER_TEMP/agenda.sql"
           npx --yes supabase@3.1.0 start -x imgproxy,vector,logflare,realtime,mailpit >"$RUNNER_TEMP/delta-start.log" 2>&1 || { echo "Local baseline start failed"; exit 1; }
           test "$(docker inspect --format '{{.State.Running}}' supabase_db_samen-thuis-staging)" = true
       - name: Verify additivity, restricted grants and exact rollback
@@ -159,7 +159,7 @@ jobs:
           dump_schema -n public -n auth -n storage > "$RUNNER_TEMP/after.sql"
           # The rollback only drops the four new agenda objects. If the original
           # schema changed, the exact baseline comparison below fails.
-          sql < supabase/rollbacks/20261218092400_apple_agenda_inbox.rollback.sql
+          sql < supabase/rollbacks/20261220164159_apple_agenda_inbox.rollback.sql
           dump_schema -n public -n auth -n storage > "$RUNNER_TEMP/rolled-back.sql"
           cmp "$RUNNER_TEMP/before.sql" "$RUNNER_TEMP/rolled-back.sql"
           snapshot_buckets > "$RUNNER_TEMP/buckets-rolled-back.json"
