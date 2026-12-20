@@ -5394,29 +5394,26 @@ console.info('Samen Thuis update 16.0 geladen');
 
   // ---- SCROLL PRESERVATION ----
   let lastRenderedPage16=null;
-  let restoreToken16=0;
-
-  function restoreScroll16(page,y) {
-    const token=++restoreToken16;
-    requestAnimationFrame(()=>{
-      requestAnimationFrame(()=>{
-        if(token!==restoreToken16 || current!==page) return;
-        window.scrollTo({top:y,left:0,behavior:'auto'});
-      });
-    });
+  function captureScroll16(){
+    const root=document.scrollingElement;
+    const nodes=[...document.querySelectorAll('main, #view, .app-shell, main *')].filter(el=>el!==root&&(el.scrollTop||el.scrollLeft)&&/(auto|scroll)/.test(getComputedStyle(el).overflow+getComputedStyle(el).overflowY+getComputedStyle(el).overflowX));
+    return {x:window.scrollX,y:window.scrollY,nodes:nodes.map(el=>({el,id:el.id,top:el.scrollTop,left:el.scrollLeft}))};
   }
-
+  function restoreScroll16(state){
+    for(const entry of state.nodes){
+      const el=entry.el.isConnected?entry.el:entry.id?document.getElementById(entry.id):null;
+      if(el){el.scrollTop=entry.top;el.scrollLeft=entry.left;}
+    }
+    window.scrollTo({top:state.y,left:state.x,behavior:'instant'});
+  }
   render = function renderV160() {
-    const samePage = lastRenderedPage16===current;
-    const y = samePage ? (window.scrollY || document.documentElement.scrollTop || 0) : 0;
     const page=current;
-
+    const state=lastRenderedPage16===page?captureScroll16():null;
     baseRender16();
     injectSmartHousehold16();
     injectTodaySoon16();
-
     lastRenderedPage16=page;
-    if(samePage && y>0) restoreScroll16(page,y);
+    if(state)restoreScroll16(state);
   };
 
   document.addEventListener('click',e=>{
