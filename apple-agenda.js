@@ -54,7 +54,7 @@
     try{
       const rows=await rest(i,'apple_agenda_inbox?select=pairing_id,envelope,captured_at,received_at&household_id=eq.'+i.householdId+'&user_id=eq.'+i.accountId);
       assertIdentity();const row=rows[0];
-      if(!row||row.pairing_id!==cfg.pairing){message='Koppeling ingetrokken of op een ander apparaat opnieuw gemaakt.';return false;}
+      if(!row||row.pairing_id!==cfg.pairing){message='Koppeling ingetrokken of op een ander apparaat opnieuw gemaakt.';if(current==='settings')render();return false;}
       if(!row.envelope||!row.captured_at){message='Nog geen momentopname ontvangen van je iPhone.';if(current==='settings')render();return false;}
       if(cfg.last&&Date.parse(row.captured_at)<=Date.parse(cfg.last)){message='Geen nieuwe momentopname; laatste import is al verwerkt.';if(current==='settings')render();return false;}
       const privateJwk=await decryptData(cfg.privateKey,code);
@@ -102,13 +102,13 @@
     const values=new FormData(form),choices=p.names.map((name,index)=>({name,ignored:values.get('person-'+index)==='ignore',person:validCalendarPerson(values.get('person-'+index))}));
     if(choices.some(c=>!c.person&&!c.ignored)){toast('Kies voor iedere agenda een persoon.');return;}
     if(!confirm('Deze agenda’s en hun afspraken delen met je huishouden?'))return;
-    const previous=data;data={...data,calendars:data.calendars.map(c=>({...c}))};
+    const previous=data;let persisted=false;data={...data,calendars:data.calendars.map(c=>({...c}))};
     try{
       for(const choice of choices.filter(c=>!c.ignored)){const c=ensureCalendar(choice.name);if(!c)throw new Error('Agenda is uitgesloten.');if(!validCalendarPerson(c.person))c.person=choice.person;}
-      if(save({sync:false})===false)throw new Error('Opslaan mislukt');
+      if(save({sync:false})===false)throw new Error('Opslaan mislukt');persisted=true;
       localStorage.setItem(key(i),JSON.stringify({...cfg,allowed:[...new Set([...cfg.allowed,...choices.filter(c=>!c.ignored).map(c=>c.name)])],ignored:[...new Set([...(cfg.ignored||[]),...choices.filter(c=>c.ignored).map(c=>c.name)])]}));
       pendingDiscovery=null;message='Agenda’s bevestigd. Synchronisatie wordt gestart.';
-    }catch(error){data=previous;message=error.message;}
+    }catch(error){data=previous;if(persisted&&save({sync:false})===false)message='Herstel van lokale opslag mislukt; synchroniseer niet opnieuw voordat dit is opgelost.';else message=error.message;}
     render();
     if(!pendingDiscovery)void syncNow();
   }
