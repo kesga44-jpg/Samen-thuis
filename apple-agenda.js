@@ -55,7 +55,8 @@
       const rows=await rest(i,'apple_agenda_inbox?select=pairing_id,envelope,captured_at,received_at&household_id=eq.'+i.householdId+'&user_id=eq.'+i.accountId);
       assertIdentity();const row=rows[0];
       if(!row||row.pairing_id!==cfg.pairing){message='Koppeling ingetrokken of op een ander apparaat opnieuw gemaakt.';return false;}
-      if(!row.envelope||!row.captured_at||cfg.last&&Date.parse(row.captured_at)<=Date.parse(cfg.last))return false;
+      if(!row.envelope||!row.captured_at){message='Nog geen momentopname ontvangen van je iPhone.';if(current==='settings')render();return false;}
+      if(cfg.last&&Date.parse(row.captured_at)<=Date.parse(cfg.last)){message='Geen nieuwe momentopname; laatste import is al verwerkt.';if(current==='settings')render();return false;}
       const privateJwk=await decryptData(cfg.privateKey,code);
       const privateKey=await crypto.subtle.importKey('jwk',privateJwk,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
       const raw=await crypto.subtle.decrypt({name:'RSA-OAEP'},privateKey,bytes(row.envelope.key));
@@ -82,7 +83,9 @@
       if(busy||load(i)?.pairing!==cfg.pairing)return false;
       const missing=snapshot.scope.some(n=>!data.calendars.some(c=>core.nameKey(c.name)===n&&validCalendarPerson(c.person))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===n));
       if(missing)throw new Error('Stel eerst de persoon in bij alle gekoppelde agenda’s.');
-      const result=core.reconcile(data.planning,data.calendars,data.excludedCalendars,snapshot,i.accountId,k=>{if(!ids.has(k))throw new Error('Agenda gewijzigd; probeer opnieuw.');return ids.get(k);});
+      const safeSnapshot=cfg.discover?{...snapshot,scope:snapshot.scope.filter(n=>cfg.allowed.some(v=>core.nameKey(v)===n))}:snapshot;
+      const result=core.reconcile(data.planning,data.calendars,data.excludedCalendars,safeSnapshot,i.accountId,k=>{if(!ids.has(k))throw new Error('Agenda gewijzigd; probeer opnieuw.');return ids.get(k);});
+      if(cfg.discover&&result.removed){const retained=data.planning.filter(item=>!result.planning.some(next=>next.id===item.id));result.planning.push(...retained);result.removed=0;}
       const changed=!!(result.added||result.updated||result.removed);
       if(changed){
         const previous=data;data={...data,planning:result.planning};
@@ -105,7 +108,7 @@
       for(const choice of choices){const c=ensureCalendar(choice.name);if(!c)throw new Error('Agenda is uitgesloten.');if(!validCalendarPerson(c.person))c.person=choice.person;}
       if(save({sync:false})===false)throw new Error('Opslaan mislukt');
       localStorage.setItem(key(i),JSON.stringify({...cfg,allowed:[...new Set([...cfg.allowed,...choices.map(c=>c.name)])]}));
-      pendingDiscovery=null;message='Agenda’s bevestigd. Open Samen Thuis opnieuw om afspraken te verwerken.';
+      pendingDiscovery=null;message='Agenda’s bevestigd. Synchronisatie wordt gestart.';
     }catch(error){data=previous;message=error.message;}
     render();
     if(!pendingDiscovery)void syncNow();
