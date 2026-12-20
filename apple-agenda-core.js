@@ -26,6 +26,10 @@
     });
     return {from:body.from,through:body.through,scope,events,...(discover?{discovered:scope.filter(n=>!permitted.includes(n))}:{})};
   }
+  function discoverCalendars(snapshot,calendars,excluded){
+    const known=new Set([...calendars,...excluded].map(c=>nameKey(c.name)));
+    return snapshot.scope.filter(n=>!known.has(n)).map(n=>({key:n,name:snapshot.events.find(e=>nameKey(e.calendar)===n)?.calendar||n}));
+  }
   function reconcile(planning,calendars,excluded,snapshot,source,makeId){
     const mappings=new Map(calendars.filter(c=>snapshot.scope.includes(nameKey(c.name))&&!excluded.some(x=>nameKey(x.name)===nameKey(c.name))&&['Kees','Daphne','Samen'].includes(c.person)).map(c=>[nameKey(c.name),c]));
     const activeIds=new Set([...mappings.values()].map(c=>c.id)), incoming=new Map();
@@ -53,5 +57,5 @@
     }
     return {planning:result,added,updated,removed};
   }
-  return {nameKey,eventKey,parseSnapshot,reconcile};
+  return {nameKey,eventKey,parseSnapshot,discoverCalendars,reconcile};
 });
