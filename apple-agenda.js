@@ -84,8 +84,7 @@
       const missing=snapshot.scope.some(n=>!data.calendars.some(c=>core.nameKey(c.name)===n&&validCalendarPerson(c.person))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===n));
       if(missing)throw new Error('Stel eerst de persoon in bij alle gekoppelde agenda’s.');
       const safeSnapshot=cfg.discover?{...snapshot,scope:snapshot.scope.filter(n=>cfg.allowed.some(v=>core.nameKey(v)===n))}:snapshot;
-      const result=core.reconcile(data.planning,data.calendars,data.excludedCalendars,safeSnapshot,i.accountId,k=>{if(!ids.has(k))throw new Error('Agenda gewijzigd; probeer opnieuw.');return ids.get(k);});
-      if(cfg.discover&&result.removed){const retained=data.planning.filter(item=>!result.planning.some(next=>next.id===item.id));result.planning.push(...retained);result.removed=0;}
+      const result=core.reconcile(data.planning,data.calendars,data.excludedCalendars,safeSnapshot,i.accountId,k=>{if(!ids.has(k))throw new Error('Agenda gewijzigd; probeer opnieuw.');return ids.get(k);},{preserveMissing:!!cfg.discover});
       const changed=!!(result.added||result.updated||result.removed);
       if(changed){
         const previous=data;data={...data,planning:result.planning};
