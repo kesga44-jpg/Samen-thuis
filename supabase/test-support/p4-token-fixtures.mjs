@@ -11,7 +11,14 @@ const stacks = [];
 const exclude = 'realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,mailpit';
 function checked(cmd, args, label, options = {}) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, ...options });
-  if (r.error || r.status !== 0) throw new Error(label + ' failed; output suppressed');
+  if (r.error || r.status !== 0) {
+    // Only print an allowlisted diagnostic vocabulary, never raw CLI output.
+    const all = (r.stderr ?? '') + '\n' + (r.stdout ?? '');
+    const lines = all.split('\n').filter(l => /error|fail|invalid|unable|unknown|denied|timed out|not found|unhealthy|already in use/i.test(l));
+    const safeWords = /\b(?:failed|error|invalid|unable|unknown|denied|timeout|timed out|not found|unhealthy|already in use|config|configuration|decode|parse|unmarshal|missing|file|signing_keys_path|signing|keys|auth|email|enabled|enable_signup|jwt|issuer|algorithm|storage|port|health|container|docker|image|pull|postgres|database|permission|schema|migration|network|connection|refused|address|unsupported|version|major_version|health_timeout|local_smtp|pooler|analytics|start|stop|no such|manifest|rate limit|restart|service|resource|memory|disk|space|flag|argument)\b/gi;
+    for (const line of lines.slice(-8)) console.error(label + ' diagnostic: ' + (line.match(safeWords) ?? []).join(' '));
+    throw new Error(label + ' failed; raw output suppressed');
+  }
   return r.stdout;
 }
 function cli(args, label, cwd = root) { return checked('npx', [...CLI, ...args], label, { cwd }); }
@@ -28,11 +35,11 @@ function sql(s, statement) {
 function config(s) {
   return 'project_id = "' + s.id + '"\n' +
     '[api]\nenabled = true\nport = ' + s.port + '\nschemas = ["public", "graphql_public"]\nextra_search_path = ["public", "extensions"]\n' +
-    '[db]\nport = ' + (s.port+1) + '\nshadow_port = ' + (s.port-1) + '\nmajor_version = 17\nhealth_timeout = "3m"\n' +
+    '[db]\nport = ' + (s.port+1) + '\nshadow_port = ' + (s.port-1) + '\nmajor_version = 15\nhealth_timeout = "3m"\n' +
     '[db.pooler]\nenabled = false\n[db.migrations]\nenabled = false\n[db.seed]\nenabled = false\n' +
     '[realtime]\nenabled = false\n[studio]\nenabled = false\n[local_smtp]\nenabled = false\n[storage]\nenabled = true\nfile_size_limit = "1MiB"\n' +
     '[auth]\nenabled = true\nsite_url = "http://127.0.0.1:4173"\njwt_expiry = 3600\nsigning_keys_path = "./signing_keys.json"\nenable_signup = true\nminimum_password_length = 12\n' +
-    '[auth.email]\nenabled = true\nenable_confirmations = false\n[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true\n' +
+    '[auth.email]\nenable_signup = true\nenable_confirmations = false\n[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true\n' +
     '[edge_runtime]\nenabled = false\n[analytics]\nenabled = false\n';
 }
 async function request(s, path, auth, method = 'GET', body, type = 'application/json') {
