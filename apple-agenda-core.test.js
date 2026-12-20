@@ -50,3 +50,14 @@ test('existing iPhone text with trailing separator and 30 calendar days is accep
  assert.equal(run(a.planning,s).added,0);
  assert.throws(()=>snapshot('Samen | 2027-01-17 | 09:00 | Buiten bereik |',1,extra),/ongeldige/);
 });
+
+test('discovery is explicit and retains validation of every event',()=>{
+ const body={version:1,calendars:'Vitestro\nNieuw',from:'2026-12-18',through:'2027-01-18',text:'Nieuw | 2026-12-20 | 09:00 | Test',count:1};
+ assert.throws(()=>C.parseSnapshot(body,allowed),/ongeldige/);
+ const result=C.parseSnapshot(body,allowed,{discover:true});
+ assert.deepEqual(result.discovered,['nieuw']);
+ assert.equal(result.events.length,1);
+ assert.throws(()=>C.parseSnapshot({...body,count:2},allowed,{discover:true}),/ongeldige/);
+ assert.throws(()=>C.parseSnapshot({...body,text:'Privé | 2026-12-20 | 09:00 | Test'},allowed,{discover:true}),/ongeldige/);
+ assert.throws(()=>C.parseSnapshot({...body,calendars:'Nieuw\nNieuw'},allowed,{discover:true}),/ongeldige/);
+});
