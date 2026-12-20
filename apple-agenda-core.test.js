@@ -50,3 +50,30 @@ test('existing iPhone text with trailing separator and 30 calendar days is accep
  assert.equal(run(a.planning,s).added,0);
  assert.throws(()=>snapshot('Samen | 2027-01-17 | 09:00 | Buiten bereik |',1,extra),/ongeldige/);
 });
+
+test('discovery is explicit and retains validation of every event',()=>{
+ const body={version:1,calendars:'Vitestro\nNieuw',from:'2026-12-18',through:'2027-01-18',text:'Nieuw | 2026-12-20 | 09:00 | Test',count:1};
+ assert.throws(()=>C.parseSnapshot(body,allowed),/ongeldige/);
+ const result=C.parseSnapshot(body,allowed,{discover:true});
+ assert.deepEqual(result.discovered,['nieuw']);
+ assert.equal(result.events.length,1);
+ assert.throws(()=>C.parseSnapshot({...body,count:2},allowed,{discover:true}),/ongeldige/);
+ assert.throws(()=>C.parseSnapshot({...body,text:'Privé | 2026-12-20 | 09:00 | Test'},allowed,{discover:true}),/ongeldige/);
+ assert.throws(()=>C.parseSnapshot({...body,calendars:'Nieuw\nNieuw'},allowed,{discover:true}),/ongeldige/);
+});
+
+test('discovery ignores existing and excluded calendars and preserves display names',()=>{
+ const body={version:1,calendars:'Vitestro\nPrivé\nNieuwe Agenda',from:'2026-12-18',through:'2027-01-18',text:'Nieuwe Agenda | 2026-12-20 | 09:00 | Test',count:1};
+ const snap=C.parseSnapshot(body,allowed,{discover:true});
+ assert.deepEqual(C.discoverCalendars(snap,calendars,[{name:' PRIVÉ '}]),[{key:'nieuwe agenda',name:'Nieuwe Agenda'}]);
+});
+
+test('discovery reconciliation preserves missing appointments',()=>{
+ const old={id:'old',calendarId:'work',date:'2026-12-20',time:'09:00',title:'Old',person:'Kees',personSource:'calendar',appleAgendaSource:'user'};
+ const result=C.reconcile([old],calendars,[],snapshot('',0),'user',key=>'id:'+key,{preserveMissing:true});
+ assert.deepEqual(result.planning,[old]);assert.equal(result.removed,0);
+});
+test('empty discovered calendar retains original spelling',()=>{
+ const snap=C.parseSnapshot({version:1,calendars:'Nieuwe Agenda',from:'2026-12-18',through:'2027-01-18',text:'',count:0},allowed,{discover:true});
+ assert.deepEqual(C.discoverCalendars(snap,[],[]),[{key:'nieuwe agenda',name:'Nieuwe Agenda'}]);
+});
