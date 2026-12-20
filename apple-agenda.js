@@ -18,11 +18,11 @@
     assert(i);if(!response.ok)throw new Error('Apple Agenda-koppeling niet beschikbaar. Controleer installatie en accountsync.');
     const body=await response.text();return body?JSON.parse(body):null;
   }
-  async function pair(selected){
+  async function pair(selected,discover=false){
     const i=live();if(!i||busy)return;
     const allowed=data.calendars.filter(c=>selected.includes(c.id)&&validCalendarPerson(c.person)).map(c=>c.name);
-    if(!allowed.length||allowed.length!==selected.length||new Set(allowed.map(core.nameKey)).size!==allowed.length){toast('Kies minstens één agenda met een ingestelde persoon.');return;}
-    if(!confirm('De gekozen agenda’s worden gedeeld met je huishouden. De oude koppelcode van dit account wordt ongeldig. Alleen afspraken die automatisch zijn geïmporteerd kunnen automatisch worden verwijderd. Doorgaan?'))return;
+    if((!allowed.length&&!discover)||allowed.length!==selected.length||new Set(allowed.map(core.nameKey)).size!==allowed.length){toast('Kies minstens één agenda met een ingestelde persoon.');return;}
+    if(!confirm('De gekozen agenda’s worden gedeeld met je huishouden. '+(discover?'Ook nieuwe agenda’s uit de iPhone-opdracht worden ter bevestiging aangeboden. ':'')+' De oude koppelcode van dit account wordt ongeldig. Alleen afspraken die automatisch zijn geïmporteerd kunnen automatisch worden verwijderd. Doorgaan?'))return;
     busy=true;displayToken='';let previous=load(i),stored=false;
     try{
       const code=IDENTITY_STORE.readCode(localStorage,i);
@@ -32,7 +32,7 @@
       const privateKey=await encryptData(await crypto.subtle.exportKey('jwk',keys.privateKey),code.code);
       const token=hex(crypto.getRandomValues(new Uint8Array(32))),pairing=crypto.randomUUID();
       const pHash=await hash(token);assert(i);
-      localStorage.setItem(key(i),JSON.stringify({pairing,privateKey,allowed,last:null}));stored=true;
+      localStorage.setItem(key(i),JSON.stringify({pairing,privateKey,allowed,discover,last:null}));stored=true;
       await rest(i,'rpc/pair_apple_agenda',{method:'POST',body:JSON.stringify({p_household:i.householdId,p_pairing:pairing,p_hash:pHash,p_public_key:publicKey})});
       displayToken=token;message='Koppeling gemaakt. Kopieer de code nu; hij wordt niet opnieuw getoond.';
     }catch(error){
@@ -93,8 +93,8 @@
     const section=document.createElement('section');section.className='card settings-card';section.dataset.appleAgendaCard='';
     const choices=data.calendars.filter(c=>validCalendarPerson(c.person)).map(c=>'<label><input type="checkbox" name="agenda" value="'+esc(c.id)+'" '+(cfg?.allowed?.includes(c.name)?'checked':'')+'> '+esc(c.name)+'</label>').join('');
     section.innerHTML='<h2>Apple Agenda automatisch importeren</h2><p>Kies welke bestaande agenda’s je met je huishouden deelt. De afspraken worden verwerkt als dit gekoppelde apparaat online Samen Thuis opent.</p>'+
-      '<form data-apple-agenda-form class="form-grid">'+(choices||'<p>Stel eerst een persoon in bij je agenda’s.</p>')+
-      '<button class="primary" type="submit" '+(busy||!choices?'disabled':'')+'>'+(cfg?'Opnieuw koppelen':'Koppelen')+'</button></form>'+
+      '<form data-apple-agenda-form class="form-grid">'+(choices||'<p>Stel eerst een persoon in bij je agenda’s.</p>')+'<label><input type="checkbox" name="discover" '+(cfg?.discover?'checked':'')+'> Nieuwe agenda’s uit mijn iPhone-opdracht herkennen</label>'+
+      '<button class="primary" type="submit" '+(busy?'disabled':'')+'>'+(cfg?'Opnieuw koppelen':'Koppelen')+'</button></form>'+
       '<button class="secondary" data-apple-revoke '+(busy?'disabled':'')+'>Koppeling intrekken</button>'+
       (cfg?'<p>Gekoppeld: '+esc(cfg.allowed.join(', '))+' · '+(cfg.last?'Laatst verwerkt: '+esc(new Date(cfg.last).toLocaleString('nl-NL')):'Nog geen import verwerkt')+'</p>':'')+
       (displayToken?'<label class="field">Koppelcode (eenmalig)<input readonly data-apple-token autocomplete="off"></label><button class="secondary" data-apple-copy>Kopieer code</button>':'')+
@@ -102,7 +102,7 @@
     if(displayToken)section.querySelector('[data-apple-token]').value=displayToken;
     view.append(section);return r;
   };
-  document.addEventListener('submit',e=>{if(!e.target.matches('[data-apple-agenda-form]'))return;e.preventDefault();pair(new FormData(e.target).getAll('agenda'));});
+  document.addEventListener('submit',e=>{if(!e.target.matches('[data-apple-agenda-form]'))return;e.preventDefault();const form=new FormData(e.target);pair(form.getAll('agenda'),form.has('discover'));});
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-apple-revoke]'))revoke();
     if(e.target.closest('[data-apple-copy]')&&displayToken)navigator.clipboard.writeText(displayToken).then(()=>toast('Code gekopieerd')).catch(()=>toast('Selecteer de code en kopieer handmatig.'));
