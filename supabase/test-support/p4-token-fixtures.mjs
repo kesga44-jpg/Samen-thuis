@@ -115,7 +115,23 @@ async function negative(s,surface,token,scenario,allowRLS=false) {
   const r = await request(s,surface.path,token,surface.method,surface.method==='POST'?{}:undefined);
   if(r.status===401 || r.status===403) { console.log(s.label+' '+surface.name+' '+scenario+': denied '+r.status); return; }
   if(allowRLS && r.status===200 && (surface.name==='REST'||surface.name==='RPC') && JSON.stringify(parseJSON(r.text,'API response'))==='[]') {console.log(s.label+' '+surface.name+' '+scenario+': RLS filtered'); return;}
-  if(allowRLS && surface.name==='Storage' && (r.status===400||r.status===404)) {const j=parseJSON(r.text,'API response');ensure(String(j.error??'').toLowerCase().includes('not found') || String(j.message??'').toLowerCase().includes('not found'),'Storage negative response inconclusive'); console.log(s.label+' Storage '+scenario+': not found under policy');return;}
+  if(surface.name==='Storage' && (r.status===400||r.status===404)) {
+    const j=parseJSON(r.text,'Storage error');
+    const code=String(j.code??j.error??'').replace(/[ _-]/g,'').toLowerCase();
+    const status=String(j.statusCode??'');
+    const message=String(j.message??'').toLowerCase();
+    // Legacy Storage may wrap a recognized auth error in HTTP 400.
+    if(r.status===400 && (['invalidjwt','invalidsignature','signaturedoesnotmatch','accessdenied','unauthorized','forbidden'].includes(code) || ['401','403'].includes(status) ||
+      /^(?:invalid jwt|jwt expired|jwt verification failed|invalid signature|jwt signature verification failed|jwt malformed|jwterror\b)/i.test(message))) {
+      console.log(s.label+' Storage '+scenario+': explicit auth denial (legacy HTTP 400)'); return;
+    }
+    if(allowRLS && (['nosuchkey','nosuchbucket','notfound','notfounderror'].includes(code) || /not found/.test(message))) {
+      console.log(s.label+' Storage '+scenario+': not found under policy');return;
+    }
+    // Never treat arbitrary 400/404, missing surface or network failure as denial.
+    const known=['invalidrequest','badrequest','nosuchkey','nosuchbucket','notfound','notfounderror'].includes(code)?code:'unrecognized';
+    throw new Error(s.label+' Storage '+scenario+' inconclusive HTTP '+r.status+' category '+known+' wrapped status '+(['400','401','403','404'].includes(status)?status:'unknown'));
+  }
   throw new Error(s.label+' '+surface.name+' '+scenario+' inconclusive/unexpected HTTP '+r.status);
 }
 function surfaces(s) {return [{name:'Auth',path:'/auth/v1/user'},{name:'REST',path:'/rest/v1/isolation_probe?select=marker'},{name:'RPC',path:'/rest/v1/rpc/read_isolation_probe',method:'POST'},{name:'Storage',path:'/storage/v1/object/authenticated/isolation-probe/'+s.object}];}
