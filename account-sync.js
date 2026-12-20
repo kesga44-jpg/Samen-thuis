@@ -269,6 +269,11 @@
         const f = result.failed[0].error; syncError = f.message; st.message = f.message;
         if (manual) toast(f.message);
       }
+      if (result.status === 'ok' && commit.committed && window.SamenThuisAppleAgendaReceiver) {
+        assertIdentity();
+        if (await window.SamenThuisAppleAgendaReceiver.receive({ identity: ident, code: roundCode, assertIdentity })) rerunRequested = true;
+        assertIdentity();
+      }
       if (current === 'settings' || pulled.length) render();
       return { status: outcome };
     } catch (error) {

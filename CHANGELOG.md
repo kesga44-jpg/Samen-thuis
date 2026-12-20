@@ -8,6 +8,9 @@ Indeling volgens [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/). Eerde
 
 ## [Unreleased]
 
+### Toegevoegd
+- Optionele Apple Agenda-momentopnamen via iPhone Opdrachten: intrekbare apparaatkoppeling, versleutelde importwachtrij, verwerking in bestaande planning na accountsync. Zie `docs/APPLE_AGENDA_SHORTCUT.md`. Moderne Supabase publishable/secret API keys; de bestaande JWT-gateway blijft ingeschakeld. Alleen na afzonderlijke productie-installatie.
+
 ### Gewijzigd
 - Sync-veiligheid op één apparaat (client-side, geen databasewijziging): tabbladen overschrijven elkaars opslag niet meer (herkomst per versie in `meta.__tabRev`, 3-wegs samenvoegen via het storage-event, terugschrijven bij gemiste wijzigingen); één accountsync-ronde tegelijk per apparaat (Web Locks, met lease in localStorage als terugval); wijzigingen tijdens een lopende ronde worden niet meer door een oudere cloudrespons overschreven maar in een vervolgronde samengevoegd; basiswaarden, onbevestigde uploads en conflictstatus staan duurzaam in IndexedDB (`samenThuisSyncMetaV1`, terugval localStorage/geheugen). Nieuwe modules `tab-sync-core.js` en `sync-meta-store.js`; tests `sync-tab-safety.test.js` en `e2e/sync-tabs.mjs`.
 - Review sync-veiligheid: vaste vastlegvolgorde na een ronde (`commitRound`; geen versie bevestigd zonder duurzame basis), expliciete opslagstatus (durable/limited/session), time-out op Supabase-verzoeken, lease als best effort gedocumenteerd, tabbladconflicten per pad met beide waarden en herstelfunctie, financiële conflicten apart gemeld, IndexedDB: wachten bij blocked, strikte duurzaamheid, atomische migratie. Zie `docs/SYNC_INTEGRATION_TESTPLAN.md`.

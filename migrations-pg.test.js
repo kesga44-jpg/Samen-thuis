@@ -436,3 +436,32 @@ test('save_finance_config: alleen de eigen rij, niet voor anon, alleen een geldi
   bad(psql(`select * from public.save_finance_config(0, '{}'::jsonb)`), /Niet aangemeld/);
 });
 
+
+test('Apple Agenda inbox: only owner can pair/read/revoke, no direct writes or anon access', { skip }, () => {
+  const pair='00000000-0000-4000-8000-000000000091', hash='a'.repeat(64), pub='{"kty":"RSA","n":"test","e":"AQAB"}';
+  const sql=`select public.pair_apple_agenda('${hhAB}','${pair}','${hash}','${pub}'::jsonb)`;
+  bad(psql(sql,C),/Geen toegang/);
+  ok(psql(sql,A));
+  assert.equal(psql(`select pairing_id from public.apple_agenda_inbox where household_id='${hhAB}'`,A).out,pair);
+  assert.equal(psql(`select count(pairing_id) from public.apple_agenda_inbox where household_id='${hhAB}'`,B).out,'0');
+  bad(psql('select token_hash from public.apple_agenda_inbox',A),/permission denied/);
+  bad(psql('update public.apple_agenda_inbox set envelope=null',A),/permission denied/);
+  assert.equal(psql("select has_function_privilege('anon','public.pair_apple_agenda(uuid,uuid,text,jsonb)','EXECUTE')").out,'f');
+  assert.equal(psql("select has_column_privilege('anon','public.apple_agenda_inbox','envelope','SELECT')").out,'f');
+  const signature='public.store_apple_agenda_snapshot(text,uuid,timestamptz,timestamptz,jsonb)';
+  assert.equal(psql(`select has_function_privilege('anon','${signature}','EXECUTE')`).out,'f');
+  assert.equal(psql(`select has_function_privilege('authenticated','${signature}','EXECUTE')`).out,'f');
+  assert.equal(psql(`select has_function_privilege('service_role','${signature}','EXECUTE')`).out,'t');
+  assert.equal(psql(`select prosecdef from pg_proc where oid='${signature}'::regprocedure`).out,'f');
+  assert.equal(psql("select has_column_privilege('service_role','public.apple_agenda_inbox','envelope','SELECT')").out,'f');
+  const save=`select public.store_apple_agenda_snapshot('${hash}','${pair}',null,clock_timestamp(),'{"iv":"test","key":"test","data":"test"}'::jsonb)`;
+  bad(psql(save,A),/permission denied/);
+  const successful=psql('set role service_role; '+save);ok(successful);
+  assert.equal(successful.out,'t');
+  const again=psql('set role service_role; '+save);ok(again);
+  assert.equal(again.out,'f');
+  ok(psql(`select public.revoke_apple_agenda('${hhAB}')`,B));
+  assert.equal(psql('select count(pairing_id) from public.apple_agenda_inbox',A).out,'1');
+  ok(psql(`select public.revoke_apple_agenda('${hhAB}')`,A));
+  assert.equal(psql('select count(pairing_id) from public.apple_agenda_inbox',A).out,'0');
+});
