@@ -7,6 +7,7 @@
   const nameKey=v=>String(v||'').normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();
   const eventKey=(calendarId,event)=>JSON.stringify([calendarId,event.date,event.time||'',String(event.title||'').trim().toLowerCase()]);
   const dateOK=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+  const normalizeDate=v=>{const m=String(v||'').trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):v;};
   const timeOK=v=>v===''||/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
   function parseSnapshot(body,allowed,{discover=false}={}){
     const fail=()=>{throw new Error('Onvolledige of ongeldige agenda-momentopname. Er is niets gewijzigd.');};
@@ -18,8 +19,9 @@
     const lines=body.text.split(/\r?\n/).filter(l=>l.trim());
     if(!Number.isInteger(body.count)||body.count<0||body.count>1500||lines.length!==body.count) fail();
     const events=lines.map(line=>{
-      const parts=line.split('|').map(v=>v.trim());
-      const [calendar,date,time,title,person='',endTime='']=parts;
+      const parts=line.split(line.includes('|')?'|':line.includes('\t')?'\t':';').map(v=>v.trim());
+      const [calendar,inputDate,time,title,inputPerson='',endTime='']=parts;
+      const date=normalizeDate(inputDate),person=['Kees','Daphne','Samen'].find(p=>p.toLowerCase()===inputPerson.toLowerCase())||inputPerson;
       if(parts.length<4||parts.length>6||!scope.includes(nameKey(calendar))||!dateOK(date)||date<body.from||date>body.through||
         !timeOK(time)||!timeOK(endTime)||!title||title.length>300||person&&!['Kees','Daphne','Samen'].includes(person)) fail();
       return {calendar,date,time,title,endTime}; // person always follows the household's existing mapping

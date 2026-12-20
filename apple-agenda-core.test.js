@@ -77,3 +77,14 @@ test('empty discovered calendar retains original spelling',()=>{
  const snap=C.parseSnapshot({version:1,calendars:'Nieuwe Agenda',from:'2026-12-18',through:'2027-01-18',text:'',count:0},allowed,{discover:true});
  assert.deepEqual(C.discoverCalendars(snap,[],[]),[{key:'nieuwe agenda',name:'Nieuwe Agenda'}]);
 });
+
+test('manual text formats normalize to identical automatic records',()=>{
+ const a=snapshot('Vitestro | 2026-12-21 | 09:00 | Overleg | Kees',1);
+ for(const line of ['Vitestro;21-12-2026;09:00;Overleg;kees','Vitestro\t21/12/2026\t09:00\tOverleg\tKEES','Vitestro | 21.12.2026 | 09:00 | Overleg | Kees']){
+   const b=snapshot(line,1);
+   assert.deepEqual(b.events,a.events);
+   assert.equal(run(run([],a).planning,b).added,0);
+ }
+ assert.throws(()=>snapshot('Vitestro;31-12-2025;09:00;Overleg',1),/ongeldige/);
+ assert.throws(()=>snapshot('Vitestro;32-12-2026;09:00;Overleg',1),/ongeldige/);
+});
