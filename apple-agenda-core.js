@@ -8,13 +8,13 @@
   const eventKey=(calendarId,event)=>JSON.stringify([calendarId,event.date,event.time||'',String(event.title||'').trim().toLowerCase()]);
   const dateOK=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
   const timeOK=v=>v===''||/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-  function parseSnapshot(body,allowed){
+  function parseSnapshot(body,allowed,{discover=false}={}){
     const fail=()=>{throw new Error('Onvolledige of ongeldige agenda-momentopname. Er is niets gewijzigd.');};
     if(!body||body.version!==1||!dateOK(body.from)||!dateOK(body.through)||body.through<body.from||
       Date.parse(body.through)-Date.parse(body.from)>120*86400000||typeof body.text!=='string'||typeof body.calendars!=='string') fail();
     const scope=body.calendars.split(/\r?\n/).map(nameKey).filter(Boolean);
     const permitted=allowed.map(nameKey);
-    if(!scope.length||new Set(scope).size!==scope.length||scope.length!==permitted.length||scope.some(n=>!permitted.includes(n))) fail();
+    if(!scope.length||new Set(scope).size!==scope.length||(!discover&&(scope.length!==permitted.length||scope.some(n=>!permitted.includes(n))))) fail();
     const lines=body.text.split(/\r?\n/).filter(l=>l.trim());
     if(!Number.isInteger(body.count)||body.count<0||body.count>1500||lines.length!==body.count) fail();
     const events=lines.map(line=>{
@@ -24,7 +24,7 @@
         !timeOK(time)||!timeOK(endTime)||!title||title.length>300||person&&!['Kees','Daphne','Samen'].includes(person)) fail();
       return {calendar,date,time,title,endTime}; // person always follows the household's existing mapping
     });
-    return {from:body.from,through:body.through,scope,events};
+    return {from:body.from,through:body.through,scope,events,...(discover?{discovered:scope.filter(n=>!permitted.includes(n))}:{})};
   }
   function reconcile(planning,calendars,excluded,snapshot,source,makeId){
     const mappings=new Map(calendars.filter(c=>snapshot.scope.includes(nameKey(c.name))&&!excluded.some(x=>nameKey(x.name)===nameKey(c.name))&&['Kees','Daphne','Samen'].includes(c.person)).map(c=>[nameKey(c.name),c]));
