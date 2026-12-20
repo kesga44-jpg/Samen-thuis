@@ -64,7 +64,7 @@
       const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(row.envelope.iv),additionalData:encoder.encode(cfg.pairing)},aes,bytes(row.envelope.data));
       const snapshot=core.parseSnapshot(JSON.parse(new TextDecoder().decode(plain)),cfg.allowed,{discover:!!cfg.discover});
       if(cfg.discover){
-        const permitted=new Set(cfg.allowed.map(core.nameKey));
+        const permitted=new Set([...cfg.allowed,...(cfg.ignored||[])].map(core.nameKey));
         const candidates=core.discoverCalendars(snapshot,data.calendars,data.excludedCalendars);
         const pending=snapshot.scope.filter(n=>!permitted.has(n)&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===n));
         if(pending.length){
@@ -81,7 +81,7 @@
       }
       assertIdentity();
       if(busy||load(i)?.pairing!==cfg.pairing)return false;
-      const missing=snapshot.scope.some(n=>!data.calendars.some(c=>core.nameKey(c.name)===n&&validCalendarPerson(c.person))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===n));
+      const missing=snapshot.scope.filter(n=>!cfg.discover||cfg.allowed.some(v=>core.nameKey(v)===n)).some(n=>!data.calendars.some(c=>core.nameKey(c.name)===n&&validCalendarPerson(c.person))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===n));
       if(missing)throw new Error('Stel eerst de persoon in bij alle gekoppelde agenda’s.');
       const safeSnapshot=cfg.discover?{...snapshot,scope:snapshot.scope.filter(n=>cfg.allowed.some(v=>core.nameKey(v)===n))}:snapshot;
       const result=core.reconcile(data.planning,data.calendars,data.excludedCalendars,safeSnapshot,i.accountId,k=>{if(!ids.has(k))throw new Error('Agenda gewijzigd; probeer opnieuw.');return ids.get(k);},{preserveMissing:!!cfg.discover});
@@ -99,14 +99,14 @@
   function approveDiscovery(form){
     const i=live(),cfg=i&&load(i),p=pendingDiscovery;
     if(!p||!cfg||p.key!==i.key||p.pairing!==cfg.pairing||busy)return;
-    const values=new FormData(form),choices=p.names.map((name,index)=>({name,person:validCalendarPerson(values.get('person-'+index))}));
-    if(choices.some(c=>!c.person)){toast('Kies voor iedere agenda een persoon.');return;}
+    const values=new FormData(form),choices=p.names.map((name,index)=>({name,ignored:values.get('person-'+index)==='ignore',person:validCalendarPerson(values.get('person-'+index))}));
+    if(choices.some(c=>!c.person&&!c.ignored)){toast('Kies voor iedere agenda een persoon.');return;}
     if(!confirm('Deze agenda’s en hun afspraken delen met je huishouden?'))return;
     const previous=data;data={...data,calendars:data.calendars.map(c=>({...c}))};
     try{
-      for(const choice of choices){const c=ensureCalendar(choice.name);if(!c)throw new Error('Agenda is uitgesloten.');if(!validCalendarPerson(c.person))c.person=choice.person;}
+      for(const choice of choices.filter(c=>!c.ignored)){const c=ensureCalendar(choice.name);if(!c)throw new Error('Agenda is uitgesloten.');if(!validCalendarPerson(c.person))c.person=choice.person;}
       if(save({sync:false})===false)throw new Error('Opslaan mislukt');
-      localStorage.setItem(key(i),JSON.stringify({...cfg,allowed:[...new Set([...cfg.allowed,...choices.map(c=>c.name)])]}));
+      localStorage.setItem(key(i),JSON.stringify({...cfg,allowed:[...new Set([...cfg.allowed,...choices.filter(c=>!c.ignored).map(c=>c.name)])],ignored:[...new Set([...(cfg.ignored||[]),...choices.filter(c=>c.ignored).map(c=>c.name)])]}));
       pendingDiscovery=null;message='Agenda’s bevestigd. Synchronisatie wordt gestart.';
     }catch(error){data=previous;message=error.message;}
     render();
@@ -132,7 +132,7 @@
       (cfg?'<button class="secondary" data-apple-sync '+(busy?'disabled':'')+'>Nu synchroniseren</button>':'')+'<button class="secondary" data-apple-revoke '+(busy?'disabled':'')+'>Koppeling intrekken</button>'+
       (cfg?'<p>Gekoppeld: '+esc(cfg.allowed.join(', '))+' · '+(cfg.last?'Laatst verwerkt: '+esc(new Date(cfg.last).toLocaleString('nl-NL')):'Nog geen import verwerkt')+'</p>':'')+
       (displayToken?'<label class="field">Koppelcode (eenmalig)<input readonly data-apple-token autocomplete="off"></label><button class="secondary" data-apple-copy>Kopieer code</button>':'')+
-      (pendingDiscovery?.key===i.key&&pendingDiscovery.pairing===cfg?.pairing?'<form data-apple-discovery-form><h3>Nieuwe agenda’s bevestigen</h3>'+pendingDiscovery.names.map((name,index)=>'<label>'+esc(name)+'<select required name="person-'+index+'">'+calendarPersonOptions(data.calendars.find(c=>core.nameKey(c.name)===core.nameKey(name))?.person||inferCalendarPerson(name))+'</select></label>').join('')+'<button type="submit" class="primary">Agenda’s bevestigen</button></form>':'')+'<p role="status">'+esc(message)+'</p><p class="muted">De handmatige agenda-import blijft beschikbaar. Aanpassingen gaan alleen van Apple naar Samen Thuis.</p>';
+      (pendingDiscovery?.key===i.key&&pendingDiscovery.pairing===cfg?.pairing?'<form data-apple-discovery-form><h3>Nieuwe agenda’s bevestigen</h3>'+pendingDiscovery.names.map((name,index)=>'<label>'+esc(name)+'<select required name="person-'+index+'">'+calendarPersonOptions(data.calendars.find(c=>core.nameKey(c.name)===core.nameKey(name))?.person||inferCalendarPerson(name))+'<option value="ignore">Niet delen</option></select></label>').join('')+'<button type="submit" class="primary">Agenda’s bevestigen</button></form>':'')+'<p role="status">'+esc(message)+'</p><p class="muted">De handmatige agenda-import blijft beschikbaar. Aanpassingen gaan alleen van Apple naar Samen Thuis.</p>';
     if(displayToken)section.querySelector('[data-apple-token]').value=displayToken;
     view.append(section);return r;
   };
