@@ -61,7 +61,16 @@
       const raw=await crypto.subtle.decrypt({name:'RSA-OAEP'},privateKey,bytes(row.envelope.key));
       const aes=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt']);
       const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(row.envelope.iv),additionalData:encoder.encode(cfg.pairing)},aes,bytes(row.envelope.data));
-      const snapshot=core.parseSnapshot(JSON.parse(new TextDecoder().decode(plain)),cfg.allowed);
+      const snapshot=core.parseSnapshot(JSON.parse(new TextDecoder().decode(plain)),cfg.allowed,{discover:!!cfg.discover});
+      if(cfg.discover){
+        const permitted=new Set(cfg.allowed.map(core.nameKey));
+        const candidates=core.discoverCalendars(snapshot,data.calendars,data.excludedCalendars);
+        const pending=snapshot.scope.filter(n=>!permitted.has(n)&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===n));
+        if(pending.length){
+          message='Nieuwe agenda’s wachten op toestemming: '+pending.map(n=>candidates.find(c=>c.key===n)?.name||snapshot.calendarNames.find(v=>core.nameKey(v)===n)||n).join(', ')+'. Er is niets gewijzigd.';
+          if(current==='settings')render();return false;
+        }
+      }
       // Stable IDs across repeated runs and across paired housemates importing the same item.
       const ids=new Map();
       for(const event of snapshot.events){
@@ -82,7 +91,7 @@
       try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:row.captured_at}));}catch{} // idempotent retry
       if(changed||current==='settings')render();
       return changed;
-    }catch(error){message=error.message||'Apple Agenda-import mislukt';return false;}
+    }catch(error){message=error.message||'Apple Agenda-import mislukt';if(live()?.key===i.key&&current==='settings')render();return false;}
   }
   const baseRender=render;
   render=function(...args){
