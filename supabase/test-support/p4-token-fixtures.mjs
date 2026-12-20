@@ -1,7 +1,7 @@
 // Temporary loopback-only P-4 fixtures. Never pass a hosted URL or existing user.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { randomBytes, randomUUID, createHmac, createPrivateKey, sign } from 'node:crypto';
+import { randomBytes, randomUUID, createHmac, createPrivateKey, generateKeyPairSync, sign } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -58,9 +58,8 @@ async function start(label, port, pe) {
   mkdirSync(join(s.dir,'supabase'), { recursive: true });
   const dir = join(s.dir,'supabase');
   writeFileSync(join(dir,'config.toml'), config(s));
-  const raw = parseJSON(cli(['gen','signing-key','--algorithm','ES256'], label+' generate signing key', s.dir), label+' key');
-  const keys = Array.isArray(raw) ? raw : raw.keys ?? [raw];
-  ensure(keys.length > 0 && keys.some(k => k.kty === 'EC' && k.d && k.kid), 'Independent private signing key unavailable');
+  const {privateKey} = generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+  const keys = [{...privateKey.export({format:'jwk'}),kid:randomUUID(),alg:'ES256',use:'sig'}];
   writeFileSync(join(dir,'signing_keys.json'), JSON.stringify(keys), { mode: 0o600 });
   const existing = checked('docker',['ps','-a','--filter','name='+s.id,'--format','{{.Names}}'], label+' container check');
   ensure(!existing.trim(), 'Unexpected existing fixture');
@@ -110,7 +109,6 @@ async function negative(s,surface,token,scenario,allowRLS=false) {
 }
 function surfaces(s) {return [{name:'Auth',path:'/auth/v1/user'},{name:'REST',path:'/rest/v1/isolation_probe?select=marker'},{name:'RPC',path:'/rest/v1/rpc/read_isolation_probe',method:'POST'},{name:'Storage',path:'/storage/v1/object/authenticated/isolation-probe/'+s.object}];}
 try {
-  cli(['gen','signing-key','--help'],'CLI signing-key help'); 
   const st=await start('st',55321,false); const pe=await start('pe',56321,true);
   ensure(st.kid!==pe.kid,'Fixtures are not independently signed');
   for(const [target,foreign] of [[st,pe],[pe,st]]) for(const surface of surfaces(target)) {
