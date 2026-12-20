@@ -30,7 +30,7 @@
     const known=new Set([...calendars,...excluded].map(c=>nameKey(c.name)));
     return snapshot.scope.filter(n=>!known.has(n)).map(n=>({key:n,name:snapshot.calendarNames?.find(v=>nameKey(v)===n)||snapshot.events.find(e=>nameKey(e.calendar)===n)?.calendar||n}));
   }
-  function reconcile(planning,calendars,excluded,snapshot,source,makeId){
+  function reconcile(planning,calendars,excluded,snapshot,source,makeId,{preserveMissing=false}={}){
     const mappings=new Map(calendars.filter(c=>snapshot.scope.includes(nameKey(c.name))&&!excluded.some(x=>nameKey(x.name)===nameKey(c.name))&&['Kees','Daphne','Samen'].includes(c.person)).map(c=>[nameKey(c.name),c]));
     const activeIds=new Set([...mappings.values()].map(c=>c.id)), incoming=new Map();
     for(const event of snapshot.events){
@@ -42,7 +42,7 @@
       const key=eventKey(item.calendarId,item), match=incoming.get(key);
       const managed=item.appleAgendaSource===source&&item.personSource==='calendar';
       const within=item.date>=snapshot.from&&item.date<=snapshot.through&&activeIds.has(item.calendarId);
-      if(managed&&within&&!match){removed++;continue;}
+      if(managed&&within&&!match&&!preserveMissing){removed++;continue;}
       if(managed&&within&&match){
         const next={...item,endTime:match.event.endTime,person:match.calendar.person};
         if(next.endTime!==item.endTime||next.person!==item.person) updated++;
