@@ -176,3 +176,12 @@ test('stock: twee offline apparaten boeken elk één af, herhaalde sync blijft o
   }
   assert.equal(cloud.rows.stock.payload[0].amount,3);
 });
+
+
+test('agenda-inbox: terugkeer naar de voorgrond start de actuele accountsync, niet de gepauzeerde legacy-route', () => {
+  const acct = fs.readFileSync(__dirname + '/account-sync.js', 'utf8');
+  assert.match(acct, /function scheduleForegroundSync\(\)[\s\S]*?accountSync\(\)/);
+  assert.match(acct, /window\.addEventListener\('focus', scheduleForegroundSync\)/);
+  assert.match(acct, /document\.addEventListener\('visibilitychange',[\s\S]*?scheduleForegroundSync\(\)/);
+  assert.match(acct, /scheduleForegroundSync\(\);\n\n  \/\/ Conflictstatus/);
+});
