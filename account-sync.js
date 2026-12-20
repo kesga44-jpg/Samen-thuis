@@ -56,7 +56,7 @@
     if (!store(next)) throw new Error('Versie-administratie kon niet worden opgeslagen (opslag vol of geblokkeerd).');
     delete sessionBases[s];
   }
-  let rerunRequested = false, retryTimer = null;
+  let rerunRequested = false, retryTimer = null, foregroundTimer = null, lastForegroundSync = 0;
   function scheduleRetry(ms) {
     if (retryTimer) return;
     retryTimer = setTimeout(() => { retryTimer = null; if (accountMode()) accountSync(); }, ms);
@@ -531,6 +531,19 @@
     else if (e.target.matches('[data-acct-join]')) { e.preventDefault(); household('join', e.target.elements.code.value); }
   });
   window.addEventListener('online', () => { if (accountMode()) accountSync(); });
+  // A shortcut may have delivered an encrypted Apple Agenda snapshot while the PWA was closed.
+  // Process it when the user opens or returns to Samen Thuis; never keep a background loop alive.
+  function scheduleForegroundSync() {
+    if (!accountMode() || !navigator.onLine || document.visibilityState === 'hidden') return;
+    const now = Date.now();
+    if (now - lastForegroundSync < 15000) return;
+    lastForegroundSync = now;
+    if (foregroundTimer) clearTimeout(foregroundTimer);
+    foregroundTimer = setTimeout(() => { foregroundTimer = null; if (accountMode() && document.visibilityState !== 'hidden') accountSync(); }, 150);
+  }
+  window.addEventListener('focus', scheduleForegroundSync);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleForegroundSync(); });
+  scheduleForegroundSync();
 
   // Conflictstatus van een vorige sessie terughalen (tot de eerstvolgende ronde die ververst).
   (async () => {
@@ -549,6 +562,7 @@
   window.addEventListener('pagehide', event => {
     if (LOCK) LOCK.release();
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    if (foregroundTimer) { clearTimeout(foregroundTimer); foregroundTimer = null; }
     if (!event.persisted && CHANNEL) { if (offChannel) offChannel(); CHANNEL.close(); }
   });
 
