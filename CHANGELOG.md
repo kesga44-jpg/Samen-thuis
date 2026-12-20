@@ -8,6 +8,13 @@ Indeling volgens [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/). Eerde
 
 ## [Unreleased]
 
+### Apple Agenda
+- Opt-in herkenning van nieuwe agenda’s met expliciete bevestiging en persoonstoewijzing.
+- Bestaande koppeling behouden bij inschakelen van herkenning; individuele agenda’s weigeren.
+- Handmatige synchronisatie via bestaande accountsync en zichtbare importmeldingen.
+- Herkenningsmodus bewaart ontbrekende afspraken; bestaande versleuteling blijft behouden.
+
+
 ### Toegevoegd
 - Optionele Apple Agenda-momentopnamen via iPhone Opdrachten: intrekbare apparaatkoppeling, versleutelde importwachtrij, verwerking in bestaande planning na accountsync. Zie `docs/APPLE_AGENDA_SHORTCUT.md`. Moderne Supabase publishable/secret API keys; de bestaande JWT-gateway blijft ingeschakeld. Alleen na afzonderlijke productie-installatie.
 
