@@ -90,7 +90,7 @@
         const previous=data;data={...data,planning:result.planning};
         if(save({sync:false})===false){data=previous;throw new Error('Opslaan mislukt; de import wordt opnieuw geprobeerd.');}
       }
-      message='Apple Agenda: '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd.';
+      message='Apple Agenda: '+snapshot.events.length+' ontvangen, '+safeSnapshot.scope.length+' toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd.';
       try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:row.captured_at}));}catch{} // idempotent retry
       if(changed||current==='settings')render();
       return changed;
