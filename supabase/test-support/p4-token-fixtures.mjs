@@ -1,7 +1,7 @@
 // Temporary loopback-only P-4 fixtures. Never pass a hosted URL or existing user.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { randomBytes, randomUUID, createHmac } from 'node:crypto';
+import { randomBytes, randomUUID, createHmac, createPrivateKey, sign } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -16,10 +16,11 @@ function checked(cmd, args, label, options = {}) {
 }
 function cli(args, label, cwd = root) { return checked('npx', [...CLI, ...args], label, { cwd }); }
 function ensure(condition, label) { if (!condition) throw new Error(label); }
+function parseJSON(value, label) { try { return JSON.parse(value); } catch { throw new Error(label + ' invalid JSON; content suppressed'); } }
 function decodeJWT(token) {
   const parts = token.split('.');
   ensure(parts.length === 3, 'Malformed local JWT');
-  return { header: JSON.parse(Buffer.from(parts[0], 'base64url')), payload: JSON.parse(Buffer.from(parts[1], 'base64url')) };
+  return { header: parseJSON(Buffer.from(parts[0], 'base64url'), 'JWT header'), payload: parseJSON(Buffer.from(parts[1], 'base64url'), 'JWT payload') };
 }
 function sql(s, statement) {
   return checked('docker', ['exec', '-i', 'supabase_db_' + s.id, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atq'], s.label + ' fixture SQL', { input: statement });
@@ -42,7 +43,7 @@ async function request(s, path, auth, method = 'GET', body, type = 'application/
   const r = await fetch(s.url + path, { method, headers, body: body === undefined ? undefined : type === 'application/json' ? JSON.stringify(body) : body, redirect: 'error', signal: AbortSignal.timeout(20000) });
   return { status: r.status, text: await r.text() };
 }
-function jsonOK(r, label) { ensure(r.status >= 200 && r.status < 300, label + ' HTTP ' + r.status); return JSON.parse(r.text); }
+function jsonOK(r, label) { ensure(r.status >= 200 && r.status < 300, label + ' HTTP ' + r.status); return parseJSON(r.text,label); }
 function totp(secret) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = '';
@@ -57,7 +58,7 @@ async function start(label, port, pe) {
   mkdirSync(join(s.dir,'supabase'), { recursive: true });
   const dir = join(s.dir,'supabase');
   writeFileSync(join(dir,'config.toml'), config(s));
-  const raw = JSON.parse(cli(['gen','signing-key','--algorithm','ES256'], label+' generate signing key', s.dir));
+  const raw = parseJSON(cli(['gen','signing-key','--algorithm','ES256'], label+' generate signing key', s.dir), label+' key');
   const keys = Array.isArray(raw) ? raw : raw.keys ?? [raw];
   ensure(keys.length > 0 && keys.some(k => k.kty === 'EC' && k.d && k.kid), 'Independent private signing key unavailable');
   writeFileSync(join(dir,'signing_keys.json'), JSON.stringify(keys), { mode: 0o600 });
@@ -65,7 +66,7 @@ async function start(label, port, pe) {
   ensure(!existing.trim(), 'Unexpected existing fixture');
   stacks.push(s);
   cli(['start','--exclude',exclude], label+' start',s.dir);
-  const status = JSON.parse(cli(['status','--output','json'], label+' status',s.dir));
+  const status = parseJSON(cli(['status','--output','json'], label+' status',s.dir),label+' status');
   s.url = status.API_URL; s.key = status.PUBLISHABLE_KEY ?? status.ANON_KEY;
   ensure(s.url === 'http://127.0.0.1:'+port && typeof s.key === 'string', 'Fixture endpoint or key unavailable');
   const signup = jsonOK(await request(s,'/auth/v1/signup',null,'POST',{email: label+'-'+randomUUID()+'@example.invalid',password:randomBytes(24).toString('hex')}), label+' signup');
@@ -80,6 +81,11 @@ async function start(label, port, pe) {
   const jwt = decodeJWT(s.token);
   ensure(jwt.header.alg === 'ES256' && typeof jwt.header.kid === 'string' && jwt.payload.aal === (pe?'aal2':'aal1') && jwt.payload.exp > Date.now()/1000, 'Unexpected local token claims');
   s.kid = jwt.header.kid;
+  const key = keys.find(k => k.kid===s.kid && k.d);
+  ensure(key, 'Token not signed by its fixture-specific key');
+  const claims = {...jwt.payload, exp: Math.floor(Date.now()/1000)-3600};
+  const expiredPrefix = Buffer.from(JSON.stringify(jwt.header)).toString('base64url')+'.'+Buffer.from(JSON.stringify(claims)).toString('base64url');
+  s.expired = expiredPrefix+'.'+sign('sha256',Buffer.from(expiredPrefix),{key:createPrivateKey({key,format:'jwk'}),dsaEncoding:'ieee-p1363'}).toString('base64url');
   s.marker = randomBytes(16).toString('hex'); s.storage = randomBytes(16).toString('hex'); s.object = s.owner+'/canary.txt';
   const mfa = pe ? " and (select auth.jwt()->>'aal') = 'aal2'" : '';
   sql(s,"create table public.isolation_probe(owner_id uuid primary key, marker text not null); alter table public.isolation_probe enable row level security; revoke all on public.isolation_probe from public, anon, authenticated; grant select on public.isolation_probe to authenticated; create policy own_probe on public.isolation_probe for select to authenticated using (owner_id=(select auth.uid())"+mfa+"); insert into public.isolation_probe values ('"+s.owner+"','"+s.marker+"'); create function public.read_isolation_probe() returns table(marker text) language sql stable security invoker set search_path='' as $$select p.marker from public.isolation_probe p$$; revoke all on function public.read_isolation_probe() from public,anon,authenticated; grant execute on function public.read_isolation_probe() to authenticated; insert into storage.buckets(id,name,public) values ('isolation-probe','isolation-probe',false); create policy probe_read on storage.objects for select to authenticated using (bucket_id='isolation-probe' and split_part(name,'/',1)=(select auth.uid())::text"+mfa+"); create policy probe_fixture_upload on storage.objects for insert to authenticated with check (bucket_id='isolation-probe' and split_part(name,'/',1)=(select auth.uid())::text"+mfa+");");
@@ -91,15 +97,15 @@ async function start(label, port, pe) {
 async function positive(s, surface) {
   const r = await request(s,surface.path,s.token,surface.method,surface.method==='POST'?{}:undefined);
   ensure(r.status===200,s.label+' own '+surface.name+' HTTP '+r.status);
-  if(surface.name==='Auth') ensure(JSON.parse(r.text).id===s.owner,'Wrong own Auth user');
+  if(surface.name==='Auth') ensure(parseJSON(r.text,'API response').id===s.owner,'Wrong own Auth user');
   else if(surface.name==='Storage') ensure(r.text===s.storage,'Wrong own Storage canary');
-  else ensure(JSON.stringify(JSON.parse(r.text))===JSON.stringify([{marker:s.marker}]),'Wrong own '+surface.name+' canary');
+  else ensure(JSON.stringify(parseJSON(r.text,'API response'))===JSON.stringify([{marker:s.marker}]),'Wrong own '+surface.name+' canary');
 }
 async function negative(s,surface,token,scenario,allowRLS=false) {
   const r = await request(s,surface.path,token,surface.method,surface.method==='POST'?{}:undefined);
   if(r.status===401 || r.status===403) { console.log(s.label+' '+surface.name+' '+scenario+': denied '+r.status); return; }
-  if(allowRLS && r.status===200 && (surface.name==='REST'||surface.name==='RPC') && JSON.stringify(JSON.parse(r.text))==='[]') {console.log(s.label+' '+surface.name+' '+scenario+': RLS filtered'); return;}
-  if(allowRLS && surface.name==='Storage' && (r.status===400||r.status===404)) {const j=JSON.parse(r.text);ensure(String(j.error??'').toLowerCase().includes('not found') || String(j.message??'').toLowerCase().includes('not found'),'Storage negative response inconclusive'); console.log(s.label+' Storage '+scenario+': not found under policy');return;}
+  if(allowRLS && r.status===200 && (surface.name==='REST'||surface.name==='RPC') && JSON.stringify(parseJSON(r.text,'API response'))==='[]') {console.log(s.label+' '+surface.name+' '+scenario+': RLS filtered'); return;}
+  if(allowRLS && surface.name==='Storage' && (r.status===400||r.status===404)) {const j=parseJSON(r.text,'API response');ensure(String(j.error??'').toLowerCase().includes('not found') || String(j.message??'').toLowerCase().includes('not found'),'Storage negative response inconclusive'); console.log(s.label+' Storage '+scenario+': not found under policy');return;}
   throw new Error(s.label+' '+surface.name+' '+scenario+' inconclusive/unexpected HTTP '+r.status);
 }
 function surfaces(s) {return [{name:'Auth',path:'/auth/v1/user'},{name:'REST',path:'/rest/v1/isolation_probe?select=marker'},{name:'RPC',path:'/rest/v1/rpc/read_isolation_probe',method:'POST'},{name:'Storage',path:'/storage/v1/object/authenticated/isolation-probe/'+s.object}];}
@@ -112,8 +118,9 @@ try {
     // Strict foreign-token rejection: an empty result alone does not pass.
     await negative(target,surface,foreign.token,'foreign');
     await negative(target,surface,'invalid-token','invalid');
+    await negative(target,surface,target.expired,'expired');
     await negative(target,surface,null,'anonymous',true);
-    if(target.pe && surface.name!=='Auth') await negative(target,surface,target.aal1,'aal1',true);
+    if(target.pe && surface.name!=='Auth') { const ownAal1=jsonOK(await request(target,'/auth/v1/user',target.aal1), 'PE aal1 positive Auth'); ensure(ownAal1.id===target.owner,'PE aal1 session invalid'); await negative(target,surface,target.aal1,'aal1',true); }
     await positive(target,surface);
   }
   console.log('Both local fixture directions completed with positive controls.');
