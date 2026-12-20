@@ -98,3 +98,12 @@ test('validation identifies the structural cause without exposing appointment co
  assert.match(error.message,/count 2 verschilt van 1/);
  assert.doesNotMatch(error.message,/Vertrouwelijke afspraak/);
 });
+
+
+test('optional Apple template metadata never overrides the linked calendar person',()=>{
+ const s=snapshot('Vitestro | 2026-12-21 | 09:00 | Overleg | Herhaal onderdeel | 10:00 | extra',1);
+ assert.equal(s.events[0].endTime,'10:00');
+ const result=run([],s);
+ assert.equal(result.added,1);
+ assert.equal(result.planning[0].person,'Kees');
+});

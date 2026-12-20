@@ -25,16 +25,18 @@
     const events=lines.map((line,index)=>{
       const bad=reason=>fail('regel '+(index+1)+': '+reason);
       const parts=line.split(line.includes('|')?'|':line.includes('\t')?'\t':';').map(v=>v.trim());
-      const [calendar,inputDate,time,title,inputPerson='',endTime='']=parts;
-      const date=normalizeDate(inputDate),person=['Kees','Daphne','Samen'].find(p=>p.toLowerCase()===inputPerson.toLowerCase())||inputPerson;
-      if(parts.length<4||parts.length>6) bad('verkeerd aantal velden');
+      const [calendar,inputDate,time,title,...metadata]=parts;
+      const date=normalizeDate(inputDate);
+      // The linked household calendar is authoritative for the person. Apple templates may append
+      // recurrence, attendee, or legacy-person fields; keep only a valid optional end time.
+      const endTime=metadata.find(value=>value!==''&&timeOK(value))||'';
+      if(parts.length<4) bad('verkeerd aantal velden');
       if(!scope.includes(nameKey(calendar))) bad('agenda ontbreekt in AgendaNamen');
       if(!dateOK(date)) bad('ongeldige datum');
       if(date<body.from||date>body.through) bad('datum buiten periode');
-      if(!timeOK(time)||!timeOK(endTime)) bad('ongeldige tijd');
+      if(!timeOK(time)) bad('ongeldige tijd');
       if(!title||title.length>300) bad('titel leeg of te lang');
-      if(person&&!['Kees','Daphne','Samen'].includes(person)) bad('ongeldige persoon');
-      return {calendar,date,time,title,endTime}; // person always follows the household's existing mapping
+      return {calendar,date,time,title,endTime};
     });
     return {from:body.from,through:body.through,scope,events,...(discover?{discovered:scope.filter(n=>!permitted.includes(n)),calendarNames:body.calendars.split(/\r?\n/).map(n=>n.trim()).filter(Boolean)}:{})};
   }
