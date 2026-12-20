@@ -90,7 +90,7 @@
         const previous=data;data={...data,planning:result.planning};
         if(save({sync:false})===false){data=previous;throw new Error('Opslaan mislukt; de import wordt opnieuw geprobeerd.');}
       }
-      message='Apple Agenda: '+snapshot.events.length+' ontvangen, '+safeSnapshot.scope.length+' toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd.';
+      message='Apple Agenda ('+snapshot.from+' t/m '+snapshot.through+'): '+snapshot.events.length+' ontvangen, '+snapshot.events.filter(e=>safeSnapshot.scope.includes(core.nameKey(e.calendar))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===core.nameKey(e.calendar))).length+' binnen toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd.'+(snapshot.events.length===0?' De iPhone heeft geen afspraken meegestuurd. Controleer de zoekactie en datumperiode in Opdrachten.':'');
       try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:row.captured_at}));}catch{} // idempotent retry
       if(changed||current==='settings')render();
       return changed;
