@@ -94,3 +94,80 @@ jobs:
       - name: Dispose historical test stack
         if: always()
         run: npx --yes supabase@3.1.0 stop --no-backup
+
+  migration-delta:
+    # ISO-6/10: use the full current local schema, not the reduced hosted fixture.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Start isolated baseline without the agenda migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -f supabase/.temp/project-ref
+          mv supabase/migrations/20261218092400_apple_agenda_inbox.sql "$RUNNER_TEMP/agenda.sql"
+          npx --yes supabase@3.1.0 start -x imgproxy,vector,logflare,realtime,mailpit >"$RUNNER_TEMP/delta-start.log" 2>&1 || { echo "Local baseline start failed"; exit 1; }
+          test "$(docker inspect --format '{{.State.Running}}' supabase_db_samen-thuis-staging)" = true
+      - name: Verify additivity, restricted grants and exact rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          db=supabase_db_samen-thuis-staging
+          dump_schema() {
+            docker exec "$db" pg_dump -U postgres -d postgres --schema-only "$@" |
+              awk '$1 != "\\restrict" && $1 != "\\unrestrict"'
+          }
+          sql() {
+            docker exec -i "$db" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atq "$@"
+          }
+          snapshot_buckets() {
+            sql -c "select coalesce(jsonb_agg(to_jsonb(b) order by b.id),'[]'::jsonb) from storage.buckets b"
+          }
+          dump_schema -n public -n auth -n storage > "$RUNNER_TEMP/before.sql"
+          dump_schema -n auth -n storage > "$RUNNER_TEMP/protected-before.sql"
+          snapshot_buckets > "$RUNNER_TEMP/buckets-before.json"
+          test "$(sql -c "select to_regclass('public.apple_agenda_inbox') is null")" = t
+          sql < "$RUNNER_TEMP/agenda.sql"
+          dump_schema -n auth -n storage > "$RUNNER_TEMP/protected-after.sql"
+          snapshot_buckets > "$RUNNER_TEMP/buckets-after.json"
+          cmp "$RUNNER_TEMP/protected-before.sql" "$RUNNER_TEMP/protected-after.sql"
+          cmp "$RUNNER_TEMP/buckets-before.json" "$RUNNER_TEMP/buckets-after.json"
+          sql <<'SQL'
+          do $$
+          begin
+            if not (select relrowsecurity from pg_class where oid='public.apple_agenda_inbox'::regclass) then raise exception 'Inbox RLS disabled'; end if;
+            if has_table_privilege('anon','public.apple_agenda_inbox','SELECT,INSERT,UPDATE,DELETE')
+              or has_any_column_privilege('anon','public.apple_agenda_inbox','SELECT,INSERT,UPDATE')
+              or has_function_privilege('anon','public.pair_apple_agenda(uuid,uuid,text,jsonb)','EXECUTE')
+              or has_function_privilege('anon','public.revoke_apple_agenda(uuid)','EXECUTE')
+              or has_function_privilege('anon','public.store_apple_agenda_snapshot(text,uuid,timestamptz,timestamptz,jsonb)','EXECUTE')
+              then raise exception 'Unexpected anon access'; end if;
+            if has_function_privilege('authenticated','public.store_apple_agenda_snapshot(text,uuid,timestamptz,timestamptz,jsonb)','EXECUTE')
+              or has_any_column_privilege('authenticated','public.apple_agenda_inbox','INSERT,UPDATE')
+              or has_table_privilege('authenticated','public.apple_agenda_inbox','DELETE')
+              or has_column_privilege('authenticated','public.apple_agenda_inbox','token_hash','SELECT')
+              then raise exception 'Unexpected authenticated privileges'; end if;
+            if exists(select 1 from pg_proc where oid in ('public.pair_apple_agenda(uuid,uuid,text,jsonb)'::regprocedure,'public.revoke_apple_agenda(uuid)'::regprocedure)
+              and (not prosecdef or not coalesce(proconfig @> array['search_path=""'],false))) then raise exception 'Unexpected definer configuration'; end if;
+            if (select prosecdef from pg_proc where oid='public.store_apple_agenda_snapshot(text,uuid,timestamptz,timestamptz,jsonb)'::regprocedure)
+              then raise exception 'Transport RPC is not SECURITY INVOKER'; end if;
+          end $$;
+          SQL
+          dump_schema -n public -n auth -n storage > "$RUNNER_TEMP/after.sql"
+          # The rollback only drops the four new agenda objects. If the original
+          # schema changed, the exact baseline comparison below fails.
+          sql < supabase/rollbacks/20261218092400_apple_agenda_inbox.rollback.sql
+          dump_schema -n public -n auth -n storage > "$RUNNER_TEMP/rolled-back.sql"
+          cmp "$RUNNER_TEMP/before.sql" "$RUNNER_TEMP/rolled-back.sql"
+          snapshot_buckets > "$RUNNER_TEMP/buckets-rolled-back.json"
+          cmp "$RUNNER_TEMP/buckets-before.json" "$RUNNER_TEMP/buckets-rolled-back.json"
+          sql < "$RUNNER_TEMP/agenda.sql"
+          dump_schema -n public -n auth -n storage > "$RUNNER_TEMP/reapplied.sql"
+          cmp "$RUNNER_TEMP/after.sql" "$RUNNER_TEMP/reapplied.sql"
+          echo "Baseline, protected schemas, bucket inventory, rollback and reapplication verified."
+      - name: Dispose local test stack
+        if: always()
+        run: npx --yes supabase@3.1.0 stop --no-backup
