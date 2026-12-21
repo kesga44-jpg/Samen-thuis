@@ -1635,7 +1635,7 @@ function importCalendar(text) {
 
 function applyCalendarEvents(events, { choices = new Map(), source = '', makeId = id, reconcileSource = false, scope = [] } = {}) {
   const automatic = Boolean(source);
-  let added = 0, updated = 0, skipped = 0, removed = 0, newCalendars = 0, mappingChanged = false;
+  let added = 0, updated = 0, skipped = 0, removed = 0, existing = 0, existingVisible = 0, existingAutomatic = 0, newCalendars = 0, mappingChanged = false;
   const present = new Set();
   events.forEach(event => {
     const previousCount = data.calendars.length;
@@ -1652,6 +1652,9 @@ function applyCalendarEvents(events, { choices = new Map(), source = '', makeId 
     const entryKey = SamenThuisAppleAgenda.eventKey(calendar.id, event);
     const duplicate = data.planning.find(item => item.calendarId === calendar.id && SamenThuisAppleAgenda.eventKey(calendar.id, item) === entryKey);
     if (duplicate) {
+      existing += 1;
+      if (calendar.visible !== false) existingVisible += 1;
+      if (automatic && duplicate.appleAgendaSource === source) existingAutomatic += 1;
       if (automatic && duplicate.appleAgendaSource === source && duplicate.personSource === 'calendar') {
         if (duplicate.person !== person || duplicate.endTime !== event.endTime) {
           Object.assign(duplicate, { person, personSource: 'calendar', endTime: event.endTime });
@@ -1682,7 +1685,26 @@ function applyCalendarEvents(events, { choices = new Map(), source = '', makeId 
       return false;
     });
   }
-  return { added, updated, skipped, removed, newCalendars, mappingChanged };
+  return { added, updated, skipped, removed, existing, existingVisible, existingAutomatic, newCalendars, mappingChanged };
+}
+
+function agendaImportDiagnostics(scope = [], source = '') {
+  const scopedCalendars = data.calendars.filter(calendar => scope.some(name => calendarNameKey(name) === calendarNameKey(calendar.name)));
+  const scopedIds = new Set(scopedCalendars.map(calendar => calendar.id));
+  const items = data.planning.filter(item => scopedIds.has(item.calendarId));
+  const visible = items.filter(item => data.calendars.find(calendar => calendar.id === item.calendarId)?.visible !== false);
+  const dates = items.map(item => item.date).filter(date => /^\\d{4}-\\d{2}-\\d{2}$/.test(date)).sort();
+  return {
+    version: 1,
+    planningTotal: data.planning.length,
+    scopedCalendars: scopedCalendars.length,
+    scopedItems: items.length,
+    visibleItems: visible.length,
+    hiddenItems: items.length - visible.length,
+    automaticItems: source ? items.filter(item => item.appleAgendaSource === source).length : 0,
+    firstDate: dates[0] || '',
+    lastDate: dates[dates.length - 1] || ''
+  };
 }
 
 function finishCalendarImport(events, choices = new Map()) {
