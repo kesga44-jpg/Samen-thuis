@@ -1633,12 +1633,10 @@ function importCalendar(text) {
   finishCalendarImport(events);
 }
 
-function finishCalendarImport(events, choices = new Map()) {
-  let added = 0;
-  let updated = 0;
-  let skipped = 0;
-  let newCalendars = 0;
-  let mappingChanged = false;
+function applyCalendarEvents(events, { choices = new Map(), source = '', makeId = id, reconcileSource = false, scope = [] } = {}) {
+  const automatic = Boolean(source);
+  let added = 0, updated = 0, skipped = 0, removed = 0, newCalendars = 0, mappingChanged = false;
+  const present = new Set();
   events.forEach(event => {
     const previousCount = data.calendars.length;
     const calendar = ensureCalendar(event.calendar);
@@ -1649,24 +1647,50 @@ function finishCalendarImport(events, choices = new Map()) {
       setCalendarPerson(calendar.id, selected);
       mappingChanged = true;
     }
-    const person = validCalendarPerson(event.person) || calendar.person || inferCalendarPerson(calendar.name) || 'Samen';
-    const personSource = validCalendarPerson(event.person) ? 'explicit' : 'calendar';
-    const duplicate = data.planning.find(item => item.calendarId === calendar.id && SamenThuisAppleAgenda.eventKey(calendar.id, item) === SamenThuisAppleAgenda.eventKey(calendar.id, event));
+    const person = automatic ? calendar.person : (validCalendarPerson(event.person) || calendar.person || inferCalendarPerson(calendar.name) || 'Samen');
+    const personSource = automatic ? 'calendar' : (validCalendarPerson(event.person) ? 'explicit' : 'calendar');
+    const entryKey = SamenThuisAppleAgenda.eventKey(calendar.id, event);
+    const duplicate = data.planning.find(item => item.calendarId === calendar.id && SamenThuisAppleAgenda.eventKey(calendar.id, item) === entryKey);
     if (duplicate) {
-      // Een handmatig gemaakte afspraak wordt nooit door een import overschreven.
-      if (!duplicate.appleAgendaSource && duplicate.personSource !== 'manual' && (duplicate.person !== person || duplicate.endTime !== event.endTime || duplicate.personSource !== personSource)) {
+      if (automatic && duplicate.appleAgendaSource === source && duplicate.personSource === 'calendar') {
+        if (duplicate.person !== person || duplicate.endTime !== event.endTime) {
+          Object.assign(duplicate, { person, personSource: 'calendar', endTime: event.endTime });
+          updated += 1;
+        }
+        present.add(entryKey);
+      } else if (!automatic && !duplicate.appleAgendaSource && duplicate.personSource !== 'manual' && (duplicate.person !== person || duplicate.endTime !== event.endTime || duplicate.personSource !== personSource)) {
         Object.assign(duplicate, { person, personSource, endTime: event.endTime });
         updated += 1;
       }
       return;
     }
-    data.planning.push({ id: id(), title: event.title, date: event.date, time: event.time, endTime: event.endTime, person, personSource, calendarId: calendar.id });
+    data.planning.push({
+      id: automatic ? makeId(entryKey) : id(),
+      title: event.title, date: event.date, time: event.time, endTime: event.endTime,
+      person, personSource, calendarId: calendar.id,
+      ...(automatic ? { appleAgendaSource: source } : {})
+    });
+    if (automatic) present.add(entryKey);
     added += 1;
   });
-  if (added || updated || newCalendars || mappingChanged) save();
+  if (automatic && reconcileSource) {
+    const scopedIds = new Set(data.calendars.filter(calendar => scope.some(name => calendarNameKey(name) === calendarNameKey(calendar.name))).map(calendar => calendar.id));
+    data.planning = data.planning.filter(item => {
+      if (item.appleAgendaSource !== source || item.personSource !== 'calendar' || !scopedIds.has(item.calendarId)) return true;
+      if (present.has(SamenThuisAppleAgenda.eventKey(item.calendarId, item))) return true;
+      removed += 1;
+      return false;
+    });
+  }
+  return { added, updated, skipped, removed, newCalendars, mappingChanged };
+}
+
+function finishCalendarImport(events, choices = new Map()) {
+  const result = applyCalendarEvents(events, { choices });
+  if (result.added || result.updated || result.newCalendars || result.mappingChanged) save();
   render();
-  toast(`${added} toegevoegd · ${updated} bijgewerkt · ${skipped} uitgesloten`);
-  return { added, updated, skipped, newCalendars };
+  toast(`${result.added} toegevoegd · ${result.updated} bijgewerkt · ${result.skipped} uitgesloten`);
+  return result;
 }
 
 function importOsta(text) {

@@ -84,12 +84,12 @@
       const missing=snapshot.scope.filter(n=>!cfg.discover||cfg.allowed.some(v=>core.nameKey(v)===n)).some(n=>!data.calendars.some(c=>core.nameKey(c.name)===n&&validCalendarPerson(c.person))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===n));
       if(missing)throw new Error('Stel eerst de persoon in bij alle gekoppelde agenda’s.');
       const safeSnapshot=cfg.discover?{...snapshot,scope:snapshot.scope.filter(n=>cfg.allowed.some(v=>core.nameKey(v)===n))}:snapshot;
-      const result=core.reconcile(data.planning,data.calendars,data.excludedCalendars,safeSnapshot,i.accountId,k=>{if(!ids.has(k))throw new Error('Agenda gewijzigd; probeer opnieuw.');return ids.get(k);},{preserveMissing:!!cfg.discover});
-      const changed=!!(result.added||result.updated||result.removed);
-      if(changed){
-        const previous=data;data={...data,planning:result.planning};
-        if(save({sync:false})===false){data=previous;throw new Error('Opslaan mislukt; de import wordt opnieuw geprobeerd.');}
-      }
+      // Use the same canonical importer as the handmatige agenda-import. The automatic path only
+      // adds encrypted delivery, stable source IDs and source-scoped reconciliation around it.
+      const previous=structuredClone(data);
+      const result=applyCalendarEvents(safeSnapshot.events,{source:i.accountId,makeId:k=>{if(!ids.has(k))throw new Error('Agenda gewijzigd; probeer opnieuw.');return ids.get(k);},reconcileSource:!cfg.discover,scope:safeSnapshot.scope});
+      const changed=!!(result.added||result.updated||result.removed||result.newCalendars||result.mappingChanged);
+      if(changed&&save({sync:false})===false){data=previous;throw new Error('Opslaan mislukt; de import wordt opnieuw geprobeerd.');}
       message='Apple Agenda ('+snapshot.from+' t/m '+snapshot.through+'): '+snapshot.events.length+' ontvangen, '+snapshot.events.filter(e=>safeSnapshot.scope.includes(core.nameKey(e.calendar))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===core.nameKey(e.calendar))).length+' binnen toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd.'+(snapshot.events.length===0?' De iPhone heeft geen afspraken meegestuurd. Controleer de zoekactie en datumperiode in Opdrachten.':'')+(changed?' Bevestigen in huishoudsync…':'');
       // Mark the snapshot processed only after a following clean household-sync round. Otherwise a
       // concurrent pull could overwrite the local import and prevent the retry that restores it.
