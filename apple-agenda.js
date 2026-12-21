@@ -90,10 +90,12 @@
       const result=applyCalendarEvents(safeSnapshot.events,{source:i.accountId,makeId:k=>{if(!ids.has(k))throw new Error('Agenda gewijzigd; probeer opnieuw.');return ids.get(k);},reconcileSource:!cfg.discover,scope:safeSnapshot.scope});
       const changed=!!(result.added||result.updated||result.removed||result.newCalendars||result.mappingChanged);
       if(changed&&save({sync:false})===false){data=previous;throw new Error('Opslaan mislukt; de import wordt opnieuw geprobeerd.');}
-      message='Apple Agenda ('+snapshot.from+' t/m '+snapshot.through+'): '+snapshot.events.length+' ontvangen, '+snapshot.events.filter(e=>safeSnapshot.scope.includes(core.nameKey(e.calendar))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===core.nameKey(e.calendar))).length+' binnen toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd.'+(snapshot.events.length===0?' De iPhone heeft geen afspraken meegestuurd. Controleer de zoekactie en datumperiode in Opdrachten.':'')+(changed?' Bevestigen in huishoudsync…':'');
+      const diagnostics=agendaImportDiagnostics(safeSnapshot.scope,i.accountId);
+      const admitted=snapshot.events.filter(e=>safeSnapshot.scope.includes(core.nameKey(e.calendar))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===core.nameKey(e.calendar))).length;
+      message='Apple Agenda ('+snapshot.from+' t/m '+snapshot.through+'): '+snapshot.events.length+' ontvangen, '+admitted+' binnen toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd, '+result.existing+' al bestaand.'+(snapshot.events.length===0?' De iPhone heeft geen afspraken meegestuurd. Controleer de zoekactie en datumperiode in Opdrachten.':'')+(changed?' Bevestigen in huishoudsync…':'');
       // Mark the snapshot processed only after a following clean household-sync round. Otherwise a
       // concurrent pull could overwrite the local import and prevent the retry that restores it.
-      try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:changed?null:row.captured_at,lastReport:message}));}catch{}
+      try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:changed?null:row.captured_at,lastReport:message,lastDiagnostics:{...diagnostics,received:snapshot.events.length,admitted,existing:result.existing,existingVisible:result.existingVisible,existingAutomatic:result.existingAutomatic,added:result.added,updated:result.updated,removed:result.removed,at:new Date().toISOString()}}));}catch{}
       if(changed||current==='settings')render();
       return changed;
     }catch(error){message=error.message||'Apple Agenda-import mislukt';if(live()?.key===i.key&&current==='settings')render();return false;}
@@ -126,6 +128,11 @@
     try{await window.SamenThuisAccountSync.sync({manual:true});}catch(error){if(live()?.key===i.key)message=error.message||'Synchronisatie mislukt';}
     if(live()?.key===i.key)render();
   }
+  function diagnosticsMarkup(d){
+    if(!d)return '';
+    const range=d.firstDate&&d.lastDate?(d.firstDate===d.lastDate?d.firstDate:d.firstDate+' t/m '+d.lastDate):'geen lokale agendadatums';
+    return '<details class="card" data-apple-agenda-diagnostics><summary>Diagnose laatste agenda-import</summary><p>Geen afspraakinhoud; alleen technische aantallen.</p><ul><li>Ontvangen: '+Number(d.received||0)+' · toegestaan: '+Number(d.admitted||0)+'</li><li>Toegevoegd: '+Number(d.added||0)+' · bijgewerkt: '+Number(d.updated||0)+' · verwijderd: '+Number(d.removed||0)+'</li><li>Al bestaand: '+Number(d.existing||0)+' · daarvan zichtbaar gekoppeld: '+Number(d.existingVisible||0)+' · automatisch gemarkeerd: '+Number(d.existingAutomatic||0)+'</li><li>Lokale planning: '+Number(d.planningTotal||0)+' totaal · '+Number(d.scopedItems||0)+' in gekoppelde agenda’s · '+Number(d.visibleItems||0)+' zichtbaar · '+Number(d.hiddenItems||0)+' verborgen</li><li>Lokale datumreeks gekoppelde agenda’s: '+esc(range)+'</li></ul></details>';
+  }
   const baseRender=render;
   render=function(...args){
     const r=baseRender.apply(this,args);
@@ -140,7 +147,7 @@
       (cfg&&!cfg.discover?'<button class="secondary" data-apple-enable>Agendaherkenning inschakelen zonder opnieuw koppelen</button>':'')+(cfg?'<button class="secondary" data-apple-sync '+(busy?'disabled':'')+'>Nu synchroniseren</button>':'')+'<button class="secondary" data-apple-revoke '+(busy?'disabled':'')+'>Koppeling intrekken</button>'+
       (cfg?'<p>Gekoppeld: '+esc(cfg.allowed.join(', '))+' · '+(cfg.last?'Laatst verwerkt: '+esc(new Date(cfg.last).toLocaleString('nl-NL')):'Nog geen import verwerkt')+'</p>':'')+
       (displayToken?'<label class="field">Koppelcode (eenmalig)<input readonly data-apple-token autocomplete="off"></label><button class="secondary" data-apple-copy>Kopieer code</button>':'')+
-      (pendingDiscovery?.key===i.key&&pendingDiscovery.pairing===cfg?.pairing?'<form data-apple-discovery-form><h3>Nieuwe agenda’s bevestigen</h3>'+pendingDiscovery.names.map((name,index)=>'<label>'+esc(name)+'<select required name="person-'+index+'">'+calendarPersonOptions(data.calendars.find(c=>core.nameKey(c.name)===core.nameKey(name))?.person||inferCalendarPerson(name))+'<option value="ignore">Niet delen</option></select></label>').join('')+'<button type="submit" class="primary">Agenda’s bevestigen</button></form>':'')+'<p role="status">'+esc(message)+'</p><p class="muted">De handmatige agenda-import blijft beschikbaar. Aanpassingen gaan alleen van Apple naar Samen Thuis.</p>';
+      (pendingDiscovery?.key===i.key&&pendingDiscovery.pairing===cfg?.pairing?'<form data-apple-discovery-form><h3>Nieuwe agenda’s bevestigen</h3>'+pendingDiscovery.names.map((name,index)=>'<label>'+esc(name)+'<select required name="person-'+index+'">'+calendarPersonOptions(data.calendars.find(c=>core.nameKey(c.name)===core.nameKey(name))?.person||inferCalendarPerson(name))+'<option value="ignore">Niet delen</option></select></label>').join('')+'<button type="submit" class="primary">Agenda’s bevestigen</button></form>':'')+'<p role="status">'+esc(message)+'</p>'+(cfg?diagnosticsMarkup(cfg.lastDiagnostics):'')+'<p class="muted">De handmatige agenda-import blijft beschikbaar. Aanpassingen gaan alleen van Apple naar Samen Thuis.</p>';
     if(displayToken)section.querySelector('[data-apple-token]').value=displayToken;
     view.append(section);return r;
   };
