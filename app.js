@@ -203,7 +203,7 @@ function migrateData(raw) {
   // Bekende structuren worden hieronder nog genormaliseerd, onbekende structuren
   // worden één-op-één meegenomen zodat een update ze niet stilzwijgend verwijdert.
   SamenThuisCore.preserveUnknownFields(raw, migrated, clone);
-  ['planning', 'tasks', 'meals', 'groceries', 'chores', 'stock', 'ideas', 'home', 'trips', 'freezer'].forEach(key => {
+  ['planning', 'meals', 'tasks', 'groceries', 'chores', 'stock', 'ideas', 'home', 'trips', 'freezer'].forEach(key => {
     if (Array.isArray(raw[key])) migrated[key] = raw[key];
   });
   migrateLegacyFreezerStock(migrated);
