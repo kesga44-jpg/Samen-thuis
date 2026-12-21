@@ -23,7 +23,7 @@ test('task recovery imports parse, deduplicate and preserve existing data',()=>{
   const data={tasks:[]};
   const applied=importer.applyEntries(data,[entry],{id:()=> 'imported-task'});
   assert.equal(applied.counts.tasks,1);
-  assert.deepEqual(data.tasks,[{id:'imported-task',title:'Belastingaangifte',due:'2027-03-01',person:'Kees',priority:'high',done:false,note:'Aangifte voorbereiden'}]);
+  assert.deepEqual(data.tasks,[{id:'imported-task',title:'Belastingaangifte',due:'2027-03-01',person:'Kees',priority:'hoog',done:false,note:'Aangifte voorbereiden'}]);
   const duplicate=importer.analyse([importer.textRead(text)],{target:'auto',today:'2026-12-21',data});
   assert.equal(duplicate.entries[0].duplicate,true);
   assert.equal(duplicate.entries[0].selected,false);
