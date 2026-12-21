@@ -128,6 +128,11 @@
     try{await window.SamenThuisAccountSync.sync({manual:true});}catch(error){if(live()?.key===i.key)message=error.message||'Synchronisatie mislukt';}
     if(live()?.key===i.key)render();
   }
+  function diagnosticsMarkup(d){
+    if(!d)return '';
+    const range=d.firstDate&&d.lastDate?(d.firstDate===d.lastDate?d.firstDate:d.firstDate+' t/m '+d.lastDate):'geen lokale agendadatums';
+    return '<details class="card" data-apple-agenda-diagnostics><summary>Diagnose laatste agenda-import</summary><p>Geen afspraakinhoud; alleen technische aantallen.</p><ul><li>Ontvangen: '+Number(d.received||0)+' · toegestaan: '+Number(d.admitted||0)+'</li><li>Toegevoegd: '+Number(d.added||0)+' · bijgewerkt: '+Number(d.updated||0)+' · verwijderd: '+Number(d.removed||0)+'</li><li>Al bestaand: '+Number(d.existing||0)+' · daarvan zichtbaar gekoppeld: '+Number(d.existingVisible||0)+' · automatisch gemarkeerd: '+Number(d.existingAutomatic||0)+'</li><li>Lokale planning: '+Number(d.planningTotal||0)+' totaal · '+Number(d.scopedItems||0)+' in gekoppelde agenda’s · '+Number(d.visibleItems||0)+' zichtbaar · '+Number(d.hiddenItems||0)+' verborgen</li><li>Lokale datumreeks gekoppelde agenda’s: '+esc(range)+'</li></ul></details>';
+  }
   const baseRender=render;
   render=function(...args){
     const r=baseRender.apply(this,args);
