@@ -1216,7 +1216,7 @@ function openAdd(preselectedTripFolderId = '', preselectedTripSectionId = '') {
       ? `<select id="f-${name}" name="${name}">${choices.map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join('')}</select>`
       : type === 'textarea'
         ? `<textarea id="f-${name}" name="${name}"></textarea>`
-        : `<input id="f-${name}" name="${name}" type="${type}" ${name === 'title' || name === 'due' || (name === 'date' && current !== 'trips') ? 'required' : ''} ${name === 'due' || (name === 'date' && current !== 'trips') ? `value="${todayISO()}"` : ''}>`;
+        : `<input id="f-${name}" name="${name}" type="${type}" ${name === 'title' || (name === 'due' && current === 'chores') || (name === 'date' && current !== 'trips') ? 'required' : ''} ${(name === 'due' && current === 'chores') || (name === 'date' && current !== 'trips') ? `value="${todayISO()}"` : ''}>`;
     return `<div class="field ${conditionalClass || ''}"><label for="f-${name}">${label}</label>${control}</div>`;
   }).join('');
   document.querySelector('#itemDialog').showModal();
