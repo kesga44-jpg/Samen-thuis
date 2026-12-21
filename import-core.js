@@ -9,13 +9,14 @@
   'use strict';
 
   const TARGETS = {
-    planning: 'Agenda', trips: 'Reizen', chores: 'Huishouden', stock: 'Voorraad',
+    planning: 'Agenda', tasks: 'Taken', trips: 'Reizen', chores: 'Huishouden', stock: 'Voorraad',
     home: 'Woning', meals: 'Weekmenu', groceries: 'Boodschappen', ideas: 'Samen doen'
   };
 
   // Vaste kolomvolgorde per bestemming (bestaand v14-formaat, uitgebreid aan het eind).
   const SCHEMAS = {
     planning: ['title', 'startDate', 'startTime', 'endDate', 'endTime', 'allDay', 'location', 'description', 'repeat', 'person'],
+    tasks: ['title', 'deadline', 'person', 'priority', 'done', 'note'],
     meals: ['date', 'mealType', 'title', 'persons', 'ingredients', 'note'],
     groceries: ['title', 'amount', 'unit', 'category', 'store', 'forMeal', 'done', 'note'],
     chores: ['title', 'category', 'repeat', 'person', 'startDate', 'nextDate', 'priority', 'done', 'notes'],
@@ -28,14 +29,15 @@
   const TIME_KEYS = ['startTime', 'endTime'];
   const NUM_KEYS = ['amount', 'cost', 'minimum'];
   const BOOL_KEYS = ['done', 'checkable', 'allDay'];
-  const PRIMARY_DATE = { planning: 'startDate', meals: 'date', chores: 'startDate', stock: 'bestBefore', ideas: 'date', home: 'startDate', trips: 'startDate' };
-  const NOTE_KEY = { planning: 'description', meals: 'note', groceries: 'note', chores: 'notes', stock: 'note', ideas: 'note', home: 'note', trips: 'note' };
+  const PRIMARY_DATE = { planning: 'startDate', tasks: 'deadline', meals: 'date', chores: 'startDate', stock: 'bestBefore', ideas: 'date', home: 'startDate', trips: 'startDate' };
+  const NOTE_KEY = { planning: 'description', tasks: 'note', meals: 'note', groceries: 'note', chores: 'notes', stock: 'note', ideas: 'note', home: 'note', trips: 'note' };
 
   const ALIASES = {
     agenda: 'planning', planning: 'planning', kalender: 'planning', afspraak: 'planning', afspraken: 'planning',
     weekmenu: 'meals', menu: 'meals', maaltijd: 'meals', maaltijden: 'meals', eten: 'meals', recept: 'meals', recepten: 'meals',
     boodschappen: 'groceries', boodschap: 'groceries', boodschappenlijst: 'groceries', grocery: 'groceries', groceries: 'groceries',
-    huishouden: 'chores', huishoudelijk: 'chores', schoonmaak: 'chores', taak: 'chores', taken: 'chores',
+    huishouden: 'chores', huishoudelijk: 'chores', schoonmaak: 'chores', routine: 'chores', routines: 'chores',
+    taak: 'tasks', taken: 'tasks', herinnering: 'tasks', herinneringen: 'tasks', todo: 'tasks', to_do: 'tasks',
     voorraad: 'stock', stock: 'stock', inventaris: 'stock',
     idee: 'ideas', ideeen: 'ideas', ideeenlijst: 'ideas', samen_doen: 'ideas', samendoen: 'ideas', 'samen doen': 'ideas', date: 'ideas', dateideeen: 'ideas',
     woning: 'home', huis: 'home', onderhoud: 'home',
@@ -291,6 +293,7 @@
     const S = SCHEMAS[target];
     const map = {
       planning: { date: 'startDate', time: 'startTime', note: 'description', deadline: 'startDate', nextDate: 'startDate', kind: null, section: null, category: null, status: null, priority: null, money: null },
+      tasks: { date: 'deadline', nextDate: 'deadline', description: 'note', kind: null, section: null, category: null, status: null, money: null },
       meals: { kind: 'mealType', category: 'mealType', note: 'note', description: 'note', location: null, money: null },
       groceries: { description: 'note', money: null },
       chores: { date: 'startDate', description: 'notes', note: 'notes', deadline: 'nextDate', kind: null, money: null },
@@ -391,6 +394,7 @@
     const has = c => concepts.includes(c);
     const score = {
       planning: (has('time') ? 3 : 0) + (has('endTime') ? 2 : 0) + (has('allDay') ? 2 : 0) + (has('date') ? 1 : 0),
+      tasks: (has('deadline') ? 3 : 0) + (has('priority') ? 2 : 0) + (has('done') ? 2 : 0),
       meals: (has('ingredients') ? 3 : 0) + (has('persons') ? 3 : 0) + (has('date') && !has('time') && has('kind') ? 1 : 0),
       groceries: (has('store') ? 3 : 0) + (has('unit') ? 1 : 0) + (has('amount') ? 1 : 0) + (has('forMeal') ? 3 : 0),
       chores: (has('repeat') ? 3 : 0) + (has('person') ? 1 : 0),
@@ -759,7 +763,7 @@
   }
 
   /* ---------- JSON ---------- */
-  const JSON_KEYS = { planning: 'planning', meals: 'meals', groceries: 'groceries', chores: 'chores', stock: 'stock', ideas: 'ideas', home: 'home', trips: 'trips' };
+  const JSON_KEYS = { planning: 'planning', tasks: 'tasks', meals: 'meals', groceries: 'groceries', chores: 'chores', stock: 'stock', ideas: 'ideas', home: 'home', trips: 'trips' };
   function jsonToSegments(value, file) {
     const segs = [];
     const asTable = (rows, hint, loc) => {
@@ -867,6 +871,7 @@
   function signature(target, rec) {
     const t = normTitle(rec.title);
     if (target === 'planning') return `${t}|${rec.startDate || rec.date || ''}|${rec.startTime || rec.time || ''}`;
+    if (target === 'tasks') return `${t}|${rec.deadline || rec.due || ''}`;
     if (target === 'meals') return `${t}|${rec.date || ''}|${norm(rec.mealType || rec.type || 'avondeten')}`;
     if (target === 'trips') return `${normTitle(rec.trip || '')}|${t}|${rec.startDate || rec.date || ''}`;
     if (target === 'home') return `${t}|${rec.deadline || rec.due || ''}`;
@@ -877,6 +882,7 @@
     Object.keys(SCHEMAS).forEach(t => { sets[t] = new Set(); });
     const d = data || {};
     (d.planning || []).forEach(x => sets.planning.add(signature('planning', { title: x.title, startDate: x.date, startTime: x.time })));
+    (d.tasks || []).filter(x => !x.done).forEach(x => sets.tasks.add(signature('tasks', { title: x.title, deadline: x.due })));
     (d.meals || []).forEach(x => sets.meals.add(signature('meals', { title: x.title, date: x.date, mealType: x.type })));
     (d.groceries || []).filter(x => !x.done).forEach(x => sets.groceries.add(signature('groceries', x)));
     (d.chores || []).forEach(x => sets.chores.add(signature('chores', x)));
@@ -965,6 +971,7 @@
     const mk = ctx.id;
     switch (rec.target) {
       case 'planning': return { id: mk(), title: r.title || 'Afspraak', date: r.startDate, time: r.startTime, endDate: r.endDate || r.startDate, endTime: r.endTime, allDay: r.allDay, location: r.location, note: r.description, repeat: r.repeat, person: r.person || 'Samen', calendarId: ctx.calendarId };
+      case 'tasks': return { id: mk(), title: r.title || 'Taak', due: r.deadline, person: r.person || 'Samen', priority: r.priority, done: r.done, note: r.note };
       case 'meals': return { id: mk(), title: r.title || 'Maaltijd', date: r.date, type: r.mealType || 'Avondeten', persons: r.persons, ingredients: r.ingredients, note: r.note };
       case 'groceries': return { id: mk(), title: r.title || 'Product', amount: r.amount === '' ? 1 : r.amount, unit: r.unit, category: r.category || 'Overig', store: r.store, forMeal: r.forMeal, done: r.done, note: r.note };
       case 'chores': return { id: mk(), title: r.title || 'Taak', category: r.category, repeat: r.repeat, person: r.person || 'Samen', due: r.startDate || r.nextDate, nextDate: r.nextDate, priority: r.priority, done: r.done, notes: r.notes, secondWeekday: '', completedDates: [] };
