@@ -90,10 +90,12 @@
       const result=applyCalendarEvents(safeSnapshot.events,{source:i.accountId,makeId:k=>{if(!ids.has(k))throw new Error('Agenda gewijzigd; probeer opnieuw.');return ids.get(k);},reconcileSource:!cfg.discover,scope:safeSnapshot.scope});
       const changed=!!(result.added||result.updated||result.removed||result.newCalendars||result.mappingChanged);
       if(changed&&save({sync:false})===false){data=previous;throw new Error('Opslaan mislukt; de import wordt opnieuw geprobeerd.');}
-      message='Apple Agenda ('+snapshot.from+' t/m '+snapshot.through+'): '+snapshot.events.length+' ontvangen, '+snapshot.events.filter(e=>safeSnapshot.scope.includes(core.nameKey(e.calendar))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===core.nameKey(e.calendar))).length+' binnen toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd.'+(snapshot.events.length===0?' De iPhone heeft geen afspraken meegestuurd. Controleer de zoekactie en datumperiode in Opdrachten.':'')+(changed?' Bevestigen in huishoudsync…':'');
+      const diagnostics=agendaImportDiagnostics(safeSnapshot.scope,i.accountId);
+      const admitted=snapshot.events.filter(e=>safeSnapshot.scope.includes(core.nameKey(e.calendar))&&!data.excludedCalendars.some(c=>core.nameKey(c.name)===core.nameKey(e.calendar))).length;
+      message='Apple Agenda ('+snapshot.from+' t/m '+snapshot.through+'): '+snapshot.events.length+' ontvangen, '+admitted+' binnen toegestane agenda’s; '+result.added+' toegevoegd, '+result.updated+' bijgewerkt, '+result.removed+' verwijderd, '+result.existing+' al bestaand.'+(snapshot.events.length===0?' De iPhone heeft geen afspraken meegestuurd. Controleer de zoekactie en datumperiode in Opdrachten.':'')+(changed?' Bevestigen in huishoudsync…':'');
       // Mark the snapshot processed only after a following clean household-sync round. Otherwise a
       // concurrent pull could overwrite the local import and prevent the retry that restores it.
-      try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:changed?null:row.captured_at,lastReport:message}));}catch{}
+      try{localStorage.setItem(key(i),JSON.stringify({...cfg,last:changed?null:row.captured_at,lastReport:message,lastDiagnostics:{...diagnostics,received:snapshot.events.length,admitted,existing:result.existing,existingVisible:result.existingVisible,existingAutomatic:result.existingAutomatic,added:result.added,updated:result.updated,removed:result.removed,at:new Date().toISOString()}}));}catch{}
       if(changed||current==='settings')render();
       return changed;
     }catch(error){message=error.message||'Apple Agenda-import mislukt';if(live()?.key===i.key&&current==='settings')render();return false;}
