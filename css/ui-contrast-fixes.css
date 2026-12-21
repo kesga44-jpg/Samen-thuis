@@ -109,31 +109,21 @@ body.st-glass20 .auto24 button:disabled {
   opacity: 1 !important;
 }
 
-/* White controls and cards need a dark foreground even when the app theme is dark. */
-body.st-glass20 .filter:not(.active),
-body.st-glass20 .calendar-filter {
-  color: #17243a !important;
-  -webkit-text-fill-color: #17243a !important;
-  opacity: 1 !important;
-}
-
+/* Agenda controls use the selected theme surface and reserve calendar colors for identity. */
+body.st-glass20 .calendar-filter,
 body.st-glass20 .calendar-filter.active {
-  color: var(--accent-button-text, #fff) !important;
-  -webkit-text-fill-color: var(--accent-button-text, #fff) !important;
-  background: var(--accent-button-bg, #315f86) !important;
-  border-color: var(--accent-button-bg, #315f86) !important;
-}
-
-body.st-glass20 .day-empty {
-  color: var(--user-secondary-text, var(--muted)) !important;
-  -webkit-text-fill-color: var(--user-secondary-text, var(--muted)) !important;
+  color: var(--st-paper-ink, var(--ink)) !important;
+  -webkit-text-fill-color: var(--st-paper-ink, var(--ink)) !important;
+  background: var(--paper) !important;
   opacity: 1 !important;
 }
-
-body.st-glass20 .calendar-event small {
-  color: var(--user-secondary-text, var(--muted)) !important;
-  -webkit-text-fill-color: var(--user-secondary-text, var(--muted)) !important;
-}
+body.st-glass20 .calendar-filter.active { border-color: var(--calendar-color) !important; }
+body.st-glass20 .calendar-filter-menu summary { color: var(--st-paper-ink, var(--ink)) !important; -webkit-text-fill-color: var(--st-paper-ink, var(--ink)) !important; }
+body.st-glass20 .day-empty { color: var(--user-secondary-text, var(--muted)) !important; -webkit-text-fill-color: var(--user-secondary-text, var(--muted)) !important; opacity: 1 !important; }
+body.st-glass20 .calendar-event { background: var(--paper) !important; color: var(--st-paper-ink, var(--ink)) !important; border-color: var(--line) !important; border-left-color: var(--event-color) !important; }
+body.st-glass20 .calendar-event strong { color: var(--st-paper-ink, var(--ink)) !important; -webkit-text-fill-color: var(--st-paper-ink, var(--ink)) !important; }
+body.st-glass20 .calendar-event span { color: var(--user-secondary-text, var(--muted)) !important; -webkit-text-fill-color: var(--user-secondary-text, var(--muted)) !important; }
+body.st-glass20 .calendar-event-time { color: var(--event-color) !important; -webkit-text-fill-color: var(--event-color) !important; }
 
 body.st-glass20 .check:not(.done) {
   color: #17243a !important;
