@@ -19,7 +19,7 @@ test('task recovery imports parse, deduplicate and preserve existing data',()=>{
   assert.equal(entry.rec.title,'Belastingaangifte');
   assert.equal(entry.rec.deadline,'2027-03-01');
   assert.equal(entry.rec.person,'Kees');
-  assert.equal(entry.rec.priority,'high');
+  assert.equal(entry.rec.priority,'hoog');
   const data={tasks:[]};
   const applied=importer.applyEntries(data,[entry],{id:()=> 'imported-task'});
   assert.equal(applied.counts.tasks,1);
