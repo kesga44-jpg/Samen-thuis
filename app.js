@@ -3217,16 +3217,38 @@ console.info('Samen Thuis update 12.0 geladen');
     openGenericEditorV12(importState.target, entry.item, false, () => render());
   }
 
+  // Herstelimporten mogen nooit bestaande taken, routines of reisonderdelen overschrijven.
+  // Een gelijke kern (titel + relevante datum/soort) wordt daarom veilig overgeslagen.
+  function recoveryDedupKeyV12(type, item = {}) {
+    const norm = value => String(value || '').trim().toLocaleLowerCase('nl-NL');
+    const title = norm(item.title);
+    if (!title) return '';
+    if (type === 'tasks') return `${title}|${norm(item.due)}`;
+    if (type === 'chores') return `${title}|${norm(item.due)}|${norm(item.repeat)}`;
+    if (type === 'trips') return `${title}|${norm(item.date)}|${norm(item.type)}`;
+    return '';
+  }
+
   function commitPreviewV12() {
     const selected = importState.preview.filter(x => x.selected).map(x => x.item);
     if (!selected.length) return toast('Selecteer minimaal één item');
-    data[importState.target].push(...selected);
+    const existing = new Set((data[importState.target] || [])
+      .map(item => recoveryDedupKeyV12(importState.target, item)).filter(Boolean));
+    const accepted = selected.filter(item => {
+      const key = recoveryDedupKeyV12(importState.target, item);
+      if (key && existing.has(key)) return false;
+      if (key) existing.add(key);
+      return true;
+    });
+    const skipped = selected.length - accepted.length;
+    if (!accepted.length) return toast('Geen items toegevoegd: alles stond al in deze lijst');
+    data[importState.target].push(...accepted);
     save();
     importState.preview = [];
     importState.text = '';
     importState.filename = '';
     render();
-    toast(`${selected.length} items toegevoegd aan ${IMPORT_TARGETS[importState.target]}`);
+    toast(`${accepted.length} items toegevoegd aan ${IMPORT_TARGETS[importState.target]}${skipped ? ` · ${skipped} al aanwezig overgeslagen` : ''}`);
   }
 
   function editableSpecV12(type, item) {
