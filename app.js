@@ -913,9 +913,13 @@ function renderWeekControls(start, type) {
 function renderPlanning() {
   const days = weekDates(agendaWeekStart);
   const weekCount = data.planning.filter(item => days.includes(item.date) && calendarById(item.calendarId).visible !== false).length;
+  const visibleCalendars=data.calendars.filter(calendar=>calendar.visible!==false).length;
   return planningModuleNav('planning') + `<div class="calendar-toolbar st-planning-toolbar">
       ${renderWeekControls(agendaWeekStart, 'agenda')}
-      <div class="calendar-filters" aria-label="Agenda's tonen">${data.calendars.map(calendar => `<button class="calendar-filter ${calendar.visible !== false ? 'active' : ''}" data-calendar-toggle="${calendar.id}"><i style="background:${esc(calendar.color)}"></i>${esc(calendar.name)}</button>`).join('')}</div>
+      <details class="calendar-filter-menu" aria-label="Agenda's tonen">
+        <summary><span class="calendar-filter-menu-label">Agenda's</span><strong>${visibleCalendars} van ${data.calendars.length}</strong><span aria-hidden="true">⌄</span></summary>
+        <div class="calendar-filters">${data.calendars.map(calendar => `<button class="calendar-filter ${calendar.visible !== false ? 'active' : ''}" style="--calendar-color:${esc(calendar.color)}" data-calendar-toggle="${calendar.id}" aria-pressed="${calendar.visible!==false}"><i style="background:${esc(calendar.color)}"></i>${esc(calendar.name)}</button>`).join('')}</div>
+      </details>
     </div>
     <section class="card st-agenda-overview"><div class="card-head"><div><p class="eyebrow">Weekoverzicht</p><h2>Jullie planning</h2></div><strong class="st-agenda-count">${weekCount} ${weekCount === 1 ? "afspraak" : "afspraken"}</strong></div><div class="st-agenda-strip">${days.map(day => { const count = data.planning.filter(item => item.date === day && calendarById(item.calendarId).visible !== false).length; return `<button type="button" class="st-agenda-day ${day === todayISO() ? 'is-today' : ''}" data-agenda-jump="${day}" aria-label="${fmtDate(day)}, ${count} afspraken"><span>${fmtDate(day,{weekday:'short'})}</span><strong>${parseDate(day).getDate()}</strong><small>${count}</small></button>`; }).join('')}</div></section>
     <div class="week calendar-week st-planning-week">${days.map(day => {
@@ -927,7 +931,8 @@ function renderPlanning() {
 
 function calendarEvent(item) {
   const calendar = calendarById(item.calendarId);
-  return `<div class="calendar-event" style="--event-color:${esc(calendar.color)}"><small>${esc(item.time || 'Hele dag')}${item.endTime ? `–${esc(item.endTime)}` : ''}</small><strong>${esc(item.title)}</strong><span>${esc(calendar.name)}${item.person ? ` · ${esc(householdPersonName(item.person))}` : ''}</span><button class="delete" data-delete="planning:${item.id}" aria-label="Verwijderen">×</button></div>`;
+  const time=`${esc(item.time || 'Hele dag')}${item.endTime ? `–${esc(item.endTime)}` : ''}`;
+  return `<article class="calendar-event" style="--event-color:${esc(calendar.color)}"><time class="calendar-event-time">${time}</time><div class="calendar-event-copy"><strong>${esc(item.title)}</strong><span>${esc(calendar.name)}${item.person ? ` · ${esc(householdPersonName(item.person))}` : ''}</span></div><button class="delete calendar-event-delete" data-delete="planning:${item.id}" aria-label="Verwijderen">×</button></article>`;
 }
 
 function renderMeals() {
@@ -5613,6 +5618,8 @@ function settingsPanel19(){
   ['link','Links'],['table','Tabellen'],['chart','Grafieken'],['success','Succesmeldingen'],['warning','Waarschuwingen'],['error','Foutmeldingen']
  ];
  const colorsMarkup=colors.map(([key,label])=>{const value=key==='textColor'?ui.textColor:key==='secondaryTextColor'?ui.secondaryTextColor:(ui.colors||{})[key];return`<label class="theme-color-field25">${label}<span><input type="color" data-theme-color="${key}" value="${value||'#7057d9'}" aria-label="${label} kleur"><input type="text" data-theme-hex="${key}" value="${value||'#7057d9'}" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="${label} HEX-kleur"></span></label>`}).join('');
+ const themePresets=window.SamenThuisPersonalPreferences?.THEME_PRESETS||{};
+ const themeCards=Object.entries(themePresets).map(([id,preset])=>{const colors=preset.ui.colors;return `<button type="button" class="theme-preset25 ${ui.themePreset===id?'active':''}" data-theme-preset="${id}" aria-pressed="${ui.themePreset===id}"><span class="theme-preset-swatch25" style="--preset-bg:${esc(colors.background)};--preset-card:${esc(colors.card)};--preset-accent:${esc(colors.accent)};--preset-text:${esc(preset.ui.textColor)}"></span><span><strong>${esc(preset.label)}</strong><small>${esc(preset.description)}</small></span></button>`;}).join('');
  v.insertAdjacentHTML('afterbegin',`<section class="card device-settings19 personalization25" data-v19-device-settings>
   <div class="personalization-head25"><div><p class="eyebrow">PERSOONLIJKE INSTELLINGEN</p><h2>Maak Samen Thuis van jou</h2><p class="muted">Je profiel en vormgeving zijn optioneel en persoonlijk. Alleen je naam en profielfoto zijn zichtbaar voor je huisgenoot. Zonder account wordt de vormgeving alleen op dit apparaat bewaard.</p></div><span class="tag">${profileSignedIn?'Per account':'Dit apparaat'}</span></div>
    <div class="st-settings-summary"><div><small>Opslag voorkeuren</small><strong>${profileSignedIn?'Persoonlijk account':'Dit apparaat'}</strong></div><div><small>Weergave</small><strong>${esc(({system:'Systeem',light:'Licht',dark:'Donker'})[ui.theme]||'Systeem')}</strong></div></div>
@@ -5625,8 +5632,8 @@ function settingsPanel19(){
    </div>
    <div class="profile-peer25" data-profile-peer25 hidden></div>
   </section>
-  <section class="personalization-pane25" role="tabpanel" id="settings-pane-theme" aria-labelledby="settings-tab-theme" data-settings-pane="theme" hidden><h3>Thema</h3><div class="theme-choice-grid25">${[['light','Licht','☀'],['dark','Donker','☾'],['system','Automatisch','◐']].map(([value,label,icon])=>`<label class="theme-choice25"><input type="radio" name="personal-theme" value="${value}" data-pref-key="theme" ${ui.theme===value?'checked':''}><span>${icon}<strong>${label}</strong></span></label>`).join('')}</div><p class="small-note">Automatisch volgt de licht- of donkerinstelling van dit apparaat.</p></section>
-  <section class="personalization-pane25" role="tabpanel" id="settings-pane-colors" aria-labelledby="settings-tab-colors" data-settings-pane="colors" hidden><h3>Kleurenpalet</h3><div class="palette-row25"><button type="button" data-color-preset="lavender">Lavendel</button><button type="button" data-color-preset="ocean">Oceaan</button><button type="button" data-color-preset="forest">Bos</button><button type="button" data-color-preset="sunset">Zonsondergang</button></div><h3>Eigen kleuren</h3><div class="theme-color-grid25">${colorsMarkup}</div></section>
+  <section class="personalization-pane25" role="tabpanel" id="settings-pane-theme" aria-labelledby="settings-tab-theme" data-settings-pane="theme" hidden><h3>Volledige app-thema's</h3><p class="small-note">Een thema vervangt alle kleurrollen tegelijk: achtergrond, kaarten, tekst, navigatie, knoppen, grafieken en statusmeldingen. Zo blijven contrast en samenhang behouden.</p><div class="theme-preset-grid25">${themeCards}</div><h3>Weergavemodus</h3><div class="theme-choice-grid25">${[['light','Licht','☀'],['dark','Donker','☾'],['system','Automatisch','◐']].map(([value,label,icon])=>`<label class="theme-choice25"><input type="radio" name="personal-theme" value="${value}" data-pref-key="theme" ${ui.theme===value?'checked':''}><span>${icon}<strong>${label}</strong></span></label>`).join('')}</div><p class="small-note">Automatisch volgt de licht- of donkerinstelling van dit apparaat; een gekozen themakaart behoudt daarbij zijn eigen kleuren.</p></section>
+  <section class="personalization-pane25" role="tabpanel" id="settings-pane-colors" aria-labelledby="settings-tab-colors" data-settings-pane="colors" hidden><h3>Eigen kleuren</h3><p class="small-note">Pas alleen losse kleuren aan wanneer je bewust van een volledig thema wilt afwijken. Bij elke losse wijziging wordt je thema als aangepast gemarkeerd.</p><details class="advanced-colors25"><summary>Alle kleurrollen aanpassen</summary><div class="theme-color-grid25">${colorsMarkup}</div></details></section>
   <section class="personalization-pane25" role="tabpanel" id="settings-pane-type" aria-labelledby="settings-tab-type" data-settings-pane="type" hidden><h3>Typografie</h3><div class="personalization-controls25">
    <label class="field">Lettertype<select data-pref-key="fontFamily">${[['system','Systeemstandaard'],['Inter','Inter'],['Roboto','Roboto'],['Arial','Arial'],['Poppins','Poppins'],['Nunito','Nunito']].map(([value,label])=>`<option value="${value}" ${ui.fontFamily===value?'selected':''}>${label}</option>`).join('')}</select></label>
    <label class="field">Lettergrootte <output data-pref-output="fontSize">${ui.fontSize||16}px</output><input type="range" min="12" max="24" step="1" value="${ui.fontSize||16}" data-pref-key="fontSize"></label>
@@ -5686,8 +5693,8 @@ function updatePersonalUi25(patch){
 function setPersonalColor25(key,value){
  if(!/^#[0-9a-f]{6}$/i.test(value))return;
  const ui=window.SamenThuisPersonalUi20?.get()||{};
- if(key==='textColor'||key==='secondaryTextColor')updatePersonalUi25({[key]:value});
- else updatePersonalUi25({colors:{...(ui.colors||{}),[key]:value},...(key==='accent'?{accentColor:value}:{})});
+ if(key==='textColor'||key==='secondaryTextColor')updatePersonalUi25({[key]:value,themePreset:'custom'});
+ else updatePersonalUi25({colors:{...(ui.colors||{}),[key]:value},...(key==='accent'?{accentColor:value}:{}),themePreset:'custom'});
  const picker=document.querySelector(`[data-theme-color="${key}"]`),hex=document.querySelector(`[data-theme-hex="${key}"]`);
  if(picker)picker.value=value;if(hex)hex.value=value.toUpperCase();
 }
@@ -5706,17 +5713,12 @@ document.addEventListener('click',e=>{
   box.querySelectorAll('[data-settings-pane]').forEach(pane=>{const active=pane.dataset.settingsPane===tab.dataset.settingsTab;pane.hidden=!active;pane.classList.toggle('active',active)});
   return;
  }
- const preset=e.target.closest('[data-color-preset]');
+ const preset=e.target.closest('[data-theme-preset]');
  if(preset){
-  const palettes={
-   lavender:{accent:'#7057d9',button:'#7057d9',activeItem:'#7057d9',icon:'#7057d9',chart:'#7057d9',link:'#6046c2'},
-   ocean:{accent:'#167da5',button:'#126b8e',activeItem:'#126b8e',icon:'#167da5',chart:'#167da5',link:'#126b8e'},
-   forest:{accent:'#43805e',button:'#316a4a',activeItem:'#316a4a',icon:'#43805e',chart:'#43805e',link:'#316a4a'},
-   sunset:{accent:'#c45c45',button:'#a94837',activeItem:'#a94837',icon:'#c45c45',chart:'#c45c45',link:'#a94837'}
-  };
-  const ui=window.SamenThuisPersonalUi20?.get()||{};
-  updatePersonalUi25({colors:{...(ui.colors||{}),...palettes[preset.dataset.colorPreset]}});
-  Object.entries(palettes[preset.dataset.colorPreset]).forEach(([key,value])=>setPersonalColor25(key,value));
+  const selected=window.SamenThuisPersonalPreferences?.THEME_PRESETS?.[preset.dataset.themePreset];
+  if(!selected)return;
+  updatePersonalUi25({...selected.ui,colors:{...selected.ui.colors},themePreset:preset.dataset.themePreset});
+  if(current==='settings')render();
   return;
  }
  if(e.target.closest('[data-personal-reset]')){
@@ -5881,6 +5883,9 @@ function apply20(){
   const navTarget = luminance(color.navigation) > 0.45 ? 0 : 255;
   const activeTarget = luminance(color.activeItem) > 0.45 ? 0 : 255;
   const paperTarget = luminance(paper) > 0.45 ? 0 : 255;
+  const pageTarget = luminance(background) > 0.45 ? 0 : 255;
+  const paperInk = readableOn(paper, paperTarget, ui20.textColor);
+  const pageInk = readableOn(background, pageTarget, ui20.textColor);
   const secondaryTarget = luminance(secondarySurface) > 0.45 ? 0 : 255;
   const buttonText = contrast(color.buttonText, color.button) >= 4.5
     ? color.buttonText : readableOn(color.button, luminance(color.button) > 0.45 ? 0 : 255, color.buttonText);
@@ -5891,6 +5896,8 @@ function apply20(){
   rootStyle.setProperty('--muted', secondary);
   rootStyle.setProperty('--user-primary-text', foreground);
   rootStyle.setProperty('--user-secondary-text', secondary);
+  rootStyle.setProperty('--st-paper-ink', paperInk);
+  rootStyle.setProperty('--st-page-ink', pageInk);
   rootStyle.setProperty('--st-link-on-light', readableOn('#ffffff', 0, color.link));
   rootStyle.setProperty('--line', color.border);
   rootStyle.setProperty('--blue', color.button);
