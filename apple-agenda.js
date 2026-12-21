@@ -133,6 +133,18 @@
     const range=d.firstDate&&d.lastDate?(d.firstDate===d.lastDate?d.firstDate:d.firstDate+' t/m '+d.lastDate):'geen lokale agendadatums';
     return '<details class="card" data-apple-agenda-diagnostics><summary>Diagnose laatste agenda-import</summary><p>Geen afspraakinhoud; alleen technische aantallen.</p><ul><li>Ontvangen: '+Number(d.received||0)+' · toegestaan: '+Number(d.admitted||0)+'</li><li>Toegevoegd: '+Number(d.added||0)+' · bijgewerkt: '+Number(d.updated||0)+' · verwijderd: '+Number(d.removed||0)+'</li><li>Al bestaand: '+Number(d.existing||0)+' · daarvan zichtbaar gekoppeld: '+Number(d.existingVisible||0)+' · automatisch gemarkeerd: '+Number(d.existingAutomatic||0)+'</li><li>Lokale planning: '+Number(d.planningTotal||0)+' totaal · '+Number(d.scopedItems||0)+' in gekoppelde agenda’s · '+Number(d.visibleItems||0)+' zichtbaar · '+Number(d.hiddenItems||0)+' verborgen</li><li>Lokale datumreeks gekoppelde agenda’s: '+esc(range)+'</li></ul></details>';
   }
+  function restoreVisibleCalendars(){
+    const i=live(),cfg=i&&load(i);
+    if(!i||!cfg||busy)return;
+    const allowed=new Set(cfg.allowed.map(core.nameKey));
+    const hidden=data.calendars.filter(calendar=>allowed.has(core.nameKey(calendar.name))&&calendar.visible===false);
+    if(!hidden.length){message='Alle gekoppelde agenda’s zijn al zichtbaar.';render();return;}
+    const hiddenIds=new Set(hidden.map(calendar=>calendar.id)),previous=data;
+    data={...data,calendars:data.calendars.map(calendar=>hiddenIds.has(calendar.id)?{...calendar,visible:true}:calendar)};
+    if(save()===false){data=previous;message='De zichtbaarheid kon niet worden opgeslagen.';}
+    else message=hidden.length+' gekoppelde agenda’s zichtbaar gemaakt. Je afspraken zijn niet gewijzigd.';
+    render();
+  }
   const baseRender=render;
   render=function(...args){
     const r=baseRender.apply(this,args);
@@ -144,7 +156,7 @@
     section.innerHTML='<h2>Apple Agenda automatisch importeren</h2><p>Kies welke bestaande agenda’s je met je huishouden deelt. De afspraken worden verwerkt als dit gekoppelde apparaat online Samen Thuis opent.</p>'+
       '<form data-apple-agenda-form class="form-grid">'+(choices||'<p>Stel eerst een persoon in bij je agenda’s.</p>')+'<label><input type="checkbox" name="discover" '+(cfg?.discover?'checked':'')+'> Nieuwe agenda’s uit mijn iPhone-opdracht herkennen</label>'+
       '<button class="primary" type="submit" '+(busy?'disabled':'')+'>'+(cfg?'Opnieuw koppelen':'Koppelen')+'</button></form>'+
-      (cfg&&!cfg.discover?'<button class="secondary" data-apple-enable>Agendaherkenning inschakelen zonder opnieuw koppelen</button>':'')+(cfg?'<button class="secondary" data-apple-sync '+(busy?'disabled':'')+'>Nu synchroniseren</button>':'')+'<button class="secondary" data-apple-revoke '+(busy?'disabled':'')+'>Koppeling intrekken</button>'+
+      (cfg&&!cfg.discover?'<button class="secondary" data-apple-enable>Agendaherkenning inschakelen zonder opnieuw koppelen</button>':'')+(cfg?'<button class="secondary" data-apple-sync '+(busy?'disabled':'')+'>Nu synchroniseren</button>':'')+(cfg&&Number(cfg.lastDiagnostics?.hiddenItems||0)>0?'<button class="secondary" data-apple-show-calendars>Toon gekoppelde agenda’s</button>':'')+'<button class="secondary" data-apple-revoke '+(busy?'disabled':'')+'>Koppeling intrekken</button>'+
       (cfg?'<p>Gekoppeld: '+esc(cfg.allowed.join(', '))+' · '+(cfg.last?'Laatst verwerkt: '+esc(new Date(cfg.last).toLocaleString('nl-NL')):'Nog geen import verwerkt')+'</p>':'')+
       (displayToken?'<label class="field">Koppelcode (eenmalig)<input readonly data-apple-token autocomplete="off"></label><button class="secondary" data-apple-copy>Kopieer code</button>':'')+
       (pendingDiscovery?.key===i.key&&pendingDiscovery.pairing===cfg?.pairing?'<form data-apple-discovery-form><h3>Nieuwe agenda’s bevestigen</h3>'+pendingDiscovery.names.map((name,index)=>'<label>'+esc(name)+'<select required name="person-'+index+'">'+calendarPersonOptions(data.calendars.find(c=>core.nameKey(c.name)===core.nameKey(name))?.person||inferCalendarPerson(name))+'<option value="ignore">Niet delen</option></select></label>').join('')+'<button type="submit" class="primary">Agenda’s bevestigen</button></form>':'')+'<p role="status">'+esc(message)+'</p>'+(cfg?diagnosticsMarkup(cfg.lastDiagnostics):'')+'<p class="muted">De handmatige agenda-import blijft beschikbaar. Aanpassingen gaan alleen van Apple naar Samen Thuis.</p>';
@@ -155,6 +167,7 @@
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-apple-enable]'))enableDiscovery();
     if(e.target.closest('[data-apple-sync]'))syncNow(true);
+    if(e.target.closest('[data-apple-show-calendars]'))restoreVisibleCalendars();
     if(e.target.closest('[data-apple-revoke]'))revoke();
     if(e.target.closest('[data-apple-copy]')&&displayToken)navigator.clipboard.writeText(displayToken).then(()=>toast('Code gekopieerd')).catch(()=>toast('Selecteer de code en kopieer handmatig.'));
   });
