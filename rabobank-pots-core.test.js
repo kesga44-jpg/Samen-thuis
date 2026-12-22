@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const R = require('./rabobank-pots-core.js');
+const L = require('./budget-ledger-core.js');
 
 test('Rabobank-potjes blijven exact de afgesproken tien namen houden', () => {
   assert.deepEqual(R.DEFINITIONS.map(item => item.name), [
@@ -39,4 +40,16 @@ test('verhoging van een gekoppelde vaste last verlaagt direct de dekking zonder 
   const pot = overview.find(item => item.id === 'abonnementen');
   assert.equal(pot.balanceCents, 1000);
   assert.equal(pot.coverageCents, -600);
+});
+
+
+test('Rabobank-keuze blijft bewaard op een terugkerende uitgave', () => {
+  const ledger = L.empty();
+  const pots = [{ id: 'budget:vast', label: 'Vaste lasten' }];
+  const bill = L.addRecurringBill(ledger, {
+    name: 'Streaming', amount: '12.00', potId: 'budget:vast',
+    frequency: 'monthly', expectedDate: '2026-12-28', startDate: '2026-12-28',
+    rabobankPotId: 'abonnementen'
+  }, pots, 'streaming');
+  assert.equal(bill.rabobankPotId, 'abonnementen');
 });
