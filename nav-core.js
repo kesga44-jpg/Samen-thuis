@@ -9,20 +9,21 @@
     { key: 'vandaag', icon: 'home', label: 'Vandaag', pages: [['today', 'Dashboard'], ['weather', 'Weer'], ['attention', 'Aandachtspunten']] },
     { key: 'financien', icon: 'wallet', label: 'Financiën', pages: [['budget19', 'Financiën']] },
     { key: 'auto', icon: 'car', label: 'Auto', pages: [['auto24', 'Auto']] },
-    { key: 'doelen', icon: 'target', label: 'Doelen', pages: [['challenges', 'Challenges']] },
+    // Planning en huishouden zijn direct bereikbaar; Doelen blijft behouden onder Meer.
+    { key: 'planning', icon: 'calendar', label: 'Planning', pages: [['planning', 'Agenda'], ['tasks', 'Taken'], ['chores', 'Huishouden']] },
     {
       key: 'meer', icon: 'grid', label: 'Meer',
-      pages: [['meer', 'Meer'], ['planning', 'Agenda'], ['tasks', 'Taken'], ['ideas', 'Date ideeën'], ['trips', 'Reizen'],
-        ['meals', 'Weekmenu'], ['voeding', 'Voeding'], ['groceries', 'Boodschappen'], ['offers', 'Aanbiedingen'], ['stock', 'Voorraad & vriezer'], ['chores', 'Routines'], ['home', 'Woning'],
+      pages: [['meer', 'Meer'], ['challenges', 'Doelen'], ['ideas', 'Date ideeën'], ['trips', 'Reizen'],
+        ['meals', 'Weekmenu'], ['voeding', 'Voeding'], ['groceries', 'Boodschappen'], ['offers', 'Aanbiedingen'], ['stock', 'Voorraad & vriezer'], ['home', 'Woning'],
         ['programs', "Programma's"], ['sportcoach', 'Sport & Training'], ['imports243', 'Importeren'], ['extra19', 'Extra'], ['settings', 'Instellingen']]
     }
   ];
 
   // Blokken op de pagina 'Meer'. Alleen pagina's die niet al in de onderbalk staan, zodat niets dubbel wordt aangeboden.
   const MORE_GROUPS = [
-    { title: 'Planning & huishouden', tiles: [['planning', 'calendar', 'Agenda', 'Afspraken en agenda’s'], ['tasks', 'check', 'Taken', 'Wat moet er gebeuren'], ['chores', 'repeat', 'Routines', 'Huishoudtaken en herhalingen'], ['home', 'house', 'Woning', 'Onderhoud en woninginfo']] },
+    { title: 'Samen & vrije tijd', tiles: [['challenges', 'target', 'Doelen', 'Doelen en voortgang'], ['ideas', 'heart', 'Date ideeën', 'Samen leuke dingen doen'], ['programs', 'tv', "Programma's", 'Series, films en uitjes'], ['trips', 'plane', 'Reizen', 'Reismappen en boekingen']] },
     { title: 'Voeding & boodschappen', tiles: [['meals', 'utensils', 'Weekmenu', 'Wat eten we'], ['voeding', 'book', 'Voeding', 'Voedingsplanning en productinformatie'], ['groceries', 'cart', 'Boodschappen', 'Lijst en prijsreferentie'], ['offers', 'tag', 'Aanbiedingen', 'Actuele supermarktprijzen'], ['stock', 'box', 'Voorraad & vriezer', 'Wat is er in huis']] },
-    { title: 'Samen & vrije tijd', tiles: [['ideas', 'heart', 'Date ideeën', 'Samen leuke dingen doen'], ['programs', 'tv', "Programma's", 'Series, films en uitjes'], ['trips', 'plane', 'Reizen', 'Reismappen en boekingen']] },
+    { title: 'Wonen', tiles: [['home', 'house', 'Woning', 'Onderhoud en woninginfo']] },
     { title: 'Sport & gezondheid', tiles: [['sportcoach', 'dumbbell', 'Sport & Training', 'Trainingsschema’s en voortgang']] },
     { title: 'Beheer & instellingen', tiles: [['imports243', 'upload', 'Importeren', 'Gegevens inlezen'], ['extra19', 'sparkles', 'Extra', 'Handige snelkoppelingen'], ['settings', 'gear', 'Instellingen', 'Profiel, sync en back-ups']] }
   ];
