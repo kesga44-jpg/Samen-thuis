@@ -6833,6 +6833,7 @@ document.addEventListener('click', event => {
   let ledgerEdit25 = null;
   let ledgerConfigEdit25 = null;
   const ledgerCore25 = window.SamenThuisBudgetLedger;
+  const rabobankPots25 = window.SamenThuisRabobankPots;
   const moneyLedger25 = value => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format((Number(value) || 0) / 100);
   const decimalLedger25 = value => (Number(value || 0) / 100).toFixed(2);
   const plannedMonthlyLedger25 = item => {
@@ -7639,7 +7640,10 @@ document.addEventListener('click', event => {
     billFields.append(
       ledgerField25('Naam', ledgerInput25('name', 'text', { maxlength: '100', required: true, value: billEdit?.name || '' })),
       ledgerField25('Bedrag (€)', ledgerInput25('amount', 'number', { inputmode: 'decimal', min: '0.01', step: '0.01', required: true, value: billEdit ? decimalLedger25(billEdit.amountCents) : '' })),
-      ledgerField25('Potje', ledgerSelect25('potId', potOptions.map(item => ({ ...item, selected: item.value === billEdit?.potId })))),
+      ledgerField25('Budgetpotje', ledgerSelect25('potId', potOptions.map(item => ({ ...item, selected: item.value === billEdit?.potId })))),
+      ledgerField25(billEdit ? 'Rabobank-potje' : 'Rabobank-potje (verplicht)', ledgerSelect25('rabobankPotId', rabobankPots25
+        ? rabobankPots25.options(billEdit?.rabobankPotId || '', billEdit ? 'Potje nog kiezen' : 'Kies Rabobank-potje')
+        : [{ value: '', label: 'Rabobank-potjes laden…', selected: true }], !billEdit)),
       ledgerField25('Frequentie', ledgerSelect25('frequency', [
         { value: 'weekly', label: 'Wekelijks', selected: billEdit?.frequency === 'weekly' },
         { value: 'monthly', label: 'Maandelijks', selected: !billEdit || billEdit.frequency === 'monthly' },
@@ -9267,9 +9271,13 @@ document.addEventListener('click', event => {
           }, pots);
           ledgerConfigEdit25 = null; toast('Verdelingsregel bijgewerkt');
         } else if (action === 'recurring-bill') {
+          if (!rabobankPots25?.isId(fields.rabobankPotId)) throw new Error('Kies voor een nieuwe terugkerende uitgave een Rabobank-potje.');
           ledgerCore25.addRecurringBill(ledger, fields, pots);
           toast('Vaste last opgeslagen');
         } else if (action === 'edit-recurring-bill') {
+          const existing = ledger.recurringBills.find(item => item.id === ledgerForm.dataset.editId);
+          if (!fields.rabobankPotId && existing?.rabobankPotId) fields.rabobankPotId = existing.rabobankPotId;
+          if (fields.rabobankPotId && !rabobankPots25?.isId(fields.rabobankPotId)) throw new Error('Kies een geldig Rabobank-potje.');
           ledgerCore25.updateRecurringBill(ledger, ledgerForm.dataset.editId, fields, pots);
           ledgerConfigEdit25 = null; toast('Vaste last bijgewerkt');
         } else if (action === 'allocation') {
