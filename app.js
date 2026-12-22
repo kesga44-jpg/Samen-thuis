@@ -6409,7 +6409,7 @@ function car24(id){ensureCar24();return data.cars.find(x=>x.id===id)||data.cars[
 function entries24(carId=''){return (data.fuelEntries||[]).filter(x=>!carId||x.carId===carId).sort((a,b)=>`${b.date||''}${b.odometer||0}`.localeCompare(`${a.date||''}${a.odometer||0}`))}
 function calc24(carId){const a=entries24(carId).slice().sort((x,y)=>num24(x.odometer)-num24(y.odometer)||String(x.date).localeCompare(String(y.date)));let liters=0,cost=0,dist=0,segments=[];a.forEach(x=>{liters+=num24(x.liters);cost+=num24(x.total)});for(let i=1;i<a.length;i++){const d=num24(a[i].odometer)-num24(a[i-1].odometer);if(d>0&&!a[i].missedPrevious){dist+=d;segments.push({d,l:num24(a[i].liters),e:a[i]})}}const used=segments.reduce((s,x)=>s+x.l,0);return{liters,cost,dist,l100:dist?used/dist*100:0,kmL:used?dist/used:0,perKm:dist?cost/dist:0}}
 function tabs24(){return `<div class="auto-tabs24">${[['fills','⛽','Tankbeurten'],['add','＋','Tanken'],['stats','↗','Statistieken'],['cars','🚗','Voertuigen']].map(x=>`<button data-auto24-tab="${x[0]}" class="${autoTab24===x[0]?'active':''}"><span>${x[1]}</span><b>${x[2]}</b></button>`).join('')}</div>`}
-function fillRows24(){const rows=entries24();if(!rows.length)return '<div class="empty24">Nog geen tankbeurten. Voeg je eerste tankbeurt toe.</div>';let month='';return rows.map(x=>{const m=(x.date||'').slice(0,7);let h='';if(m!==month){month=m;const dt=new Date(`${m}-01T12:00:00`);const total=rows.filter(r=>(r.date||'').startsWith(m)).reduce((s,r)=>s+num24(r.total),0);h=`<div class="month24"><strong>${new Intl.DateTimeFormat('nl-NL',{month:'long',year:'numeric'}).format(dt)}</strong><span>${euro24(total)}</span></div>`}return h+`<article class="fill24"><div class="fuel-dot24">⛽</div><div><strong>${esc(x.station||'Tankstation')}</strong><small>${esc(x.date||'')} · ${esc(x.fuelGrade||'E10')} · ${num24(x.liters).toLocaleString('nl-NL',{maximumFractionDigits:2})} L</small><small>${num24(x.odometer).toLocaleString('nl-NL')} km${x.partialFill?' · deelvulling':''}</small></div><div class="fill-money24"><strong>${euro24(x.total)}</strong><small>${euro24(x.pricePerLiter)}/L</small><button data-auto24-edit="${x.id}">Bewerk</button>${num24(x.total)>0?`<button data-fuel-ledger="${esc(x.id)}">Naar financiën</button>`:''}</div></article>`}).join('')}
+function fillRows24(){const rows=entries24();if(!rows.length)return '<div class="empty24">Nog geen tankbeurten. Voeg je eerste tankbeurt toe.</div>';let month='';return rows.map(x=>{const m=(x.date||'').slice(0,7);let h='';if(m!==month){month=m;const dt=new Date(`${m}-01T12:00:00`);const total=rows.filter(r=>(r.date||'').startsWith(m)).reduce((s,r)=>s+num24(r.total),0);h=`<div class="month24"><strong>${new Intl.DateTimeFormat('nl-NL',{month:'long',year:'numeric'}).format(dt)}</strong><span>${euro24(total)}</span></div>`}return h+`<article class="fill24"><div class="fuel-dot24">⛽</div><div><strong>${esc(x.station||'Tankstation')}</strong><small>${esc(x.date||'')} · ${esc(x.fuelGrade||'E10')} · ${num24(x.liters).toLocaleString('nl-NL',{maximumFractionDigits:2})} L</small><small>${num24(x.odometer).toLocaleString('nl-NL')} km${x.partialFill?' · deelvulling':''}</small></div><div class="fill-money24"><strong>${euro24(x.total)}</strong><small>${euro24(x.pricePerLiter)}/L</small><button data-auto24-edit="${x.id}">Bewerk</button>${num24(x.total)>0?`<button data-fuel-ledger="${esc(x.id)}">Financiële koppeling</button>`:''}</div></article>`}).join('')}
 function fillForm24(edit=null){ensureCar24();const x=edit||{};if(!data.cars.length)return `<section class="card"><h3>Nog geen voertuig</h3><p>Voeg eerst een voertuig toe. Merk, model, kleur en APK worden daarna automatisch bij RDW opgehaald.</p><button class="primary" data-auto24-newcar>+ Voertuig toevoegen</button></section>`;return `<form class="fuel-form24" data-fuel24-form data-edit-id="${x.id||''}"><div class="form-grid24"><label>Voertuig<select name="carId">${data.cars.map(c=>`<option value="${c.id}" ${x.carId===c.id?'selected':''}>${esc(c.name||c.plate||'Auto')}</option>`).join('')}</select></label><label>Datum<input name="date" type="date" required value="${x.date||date24()}"></label><label>Kilometerstand<input name="odometer" type="number" step="1" required value="${x.odometer??''}"></label><label>Liters<input name="liters" type="number" step="0.01" required value="${x.liters??''}"></label><label>Totaalbedrag €<input name="total" type="number" step="0.01" value="${x.total??''}"></label><label>Prijs per liter €<input name="pricePerLiter" type="number" step="0.001" value="${x.pricePerLiter??''}"></label><label>Brandstof<select name="fuelGrade">${['E10','E5','Diesel','LPG','Anders'].map(v=>`<option ${x.fuelGrade===v?'selected':''}>${v}</option>`).join('')}</select></label><label>Tankstation<input name="station" value="${esc(x.station||'')}"></label><label class="check24"><input name="partialFill" type="checkbox" ${x.partialFill?'checked':''}> Deelvulling</label><label class="check24"><input name="missedPrevious" type="checkbox" ${x.missedPrevious?'checked':''}> Vorige tankbeurt gemist</label><label class="span24">Notitie<textarea name="note">${esc(x.note||'')}</textarea></label></div><div class="form-actions24"><button class="primary" type="submit">${edit?'Wijzigingen opslaan':'Tankbeurt opslaan'}</button>${edit?`<button type="button" class="danger24" data-auto24-delete="${x.id}">Verwijderen</button>`:''}</div></form>`}
 function cars24(){ensureCar24();if(!data.cars.length)return `<section class="card empty-car24"><h3>Nog geen voertuigen</h3><p>Voer alleen het kenteken in. Samen Thuis haalt merk, model, kleur en APK automatisch op bij RDW Open Data.</p><button class="primary" data-auto24-newcar>+ Voertuig toevoegen</button></section>`;return `<div class="car-grid24">${data.cars.map(c=>{const st=calc24(c.id),last=entries24(c.id)[0],odo=last?num24(last.odometer):0;return `<article class="car24"><div><small>${c.isDefault?'STANDAARDVOERTUIG':'VOERTUIG'}</small><h3>${esc(c.name||[c.make,c.model].filter(Boolean).join(' ')||'Auto')}</h3><p>${esc([c.make,c.model,c.year].filter(Boolean).join(' · '))}</p><b>${esc(c.plate||'Geen kenteken')}</b>${c.owner?`<p class="rdw-meta24"><span>Eigenaar</span><strong>${esc(c.owner)}</strong></p>`:''}${c.color?`<p class="rdw-meta24"><span>Kleur</span><strong>${esc(c.color)}</strong></p>`:''}${c.tankLiters?`<p class="rdw-meta24"><span>Tankinhoud</span><strong>${num24(c.tankLiters).toLocaleString('nl-NL')} L</strong></p>`:''}${odo?`<p class="rdw-meta24"><span>Laatste km-stand</span><strong>${Math.round(odo).toLocaleString('nl-NL')} km</strong></p>`:''}${c.apkExpiry?`<p class="rdw-meta24"><span>APK geldig t/m</span><strong>${fmtDate(c.apkExpiry,{day:'numeric',month:'long',year:'numeric'})}</strong></p>`:''}</div><div class="car-stats24"><span><b>${st.l100?st.l100.toFixed(1):'—'}</b><small>L/100 km</small></span><span><b>${euro24(st.cost)}</b><small>totaal</small></span><span><b>${Math.round(st.dist).toLocaleString('nl-NL')}</b><small>km gemeten</small></span></div><div class="car-actions24"><button data-auto24-car="${c.id}">Bewerk / RDW vernieuwen</button><button class="danger24" data-auto24-deletecar="${c.id}">Voertuig verwijderen</button></div></article>`}).join('')}</div><button class="primary" data-auto24-newcar>+ Voertuig toevoegen</button>`}
 function selectedCars24(){ensureCar24();const valid=statsCars24.filter(id=>data.cars.some(c=>c.id===id));statsCars24=valid;return valid.length?valid:data.cars.map(c=>c.id)}
@@ -6447,7 +6447,7 @@ function stats24(){
   <div class="projection24"><article class="card"><small>Geschatte jaarlijkse brandstofkosten</small><strong>${euro24(annual)}</strong><p>Gebaseerd op de geselecteerde periode.</p></article><article class="card"><small>Brandstofkosten per kilometer</small><strong>${all.perKm?euro24(all.perKm)+'/km':'—'}</strong><p>Op basis van de volledige geregistreerde historie van de geselecteerde auto’s.</p></article></div>
   <section class="card records24"><h3>Records</h3><div><span>🏆 Beste verbruik</span><b>${best?best.l100.toFixed(1)+' L/100km':'—'}</b></div><div><span>↗ Slechtste verbruik</span><b>${worst?worst.l100.toFixed(1)+' L/100km':'—'}</b></div><div><span>🏷 Laagste literprijs</span><b>${cheapest?euro24(cheapest.pricePerLiter)+'/L':'—'}</b></div><div><span>⛽ Grootste tankbeurt</span><b>${biggest?num24(biggest.liters).toFixed(1)+' L':'—'}</b></div><div><span>🔥 Langste reeks</span><b>${streak24()||'—'}${streak24()?` maand${streak24()===1?'':'en'}`:''}</b></div></section>`
 }
-function autoPage24(){ensureCar24();const month=todayISO().slice(0,7),fills=entries24().filter(x=>String(x.date||'').slice(0,7)===month),cost=fills.reduce((sum,x)=>sum+num24(x.total),0),priced=fills.filter(x=>num24(x.total)>0&&num24(x.liters)>0),pricedLiters=priced.reduce((sum,x)=>sum+num24(x.liters),0);return `<div class="auto24">${tabs24()}<header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Auto</h1><p>Tankbeurten, voertuigen en verbruik in één overzicht.</p></div></header><div class="st-auto-overview"><div><small>Brandstof deze maand</small><strong>${euro24(cost)}</strong></div><div><small>Tankbeurten deze maand</small><strong>${fills.length}</strong></div><div><small>Gemiddelde literprijs deze maand</small><strong>${pricedLiters>0?euro24(priced.reduce((sum,x)=>sum+num24(x.total),0)/pricedLiters)+'/L':'—'}</strong></div></div><section class="card st-auto-apk"><h3>APK-overzicht</h3>${(data.cars||[]).length?(data.cars||[]).slice().sort((a,b)=>(a.apkExpiry||'9999').localeCompare(b.apkExpiry||'9999')).map(c=>`<div><strong>${esc(c.name||c.plate||'Voertuig')}</strong><span>${c.apkExpiry?esc(fmtDate(c.apkExpiry)):'Geen APK-datum bekend'}${c.apkExpiry&&c.apkExpiry<todayISO()?' · Verlopen':c.apkExpiry===todayISO()?' · Verloopt vandaag':c.apkExpiry&&c.apkExpiry<=new Date(Date.now()+30*86400000).toISOString().slice(0,10)?' · Binnen 30 dagen':''}</span></div>`).join(''):'<p class="muted">Nog geen voertuigen geregistreerd.</p>'}</section><section class="auto-body24">${autoTab24==='fills'?fillRows24():autoTab24==='add'?fillForm24():autoTab24==='cars'?cars24():stats24()}</section></div>`}
+function autoPage24(){ensureCar24();const month=todayISO().slice(0,7),fills=entries24().filter(x=>String(x.date||'').slice(0,7)===month),cost=fills.reduce((sum,x)=>sum+num24(x.total),0),priced=fills.filter(x=>num24(x.total)>0&&num24(x.liters)>0),pricedLiters=priced.reduce((sum,x)=>sum+num24(x.liters),0);return `<div class="auto24">${tabs24()}<header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Auto</h1><p>Tankbeurten, voertuigen en verbruik in één overzicht.</p></div><button class="secondary" data-fuel-ledger-sync>Synchroniseer met financiën</button></header><div class="st-auto-overview"><div><small>Brandstof deze maand</small><strong>${euro24(cost)}</strong></div><div><small>Tankbeurten deze maand</small><strong>${fills.length}</strong></div><div><small>Gemiddelde literprijs deze maand</small><strong>${pricedLiters>0?euro24(priced.reduce((sum,x)=>sum+num24(x.total),0)/pricedLiters)+'/L':'—'}</strong></div></div><section class="card st-auto-apk"><h3>APK-overzicht</h3>${(data.cars||[]).length?(data.cars||[]).slice().sort((a,b)=>(a.apkExpiry||'9999').localeCompare(b.apkExpiry||'9999')).map(c=>`<div><strong>${esc(c.name||c.plate||'Voertuig')}</strong><span>${c.apkExpiry?esc(fmtDate(c.apkExpiry)):'Geen APK-datum bekend'}${c.apkExpiry&&c.apkExpiry<todayISO()?' · Verlopen':c.apkExpiry===todayISO()?' · Verloopt vandaag':c.apkExpiry&&c.apkExpiry<=new Date(Date.now()+30*86400000).toISOString().slice(0,10)?' · Binnen 30 dagen':''}</span></div>`).join(''):'<p class="muted">Nog geen voertuigen geregistreerd.</p>'}</section><section class="auto-body24">${autoTab24==='fills'?fillRows24():autoTab24==='add'?fillForm24():autoTab24==='cars'?cars24():stats24()}</section></div>`}
 function plate24(v=''){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
 function rdwDate24(v){const x=String(v||'').replace(/\D/g,'');return x.length===8?`${x.slice(0,4)}-${x.slice(4,6)}-${x.slice(6,8)}`:''}
 function apkAgenda24(c){
@@ -6504,8 +6504,8 @@ function level24(v){v=num24(v);return v>=50?'Hoog':v>=10?'Verhoogd':v>0?'Laag':'
 function aqiText24(v){v=num24(v);return v<=20?'Goed':v<=40?'Redelijk':v<=60?'Matig':v<=80?'Slecht':'Zeer slecht'}
 async function air24(force=false){if(current!=='today')return;const dash=document.querySelector('[data-dash18]');if(!dash)return;let card=dash.querySelector('[data-air24]');if(!card){card=document.createElement('section');card.className='air24';card.dataset.air24='';card.dataset.widget18='air';const grid=dash.querySelector('.dg18');grid?.append(card)}if(!card)return;card.innerHTML='<strong>Pollen & luchtkwaliteit</strong><p class="muted">Open-Meteo ophalen…</p>';try{const loc=window.SamenThuisWeatherLocation25?.()||{place:'Rotterdam',lat:51.9225,lon:4.47917},key=`${loc.lat},${loc.lon}`;let q=null;if(!force)try{const c=JSON.parse(localStorage.getItem(AQ24)||'null');if(c&&c.key===key&&Date.now()-c.t<1800000)q=c.q}catch(_){}if(!q){const u=new URL('https://air-quality-api.open-meteo.com/v1/air-quality');u.searchParams.set('latitude',String(loc.lat));u.searchParams.set('longitude',String(loc.lon));u.searchParams.set('current','european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,ragweed_pollen');u.searchParams.set('timezone','Europe/Amsterdam');const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw 0;q=await r.json();localStorage.setItem(AQ24,JSON.stringify({t:Date.now(),key,q}))}const c=q.current||{};const known=v=>typeof v==='number'&&Number.isFinite(v);const measurement=v=>known(v)?v.toFixed(1):'Niet beschikbaar';const pol=[['Gras',c.grass_pollen],['Berk',c.birch_pollen],['Els',c.alder_pollen],['Bijvoet',c.mugwort_pollen],['Ambrosia',c.ragweed_pollen]].sort((a,b)=>num24(b[1])-num24(a[1]));card.innerHTML=`<div class="air-head24"><div><small>OPEN-METEO · ${esc(loc.place.toUpperCase())}</small><h3>Pollen & luchtkwaliteit</h3></div><button data-air24-refresh>↻</button></div><div class="aqi24"><span class="aqi-badge24">AQI ${known(c.european_aqi)?Math.round(c.european_aqi):'–'}</span><div><strong>${known(c.european_aqi)?aqiText24(c.european_aqi):'Niet beschikbaar'}</strong><small>PM2.5 ${measurement(c.pm2_5)} · PM10 ${measurement(c.pm10)} µg/m³</small></div></div><div class="pollen-grid24">${pol.map(([n,v])=>`<div><span>${n}</span><b>${known(v)?level24(v):'Niet beschikbaar'}</b><small>${known(v)?measurement(v)+' korrels/m³':'–'}</small></div>`).join('')}</div><p class="air-note24">Indicatie van omgevingswaarden; geen persoonlijk medisch advies. Bron: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0).</p>`}catch(_){card.innerHTML='<strong>Pollen & luchtkwaliteit</strong><p>Gegevens tijdelijk niet beschikbaar. <button class="text-btn" data-air24-refresh>Opnieuw</button></p>'}}
 const baseRender24=render;render=function(...args){if(current==='auto24'){document.querySelector('#view').innerHTML=autoPage24();updateSyncBadge();return}const r=baseRender24(...args);requestAnimationFrame(()=>air24());return r};
-document.addEventListener('click',e=>{const t=e.target.closest('[data-auto24-tab]');if(t){autoTab24=t.dataset.auto24Tab;render();return}const ed=e.target.closest('[data-auto24-edit]');if(ed){autoTab24='add';document.querySelector('#view').innerHTML=`<div class="auto24">${tabs24()}<header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Tankbeurt bewerken</h1></div></header><section class="auto-body24">${fillForm24(data.fuelEntries.find(x=>x.id===ed.dataset.auto24Edit))}</section></div>`;return}const del=e.target.closest('[data-auto24-delete]');if(del&&confirm('Tankbeurt verwijderen?')){data.fuelEntries=data.fuelEntries.filter(x=>x.id!==del.dataset.auto24Delete);save();autoTab24='fills';render();return}const ca=e.target.closest('[data-auto24-car]');if(ca){editCar24(ca.dataset.auto24Car);return}if(e.target.closest('[data-auto24-newcar]')){editCar24();return}const dc=e.target.closest('[data-auto24-deletecar]');if(dc){deleteCar24(dc.dataset.auto24Deletecar);return}const p=e.target.closest('[data-auto24-period]');if(p){statsPeriod24=p.dataset.auto24Period;render();return}if(e.target.closest('[data-auto24-allcars]')){statsCars24=[];render();return}const sc=e.target.closest('[data-auto24-statcar]');if(sc){const id=sc.dataset.auto24Statcar;const currentIds=selectedCars24();if(sc.checked){statsCars24=[...new Set([...currentIds,id])]}else{statsCars24=currentIds.filter(x=>x!==id);if(!statsCars24.length){sc.checked=true;toast('Selecteer minimaal één auto');return}}render();return}if(e.target.closest('[data-air24-refresh]'))air24(true)});
-document.addEventListener('submit',e=>{const f=e.target.closest('[data-fuel24-form]');if(!f)return;e.preventDefault();const fd=new FormData(f),lit=num24(fd.get('liters'));let total=num24(fd.get('total')),price=num24(fd.get('pricePerLiter'));if(!total&&price&&lit)total=price*lit;if(!price&&total&&lit)price=total/lit;const old=data.fuelEntries.find(x=>x.id===f.dataset.editId)||{};const item={...old,id:old.id||id24(),carId:String(fd.get('carId')),date:String(fd.get('date')),odometer:num24(fd.get('odometer')),liters:lit,total,pricePerLiter:price,fuelGrade:String(fd.get('fuelGrade')),station:String(fd.get('station')||''),partialFill:fd.has('partialFill'),missedPrevious:fd.has('missedPrevious'),note:String(fd.get('note')||'')};if(old.id)Object.assign(old,item);else data.fuelEntries.push(item);save();autoTab24='fills';render();toast('Tankbeurt opgeslagen')});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-auto24-tab]');if(t){autoTab24=t.dataset.auto24Tab;render();return}const ed=e.target.closest('[data-auto24-edit]');if(ed){autoTab24='add';document.querySelector('#view').innerHTML=`<div class="auto24">${tabs24()}<header class="auto-head24"><div><p class="eyebrow">AUTO & BRANDSTOF</p><h1>Tankbeurt bewerken</h1></div></header><section class="auto-body24">${fillForm24(data.fuelEntries.find(x=>x.id===ed.dataset.auto24Edit))}</section></div>`;return}const del=e.target.closest('[data-auto24-delete]');if(del&&confirm('Tankbeurt verwijderen?')){window.dispatchEvent(new CustomEvent('samen-thuis:fuel-remove',{detail:{fuelId:del.dataset.auto24Delete}}));data.fuelEntries=data.fuelEntries.filter(x=>x.id!==del.dataset.auto24Delete);save();autoTab24='fills';render();return}const ca=e.target.closest('[data-auto24-car]');if(ca){editCar24(ca.dataset.auto24Car);return}if(e.target.closest('[data-auto24-newcar]')){editCar24();return}const dc=e.target.closest('[data-auto24-deletecar]');if(dc){deleteCar24(dc.dataset.auto24Deletecar);return}const p=e.target.closest('[data-auto24-period]');if(p){statsPeriod24=p.dataset.auto24Period;render();return}if(e.target.closest('[data-auto24-allcars]')){statsCars24=[];render();return}const sc=e.target.closest('[data-auto24-statcar]');if(sc){const id=sc.dataset.auto24Statcar;const currentIds=selectedCars24();if(sc.checked){statsCars24=[...new Set([...currentIds,id])]}else{statsCars24=currentIds.filter(x=>x!==id);if(!statsCars24.length){sc.checked=true;toast('Selecteer minimaal één auto');return}}render();return}if(e.target.closest('[data-air24-refresh]'))air24(true)});
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-fuel24-form]');if(!f)return;e.preventDefault();const fd=new FormData(f),lit=num24(fd.get('liters'));let total=num24(fd.get('total')),price=num24(fd.get('pricePerLiter'));if(!total&&price&&lit)total=price*lit;if(!price&&total&&lit)price=total/lit;const old=data.fuelEntries.find(x=>x.id===f.dataset.editId)||{};const item={...old,id:old.id||id24(),carId:String(fd.get('carId')),date:String(fd.get('date')),odometer:num24(fd.get('odometer')),liters:lit,total,pricePerLiter:price,fuelGrade:String(fd.get('fuelGrade')),station:String(fd.get('station')||''),partialFill:fd.has('partialFill'),missedPrevious:fd.has('missedPrevious'),note:String(fd.get('note')||'')};if(old.id)Object.assign(old,item);else data.fuelEntries.push(item);window.dispatchEvent(new CustomEvent('samen-thuis:fuel-upsert',{detail:{fuelId:item.id}}));save();autoTab24='fills';render();toast('Tankbeurt opgeslagen')});
 ensureCar24();save({touch:false,sync:false});requestAnimationFrame(()=>air24());
 })();
 
@@ -6949,12 +6949,108 @@ document.addEventListener('click', event => {
     } catch (error) { toast(error.message || 'Boeken mislukt'); }
   }
 
+  const FUEL_LEDGER_POT_ID = 'brandstof';
+
+  function fuelExpenseFields25(fuel) {
+    return {
+      amount: Number(fuel.total), date: String(fuel.date || ''), category: 'Tanken',
+      description: 'Tankbeurt · ' + (fuel.station || 'Tankstation'),
+      externalId: 'fuel:' + fuel.id, link: { module: 'auto', id: fuel.id }
+    };
+  }
+
+  function fuelLedgerContext25(createPot = true) {
+    if (!ledgerCore25) return null;
+    const budget = ledgerBudget25();
+    budget.finPots = Array.isArray(budget.finPots) ? budget.finPots : [];
+    let potCreated = false;
+    if (createPot && !budget.finPots.some(pot => pot && pot.id === FUEL_LEDGER_POT_ID)) {
+      budget.finPots.push({
+        id: FUEL_LEDGER_POT_ID, name: 'Brandstof', kind: 'fixed', scope: 'joint',
+        monthlyCents: 0, active: true, startDate: todayISO()
+      });
+      potCreated = true;
+    }
+    const pots = ledgerPots25(budget);
+    const ledger = ledgerState25(budget, pots);
+    const pot = pots.find(item => item.id === 'pot:' + FUEL_LEDGER_POT_ID);
+    return { budget, pots, ledger, pot, potCreated };
+  }
+
+  function finishFuelLedger25(ctx) {
+    syncGoalMirrors25(ctx.ledger, ctx.budget);
+    save();
+  }
+
+  // Eén bron van waarheid: de tankbeurt is leidend. De financiële regel draagt dezelfde externe id.
+  function syncFuelEntry25(fuel, ctx = fuelLedgerContext25(true)) {
+    if (!ctx || !fuel?.id) return { action: 'skipped', ctx };
+    const externalId = 'fuel:' + fuel.id;
+    const existing = ctx.ledger.expenses.find(entry => entry.externalId === externalId);
+    if (!Number.isFinite(Number(fuel.total)) || Number(fuel.total) <= 0 || !fuel.date) {
+      if (!existing) return { action: 'skipped', ctx };
+      ledgerCore25.removeEntry(ctx.ledger, 'expenses', existing.id);
+      return { action: 'removed', ctx };
+    }
+    const fields = fuelExpenseFields25(fuel);
+    if (existing) {
+      // Houd het ooit gekozen potje van een bestaande handmatige boeking altijd intact.
+      ledgerCore25.updateEntry(ctx.ledger, 'expenses', existing.id, fields, ctx.pots, { allowOverdraw: true });
+      return { action: 'updated', ctx };
+    }
+    if (!ctx.pot) return { action: 'skipped', ctx };
+    ledgerCore25.addExpense(ctx.ledger, {
+      ...fields, id: 'linked-expense:' + encodeURIComponent(fields.externalId), potId: ctx.pot.id
+    }, ctx.pots, { allowOverdraw: true });
+    return { action: 'added', ctx };
+  }
+
+  function removeFuelEntry25(fuelId) {
+    const ctx = fuelLedgerContext25(false);
+    if (!ctx) return false;
+    const existing = ctx.ledger.expenses.find(entry => entry.externalId === 'fuel:' + fuelId);
+    if (!existing) return false;
+    ledgerCore25.removeEntry(ctx.ledger, 'expenses', existing.id);
+    finishFuelLedger25(ctx);
+    return true;
+  }
+
+  function syncAllFuelEntries25() {
+    const ctx = fuelLedgerContext25(true);
+    if (!ctx) return;
+    const counts = { added: 0, updated: 0, removed: 0, skipped: 0 };
+    (data.fuelEntries || []).forEach(fuel => {
+      const result = syncFuelEntry25(fuel, ctx);
+      counts[result.action] = (counts[result.action] || 0) + 1;
+    });
+    finishFuelLedger25(ctx);
+    const total = counts.added + counts.updated + counts.removed;
+    toast(total
+      ? `Brandstof gesynchroniseerd: ${counts.added} toegevoegd, ${counts.updated} bijgewerkt`
+      : 'Alle tankbeurten waren al gekoppeld');
+  }
+
+  window.addEventListener('samen-thuis:fuel-upsert', event => {
+    const fuel = (data.fuelEntries || []).find(item => item.id === event.detail?.fuelId);
+    if (!fuel) return;
+    const result = syncFuelEntry25(fuel);
+    if (result.ctx && result.action !== 'skipped') finishFuelLedger25(result.ctx);
+  });
+
+  window.addEventListener('samen-thuis:fuel-remove', event => {
+    removeFuelEntry25(event.detail?.fuelId);
+  });
+
   document.addEventListener('click', event => {
+    const sync = event.target.closest('[data-fuel-ledger-sync]');
+    if (sync) { syncAllFuelEntries25(); return; }
     const button = event.target.closest('[data-fuel-ledger]');
     if (!button || !ledgerCore25) return;
     const fuel = (data.fuelEntries || []).find(x => x.id === button.dataset.fuelLedger);
-    if (!fuel || !Number.isFinite(Number(fuel.total)) || Number(fuel.total)<=0) return;
-    bookLinkedExpense25({amount:Number(fuel.total),date:fuel.date,category:'Tanken',description:'Tankbeurt · '+(fuel.station || 'Tankstation'),externalId:'fuel:'+fuel.id,link:{module:'auto',id:fuel.id}},'Tankbeurt geboekt in financiën');
+    if (!fuel) return;
+    const result = syncFuelEntry25(fuel);
+    if (result.ctx && result.action !== 'skipped') finishFuelLedger25(result.ctx);
+    toast(result.action === 'added' ? 'Tankbeurt gekoppeld aan Brandstof' : result.action === 'updated' ? 'Financiële koppeling bijgewerkt' : 'Deze tankbeurt is al gekoppeld');
   });
 
   document.addEventListener('click', event => {
