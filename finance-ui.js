@@ -379,15 +379,21 @@
     const pots = F.ensureRemainderPot((budget.finPots || []).map(F.normalizePot)).filter(pot => pot.kind !== 'remainder');
     const editId = state.editPot, editing = pots.find(pot => pot.id === editId && !state.editPersonal);
     const personalEdit = state.personal.pots.find(pot => pot.id === editId && state.editPersonal);
-    return `<div class="fin-grid">${rabobankPotjesPane()}
-      <section class="fin-card"><h3>Overige gezamenlijke potjes</h3>
-      <p class="muted">Bestaande financiële potjes en berekeningen blijven ongewijzigd. Deze staan los van de Rabobank-indeling hierboven.</p>
-      <div class="fin-list">${pots.map(pot => potRow(pot, false)).join('') || '<p class="muted">Nog geen eigen potjes.</p>'}</div>${potForm(editing, false)}</section>
-      <section class="fin-card fin-remainder-card"><h3>${esc(e.remainderName)}</h3><b>${eur(e.remainderCents)}</b>
-      <p class="muted">Dit bijzondere potje ontvangt automatisch het restbedrag na alle vaste gezamenlijke allocaties in ${esc(state.month)}. Het restbedrag wordt nooit stilzwijgend over andere potjes verdeeld.</p></section>
-      <section class="fin-card"><h3>Mijn persoonlijke potjes <span class="fin-pill ok">🔒 alleen voor jou zichtbaar</span></h3>
-      ${state.remote.status === 'ready' && state.personal.loaded ? `<div class="fin-list">${state.personal.pots.map(pot => potRow(pot, true)).join('') || '<p class="muted">Nog geen persoonlijke potjes.</p>'}</div>${potForm(personalEdit, true)}`
-        : '<p class="muted">Meld je aan en pas de databasemigratie toe om persoonlijke potjes privé te bewaren.</p>'}</section></div>`;
+    // Rabobank-potjes zijn het primaire overzicht. De bestaande planning blijft beschikbaar,
+    // maar wordt niet langer als een tweede, verwarrende potjeslijst gepresenteerd.
+    return `<div class="fin-grid fin-rabo-page">${rabobankPotjesPane()}
+      <details class="fin-card fin-rabo-legacy">
+        <summary>Bestaande budgetplanning en privépotjes behouden</summary>
+        <p class="muted">Dit zijn planningscategorieën in Samen Thuis, geen extra Rabobank-potjes. Ze blijven ongewijzigd beschikbaar voor bestaande berekeningen.</p>
+        <section class="fin-rabo-legacy-section"><h4>Gezamenlijke planningscategorieën</h4>
+          <div class="fin-list">${pots.map(pot => potRow(pot, false)).join('') || '<p class="muted">Nog geen eigen potjes.</p>'}</div>${potForm(editing, false)}</section>
+        <section class="fin-rabo-legacy-section"><h4>${esc(e.remainderName)}</h4><b>${eur(e.remainderCents)}</b>
+          <p class="muted">Automatisch restbedrag na vaste gezamenlijke allocaties in ${esc(state.month)}. Dit is geen Rabobank-saldo.</p></section>
+        <section class="fin-rabo-legacy-section"><h4>Mijn persoonlijke potjes <span class="fin-pill ok">🔒 alleen voor jou zichtbaar</span></h4>
+          ${state.remote.status === 'ready' && state.personal.loaded ? `<div class="fin-list">${state.personal.pots.map(pot => potRow(pot, true)).join('') || '<p class="muted">Nog geen persoonlijke potjes.</p>'}</div>${potForm(personalEdit, true)}`
+            : '<p class="muted">Meld je aan en pas de databasemigratie toe om privépotjes te bewaren.</p>'}
+        </section>
+      </details></div>`;
   }
   function vasteLastenPane() {
     const data = evaluation(), r = data.reservations;
