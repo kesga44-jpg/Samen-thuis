@@ -236,7 +236,7 @@
     if (add) { let can = false; try { can = !hubMode && !s && typeof formConfig === 'function' && !!formConfig(page); } catch (_) {} add.style.display = can ? '' : 'none'; }
 
     const crumbs = NC.crumbs(page, s);
-    const tabs = section.key === 'vandaag' ? moduleNav(page, section.pages, 'Vandaag') : (s ? pageButtons(page,s) : '');
+    const tabs = ['vandaag', 'planning'].includes(section.key) ? moduleNav(page, section.pages, section.label) : (s ? pageButtons(page,s) : '');
     const trailHtml = crumbs.length > 1 ? `<nav class="st-trail" aria-label="Kruimelpad">${crumbs.map((c, i) => i === crumbs.length - 1 ? `<strong aria-current="page">${esc(c.label)}</strong>` : `<a href="${hashFor(c.page, c.sub)}">${esc(c.label)}</a>`).join('<span aria-hidden="true">›</span>')}</nav>` : '';
     const searchBar = (page === 'today' || page === 'meer') ? `<button type="button" class="st-searchbar" data-st-search aria-label="Zoeken in Samen Thuis">${icon('search')}<span>Zoek in agenda, financiën, sport en meer…</span><kbd>Ctrl K</kbd></button>` : '';
     const bar = ensureBar();

@@ -6,7 +6,7 @@ const OLD = ['today','planning','tasks','groceries','stock','offers','budget19',
 
 test('maximaal vijf hoofdonderdelen in de onderbalk', () => {
   assert.ok(N.SECTIONS.length <= 5);
-  assert.deepEqual(N.SECTIONS.map(s => s.key), ['vandaag', 'financien', 'auto', 'doelen', 'meer']);
+  assert.deepEqual(N.SECTIONS.map(s => s.key), ['vandaag', 'financien', 'auto', 'planning', 'meer']);
 });
 
 test('elke bestaande pagina is in precies één sectie bereikbaar', () => {
@@ -86,4 +86,10 @@ test('Vandaag heeft drie rechtstreeks bereikbare pagina’s', () => {
     assert.equal(N.sectionOf(page).key,'vandaag');
     assert.deepEqual(N.parseRoute('#/'+page),{page,sub:null});
   }
+});
+
+
+test('Planning maakt agenda, taken en huishouden rechtstreeks bereikbaar; Doelen blijft onder Meer', () => {
+  for (const page of ['planning', 'tasks', 'chores']) assert.equal(N.sectionOf(page).key, 'planning');
+  assert.equal(N.sectionOf('challenges').key, 'meer');
 });

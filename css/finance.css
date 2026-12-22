@@ -103,3 +103,33 @@ body.st-shell .st-fin-month-group{align-content:start}
   body.st-shell .st-ledger-bar progress{grid-column:1/-1;grid-row:2}
 }
 @media(min-width:700px){body.st-shell .fin-row{grid-template-columns:minmax(0,1fr) auto auto}body.st-shell .fin-row .fin-actions{grid-column:auto}}
+
+
+/* Rabobank-potjes: uitsluitend een extra overzicht binnen de bestaande financiële pagina. */
+.fin-rabo-intro { margin-bottom: 0; }
+.fin-rabo-grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
+.fin-rabo-pot { gap: 14px; }
+.fin-rabo-pot > header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.fin-rabo-pot > header p { margin: 4px 0 0; }
+.fin-rabo-pot.is-negative { border-color: #b84f58; box-shadow: inset 4px 0 #b84f58; }
+.fin-rabo-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.fin-rabo-metrics > div { padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--line, #d8dce6) 25%, transparent); }
+.fin-rabo-metrics dt { color: var(--muted, #667); font-size: .8rem; }
+.fin-rabo-metrics dd { margin: 3px 0 0; font-weight: 750; font-variant-numeric: tabular-nums; }
+.fin-rabo-next { margin: 0; }
+.fin-rabo-bill-list { margin: 6px 0 0; padding-left: 18px; }
+.fin-rabo-bill-list li { margin: 3px 0; }
+.fin-rabo-bill-list small { color: var(--muted, #667); }
+.fin-rabo-edit summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 650; }
+.fin-rabo-edit form { margin-top: 10px; }
+.fin-rabo-unassigned h4 { margin: 0; }
+.fin-rabo-assign { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 10px; border: 1px solid var(--line, #d8dce6); border-radius: 12px; }
+.fin-rabo-assign small { color: var(--muted, #667); }
+.fin-rabo-assign select { min-height: 44px; font-size: 16px; padding: 0 10px; }
+@media (min-width: 700px) {
+  .fin-rabo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fin-rabo-assign { grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) auto; align-items: center; }
+  .fin-rabo-assign small { grid-column: 1; }
+  .fin-rabo-assign select { grid-column: 2; grid-row: 1 / span 2; }
+  .fin-rabo-assign button { grid-column: 3; grid-row: 1 / span 2; }
+}

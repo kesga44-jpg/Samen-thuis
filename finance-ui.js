@@ -3,7 +3,8 @@
   // Alle berekeningen komen uit finance-plan-core.js; deze module bevat alleen weergave en aanroepen naar Supabase.
   const F = globalThis.SamenThuisFinance;
   const L = globalThis.SamenThuisBudgetLedger;
-  if (!F || !L) return;
+  const R = globalThis.SamenThuisRabobankPots;
+  if (!F || !L || !R) return;
 
   const state = {
     month: new Date().toISOString().slice(0, 7), ctx: null, busy: false, notice: '',
@@ -324,13 +325,63 @@
       <button class="primary" type="submit">${pot ? 'Wijzigingen bewaren' : 'Potje toevoegen'}</button></form>`;
   }
 
+  function rabobankPotCard(pot) {
+    const balance = pot.balanceCents === null ? 'Saldo nog invullen' : eur(pot.balanceCents);
+    const coverage = pot.coverageCents === null ? '—' : eur(pot.coverageCents);
+    const coverageClass = pot.coverageCents !== null && pot.coverageCents < 0 ? 'is-negative' : '';
+    const contents = pot.bills.length
+      ? `<ul class="fin-rabo-bill-list">${pot.bills.map(bill => `<li>${esc(bill.name)} <small>${eur(bill.amountCents)} · ${esc(bill.frequency)}</small></li>`).join('')}</ul>`
+      : '<p class="muted">Nog geen terugkerende uitgaven aan dit potje gekoppeld.</p>';
+    const next = pot.nextDate ? `${esc(pot.nextDate)} · ${esc(pot.nextName)}` : 'Geen geplande betaling';
+    return `<article class="fin-card fin-rabo-pot ${coverageClass}">
+      <header><div><h4>${esc(pot.name)}</h4><p class="muted">${esc(pot.note || 'Doel en inhoud bepalen jullie zelf.')}</p></div><span class="fin-pill ${pot.assignedCount ? 'ok' : 'wait'}">${pot.assignedCount} gekoppeld</span></header>
+      <dl class="fin-rabo-metrics">
+        <div><dt>Huidig saldo</dt><dd>${balance}</dd></div>
+        <div><dt>Maandelijks reserveren</dt><dd>${eur(pot.monthlyCents)}</dd></div>
+        <div><dt>Jaarbehoefte</dt><dd>${eur(pot.annualCents)}</dd></div>
+        <div><dt>Na komende maand</dt><dd>${coverage}</dd></div>
+      </dl>
+      <p class="fin-rabo-next"><strong>Eerstvolgende betaling:</strong> ${next}</p>
+      <div><strong>Inhoud</strong>${contents}</div>
+      <details class="fin-rabo-edit"><summary>Saldo en doel/invulling wijzigen</summary>
+        <form class="fin-form" data-rabobank-pot-form>
+          <input type="hidden" name="potId" value="${esc(pot.id)}">
+          <label>Rabobank-saldo (€)<input name="balance" inputmode="decimal" placeholder="Bijv. 150,00" value="${pot.balanceCents === null ? '' : (pot.balanceCents / 100).toFixed(2)}"></label>
+          <label>Doel / inhoud (optioneel)<input name="note" maxlength="240" value="${esc(pot.note)}" placeholder="Bijv. alleen vaste abonnementen"></label>
+          <button type="submit" class="secondary">Potje bewaren</button>
+        </form>
+      </details>
+    </article>`;
+  }
+
+  function rabobankPotjesPane() {
+    const budget = state.ctx.budget(), ledger = state.ctx.ledger();
+    const pots = R.overview({
+      saved: budget.rabobankPots, bills: ledger.recurringBills, month: state.month, finance: F, ledger: L
+    });
+    const unassigned = (ledger.recurringBills || []).filter(bill => bill.active !== false && !R.isId(bill.rabobankPotId));
+    const assign = unassigned.length ? `<section class="fin-card fin-rabo-unassigned"><h4>Terugkerende uitgaven nog indelen</h4>
+      <p class="muted">Bestaande uitgaven zijn niet automatisch verplaatst. Kies zelf het Rabobank-potje; pas daarna telt de uitgave mee in dit overzicht.</p>
+      <div class="fin-list">${unassigned.map(bill => `<form class="fin-rabo-assign" data-rabobank-bill-form>
+        <strong>${esc(bill.name)}</strong><small>${eur(bill.amountCents)} · ${esc(bill.frequency)}</small>
+        <input type="hidden" name="billId" value="${esc(bill.id)}">
+        <label class="sr-only" for="rabo-${esc(bill.id)}">Rabobank-potje voor ${esc(bill.name)}</label>
+        <select id="rabo-${esc(bill.id)}" name="potId" required>${R.options('', 'Kies potje').map(option => `<option value="${esc(option.value)}"${option.selected ? ' selected' : ''}>${esc(option.label)}</option>`).join('')}</select>
+        <button type="submit" class="secondary">Koppelen</button>
+      </form>`).join('')}</div></section>` : '';
+    return `<section class="fin-card fin-rabo-intro"><h3>Rabobank-potjes</h3>
+      <p class="muted">Dit is een overzicht van jullie bestaande Rabobank-potjes. Saldi vul je zelf in; Samen Thuis maakt geen bankmutaties. Een bedragstijging bij een gekoppelde vaste last verandert direct de benodigde reservering en de dekking, niet het ingevoerde banksaldo.</p></section>
+      <div class="fin-rabo-grid">${pots.map(rabobankPotCard).join('')}</div>${assign}`;
+  }
+
   function potjesPane() {
     const budget = state.ctx.budget(), data = evaluation(), e = data.evaluation;
     const pots = F.ensureRemainderPot((budget.finPots || []).map(F.normalizePot)).filter(pot => pot.kind !== 'remainder');
     const editId = state.editPot, editing = pots.find(pot => pot.id === editId && !state.editPersonal);
     const personalEdit = state.personal.pots.find(pot => pot.id === editId && state.editPersonal);
-    return `<div class="fin-grid"><section class="fin-card"><h3>Gezamenlijke potjes</h3>
-      <p class="muted">Vaste eurobedragen per maand; ze blijven gelijk totdat jullie ze aanpassen. Spaardoelen en vaste lasten uit het bestaande budget tellen automatisch mee in de verdeling.</p>
+    return `<div class="fin-grid">${rabobankPotjesPane()}
+      <section class="fin-card"><h3>Overige gezamenlijke potjes</h3>
+      <p class="muted">Bestaande financiële potjes en berekeningen blijven ongewijzigd. Deze staan los van de Rabobank-indeling hierboven.</p>
       <div class="fin-list">${pots.map(pot => potRow(pot, false)).join('') || '<p class="muted">Nog geen eigen potjes.</p>'}</div>${potForm(editing, false)}</section>
       <section class="fin-card fin-remainder-card"><h3>${esc(e.remainderName)}</h3><b>${eur(e.remainderCents)}</b>
       <p class="muted">Dit bijzondere potje ontvangt automatisch het restbedrag na alle vaste gezamenlijke allocaties in ${esc(state.month)}. Het restbedrag wordt nooit stilzwijgend over andere potjes verdeeld.</p></section>
@@ -338,7 +389,6 @@
       ${state.remote.status === 'ready' && state.personal.loaded ? `<div class="fin-list">${state.personal.pots.map(pot => potRow(pot, true)).join('') || '<p class="muted">Nog geen persoonlijke potjes.</p>'}</div>${potForm(personalEdit, true)}`
         : '<p class="muted">Meld je aan en pas de databasemigratie toe om persoonlijke potjes privé te bewaren.</p>'}</section></div>`;
   }
-
   function vasteLastenPane() {
     const data = evaluation(), r = data.reservations;
     const rows = r.items.map(item => {
@@ -472,6 +522,23 @@
       try { F.shareBp(values.pct); } catch (error) { state.notice = error.message; repaint(); return; }
       ctx.budget().contributionPct = Number(String(values.pct).replace(',', '.'));
       ctx.save(); state.notice = 'Percentage opgeslagen. Alles is opnieuw berekend; er is niets automatisch verwerkt.'; repaint();
+    } else if (form.matches('[data-rabobank-pot-form]')) {
+      event.preventDefault();
+      const rawBalance = String(values.balance || '').trim();
+      const balanceCents = rawBalance ? toCents(rawBalance) : null;
+      if (balanceCents !== null && !Number.isFinite(balanceCents)) { state.notice = 'Vul een geldig Rabobank-saldo in.'; repaint(); return; }
+      try {
+        const budget = ctx.budget();
+        budget.rabobankPots = R.saveRecord(budget.rabobankPots, { id: values.potId, balanceCents, note: values.note });
+        ctx.save(); state.notice = 'Rabobank-potje bijgewerkt.'; repaint();
+      } catch (error) { state.notice = error.message || 'Het Rabobank-potje kon niet worden bijgewerkt.'; repaint(); }
+    } else if (form.matches('[data-rabobank-bill-form]')) {
+      event.preventDefault();
+      if (!R.isId(values.potId)) { state.notice = 'Kies een Rabobank-potje.'; repaint(); return; }
+      const bill = ctx.ledger().recurringBills.find(item => item.id === values.billId);
+      if (!bill) { state.notice = 'Deze terugkerende uitgave bestaat niet meer.'; repaint(); return; }
+      bill.rabobankPotId = values.potId;
+      ctx.save(); state.notice = 'Terugkerende uitgave gekoppeld aan Rabobank-potje.'; repaint();
     } else if (form.matches('[data-fin-pot-form]')) {
       event.preventDefault();
       const personal = Boolean(form.dataset.personal), cents = toCents(values.amount);
