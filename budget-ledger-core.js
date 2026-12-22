@@ -267,12 +267,16 @@
         reserveSchedule = { startMonth, months, amountCents: positiveCents(input.reserveAmount) };
       }
       const scope = input.scope === 'personal' ? 'personal' : 'joint';
+      // Het Rabobank-potje is een aparte, optionele label-laag: bestaande boekingen blijven geldig
+      // totdat iemand ze zelf indeelt. Nieuwe invoer wordt in de interface verplicht gekoppeld.
+      const rabobankPotId = cleanLabel(input.rabobankPotId, 80);
       const bill = {
         id: billId, name, amountCents, potId, frequency, expectedDate, startDate, endDate,
         variable: Boolean(input.variable), active: input.active !== false,
         note: cleanLabel(input.note, 240), scope, payer: cleanLabel(input.payer, 80),
         reserveMethod, ...(intervalMonths ? { intervalMonths } : {}),
         ...(reserveSchedule ? { reserveSchedule } : {}),
+        ...(rabobankPotId ? { rabobankPotId } : {}),
         ...(input.replacesFixedId ? { replacesFixedId: cleanLabel(input.replacesFixedId, 120) } : {})
       };
       target.recurringBills.push(bill);
