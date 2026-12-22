@@ -115,6 +115,7 @@ const initialData = {
     { id: 'c2', title: 'Bed verschonen', person: 'Kees', due: addDays(todayISO(), 2), repeat: 'Wekelijks', secondWeekday: '', notes: '', completedDates: [] },
     { id: 'c3', title: 'Badkamer schoonmaken', person: 'Daphne', due: addDays(todayISO(), 1), repeat: 'Wekelijks', secondWeekday: '', notes: '', completedDates: [] }
   ],
+  tasks: [],
   stock: [
     { id: 's1', title: 'Toiletpapier', category: 'Badkamer', amount: 5, min: 3, unit: 'rollen' },
     { id: 's2', title: 'Pasta', category: 'Voorraadkast', amount: 2, min: 2, unit: 'pakken' },
@@ -202,7 +203,7 @@ function migrateData(raw) {
   // Bekende structuren worden hieronder nog genormaliseerd, onbekende structuren
   // worden één-op-één meegenomen zodat een update ze niet stilzwijgend verwijdert.
   SamenThuisCore.preserveUnknownFields(raw, migrated, clone);
-  ['planning', 'meals', 'groceries', 'chores', 'stock', 'ideas', 'home', 'trips', 'freezer'].forEach(key => {
+  ['planning', 'meals', 'tasks', 'groceries', 'chores', 'stock', 'ideas', 'home', 'trips', 'freezer'].forEach(key => {
     if (Array.isArray(raw[key])) migrated[key] = raw[key];
   });
   migrateLegacyFreezerStock(migrated);
@@ -643,6 +644,13 @@ function formConfig(view) {
     },
     meals: { title: 'Gerecht toevoegen', fields: [['title', 'Gerecht', 'text'], ['date', 'Datum', 'date'], ['type', 'Moment', 'select', ['Ontbijt', 'Lunch', 'Avondeten', 'Snack']]] },
     groceries: { title: 'Boodschap toevoegen', fields: [['title', 'Product', 'text'], ['category', 'Categorie', 'select', GROCERY_CATEGORIES]] },
+    tasks: {
+      title: 'Taak toevoegen',
+      fields: [
+        ['title', 'Taak', 'text'], ['person', 'Voor wie?', 'select', ['Samen', 'Kees', 'Daphne']], ['due', 'Deadline (optioneel)', 'date'],
+        ['priority', 'Prioriteit', 'select', [['', 'Geen'], ['low', 'Laag'], ['medium', 'Gemiddeld'], ['high', 'Hoog']]], ['note', 'Notitie (optioneel)', 'textarea']
+      ]
+    },
     chores: {
       title: 'Huishoudtaak toevoegen',
       fields: [
@@ -725,7 +733,7 @@ function navigate(view) {
 
 function render() {
   const renders = {
-    today: renderToday, planning: renderPlanning, meals: renderMeals, groceries: renderGroceries,
+    today: renderToday, planning: renderPlanning, tasks: renderTasks, meals: renderMeals, groceries: renderGroceries,
     chores: renderChores, stock: renderStock, ideas: renderIdeas, home: renderHome,
     trips: renderTrips, settings: renderSettings
   };
@@ -927,6 +935,17 @@ function renderPlanning() {
       return `<section id="st-agenda-${day}" class="day ${day === todayISO() ? 'today' : ''}"><div class="st-agenda-day-heading"><div><div class="day-name">${fmtDate(day, { weekday: 'long' })}</div><div class="day-date">${parseDate(day).getDate()}</div></div><span class="st-agenda-day-meta">${day===todayISO()?'Vandaag · ':''}${events.length} ${events.length===1?'afspraak':'afspraken'}</span></div><div class="st-agenda-events">${events.map(calendarEvent).join('') || '<p class="day-empty">Geen afspraken</p>'}</div></section>`;
     }).join('')}</div>
     <details class="card import-card st-planning-import"><summary>Agenda-items importeren</summary><div><p class="eyebrow">Apple Agenda via Opdrachten</p><h2>Agenda-items invoeren</h2><p>Vier velden zijn genoeg: agenda, datum, tijd en titel. De app onthoudt wie bij iedere agenda hoort. Nieuwe agenda’s worden toegevoegd; uitgesloten agenda’s worden overgeslagen.</p></div><textarea id="calendarImportText" placeholder="Vitestro | 2026-09-04 | 09:00 | Overleg"></textarea><div class="button-row"><button class="primary" data-import-calendar>Importeren</button><button class="secondary" data-pick-file="calendarImportFile">Bestand kiezen</button><button class="secondary" data-view="settings">Agenda’s beheren</button></div></details>`;
+}
+
+function renderTasks() {
+  const tasks=(data.tasks||[]).slice().sort((a,b=>{
+    const aDone=Boolean(a.done),bDone=Boolean(b.done);
+    if(aDone!==bDone)return Number(aDone)-Number(bDone);
+    return (a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||String(a.title||'').localeCompare(String(b.title||''),'nl');
+  }));
+  const open=tasks.filter(task=>!task.done), overdue=open.filter(task=>task.due&&task.due<todayISO()).length;
+  const priority={high:'Hoog',medium:'Gemiddeld',low:'Laag'};
+  return planningModuleNav('tasks')+`<section class="card task-summary"><div class="card-head"><div><p class="eyebrow">PERSOONLIJKE & GEDEELDE TAKEN</p><h2>${open.length} openstaande ${open.length===1?'taak':'taken'}</h2><p>${overdue?`${overdue} over tijd · `:''}Taken uit een herstelimport kun je hier direct afvinken of verwijderen.</p></div><button class="primary" data-open-add>Taak toevoegen</button></div></section><section class="card"><div class="list">${tasks.map(task=>`<div class="list-item ${task.done?'is-done':''}"><button class="check ${task.done?'done':''}" data-toggle="tasks:${esc(task.id)}" aria-label="${task.done?'Opnieuw openen':'Afronden'}">${task.done?'✓':''}</button><div class="item-main"><strong class="${task.done?'done-text':''}">${esc(task.title)}</strong><small>${esc(householdPersonName(task.person||'Samen'))}${task.due?` · ${esc(fmtDate(task.due))}`:''}${task.priority?` · ${priority[task.priority]||esc(task.priority)}`:''}${task.note?` · ${esc(task.note)}`:''}</small></div><button class="delete" data-delete="tasks:${esc(task.id)}" aria-label="${esc(task.title)} verwijderen">×</button></div>`).join('')||empty('Nog geen taken. Importeer een lijst of voeg een taak toe.')}</div></section><details class="card import-card"><summary>Taken herstellen of importeren</summary><p>Ga naar Importeren en kies Taken. Je kunt een CSV, Excelbestand of geplakte lijst eerst controleren voordat iets wordt toegevoegd.</p><button class="secondary" data-view="imports">Open Importeren</button></details>`;
 }
 
 function calendarEvent(item) {
@@ -1197,7 +1216,7 @@ function openAdd(preselectedTripFolderId = '', preselectedTripSectionId = '') {
       ? `<select id="f-${name}" name="${name}">${choices.map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join('')}</select>`
       : type === 'textarea'
         ? `<textarea id="f-${name}" name="${name}"></textarea>`
-        : `<input id="f-${name}" name="${name}" type="${type}" ${name === 'title' || name === 'due' || (name === 'date' && current !== 'trips') ? 'required' : ''} ${name === 'due' || (name === 'date' && current !== 'trips') ? `value="${todayISO()}"` : ''}>`;
+        : `<input id="f-${name}" name="${name}" type="${type}" ${name === 'title' || (name === 'due' && current === 'chores') || (name === 'date' && current !== 'trips') ? 'required' : ''} ${(name === 'due' && current === 'chores') || (name === 'date' && current !== 'trips') ? `value="${todayISO()}"` : ''}>`;
     return `<div class="field ${conditionalClass || ''}"><label for="f-${name}">${label}</label>${control}</div>`;
   }).join('');
   document.querySelector('#itemDialog').showModal();
@@ -2923,6 +2942,7 @@ console.info('Samen Thuis update 12.0 geladen');
 
   const IMPORT_TARGETS = {
     planning: 'Agenda',
+    tasks: 'Taken',
     meals: 'Weekmenu',
     groceries: 'Boodschappen',
     chores: 'Huishouden',
@@ -3120,6 +3140,13 @@ console.info('Samen Thuis update 12.0 geladen');
       }));
     }
 
+    if (target === 'tasks') {
+      return lines.slice(0,250).map(line => {
+        const date=dateInLineV12(line), title=(date?stripDateV12(line):line).replace(/^[-•☐□✓✔\s]+/,'').trim();
+        return wrap({id:id(),title,person:'Samen',due:date||'',priority:'',done:/^(?:✓|✔|\[x\])/i.test(line.trim()),note:''});
+      }).filter(entry=>entry.item.title);
+    }
+
     if (target === 'meals') {
       const dayMap = new Map(WEEKDAY_NAMES.map((name,index)=>[name.toLowerCase(), index]));
       const start = startOfWeek(todayISO());
@@ -3190,21 +3217,44 @@ console.info('Samen Thuis update 12.0 geladen');
     openGenericEditorV12(importState.target, entry.item, false, () => render());
   }
 
+  // Herstelimporten mogen nooit bestaande taken, routines of reisonderdelen overschrijven.
+  // Een gelijke kern (titel + relevante datum/soort) wordt daarom veilig overgeslagen.
+  function recoveryDedupKeyV12(type, item = {}) {
+    const norm = value => String(value || '').trim().toLocaleLowerCase('nl-NL');
+    const title = norm(item.title);
+    if (!title) return '';
+    if (type === 'tasks') return `${title}|${norm(item.due)}`;
+    if (type === 'chores') return `${title}|${norm(item.due)}|${norm(item.repeat)}`;
+    if (type === 'trips') return `${title}|${norm(item.date)}|${norm(item.type)}`;
+    return '';
+  }
+
   function commitPreviewV12() {
     const selected = importState.preview.filter(x => x.selected).map(x => x.item);
     if (!selected.length) return toast('Selecteer minimaal één item');
-    data[importState.target].push(...selected);
+    const existing = new Set((data[importState.target] || [])
+      .map(item => recoveryDedupKeyV12(importState.target, item)).filter(Boolean));
+    const accepted = selected.filter(item => {
+      const key = recoveryDedupKeyV12(importState.target, item);
+      if (key && existing.has(key)) return false;
+      if (key) existing.add(key);
+      return true;
+    });
+    const skipped = selected.length - accepted.length;
+    if (!accepted.length) return toast('Geen items toegevoegd: alles stond al in deze lijst');
+    data[importState.target].push(...accepted);
     save();
     importState.preview = [];
     importState.text = '';
     importState.filename = '';
     render();
-    toast(`${selected.length} items toegevoegd aan ${IMPORT_TARGETS[importState.target]}`);
+    toast(`${accepted.length} items toegevoegd aan ${IMPORT_TARGETS[importState.target]}${skipped ? ` · ${skipped} al aanwezig overgeslagen` : ''}`);
   }
 
   function editableSpecV12(type, item) {
     const base = {
       planning: [['title','Titel','text'],['date','Datum','date'],['time','Tijd','time'],['endTime','Eindtijd','time'],['person','Voor wie','select',['Samen','Kees','Daphne']]],
+      tasks: [['title','Taak','text'],['person','Voor wie','select',['Samen','Kees','Daphne']],['due','Deadline','date'],['priority','Prioriteit','select',['','low','medium','high']],['done','Afgerond','checkbox'],['note','Notitie','textarea']],
       meals: [['title','Gerecht','text'],['date','Datum','date'],['type','Moment','select',['Ontbijt','Lunch','Avondeten','Snack']]],
       groceries: [['title','Product','text'],['category','Categorie','select',GROCERY_CATEGORIES],['done','Gekocht','checkbox']],
       chores: [['title','Taak','text'],['person','Voor wie','select',['Samen','Kees','Daphne']],['due','Eerste keer','date'],['repeat','Herhaling','select',['Eenmalig','Dagelijks','Wekelijks','2× per week','Elke 2 weken','Maandelijks']],['notes','Notitie','textarea']],
@@ -6470,6 +6520,7 @@ const IMPORT243={
  universal:{label:'Universeel: bestanden of eigen tekst',formats:'PDF · Word · TXT · RTF · CSV · Excel · JSON · afbeelding (OCR) · eigen tekst',example:'',help:'Meerdere bestanden of eigen tekst, met controlevoorbeeld voordat er iets wordt opgeslagen.'},
  backup:{label:'Volledige Samen Thuis back-up',formats:'JSON',example:'samen-thuis-backup-2026-09-24.json',help:'Voegt een Samen Thuis JSON-back-up samen met je huidige gegevens. Bestaande gegevens worden niet verwijderd.'},
  planning:{label:'Agenda',formats:'Excel · CSV · TXT · JSON',example:'title,date,time,endTime,person,calendarId\nTandarts,2026-10-02,09:30,10:00,Kees,persoonlijk',help:'Velden: title, date (YYYY-MM-DD), time, endTime, person, calendarId.'},
+ tasks:{label:'Taken',formats:'Excel · CSV · TXT · JSON',example:'title,due,person,priority,note\nBelastingaangifte,2027-03-01,Kees,high,Aangifte voorbereiden',help:'Velden: title, due (YYYY-MM-DD, optioneel), person, priority (low/medium/high), done, note. Bestaande open taken met dezelfde titel en deadline worden overgeslagen.'},
  meals:{label:'Weekmenu',formats:'Excel · CSV · TXT · JSON',example:'title,date,type\nCurry,2026-09-25,Avondeten',help:'Velden: title, date (YYYY-MM-DD), type.'},
  groceries:{label:'Boodschappen',formats:'Excel · CSV · TXT · JSON',example:'title,category,done\nSpinazie,Groente,false',help:'Velden: title, category, done.'},
  chores:{label:'Huishouden',formats:'Excel · CSV · TXT · JSON',example:'title,category,repeat,person,due\nBadkamer schoonmaken,Badkamer,Wekelijks,Samen,2026-09-26',help:'Velden: title, category, repeat, person, due.'},
@@ -6530,6 +6581,7 @@ function num243(v){return Number(String(v??0).replace(',','.'))||0}
 function normalize243(target,r){
  const idv=typeof id==='function'?id():`i243-${Date.now()}-${Math.random().toString(36).slice(2)}`;
  if(target==='planning')return {id:idv,title:r.title||r.titel||'',date:r.date||r.datum||'',time:r.time||r.tijd||'',endTime:r.endTime||r.eindtijd||'',person:r.person||r.persoon||'Samen',calendarId:r.calendarId||r.agenda||'persoonlijk'};
+ if(target==='tasks')return {id:idv,title:r.title||r.titel||r.taak||'',due:r.due||r.deadline||r.datum||'',person:r.person||r.persoon||r.toegewezenAan||'Samen',priority:r.priority||r.prioriteit||'',done:bool243(r.done||r.afgerond),note:r.note||r.notitie||''};
  if(target==='meals')return {id:idv,title:r.title||r.gerecht||'',date:r.date||r.datum||'',type:r.type||r.maaltijdmoment||'Avondeten'};
  if(target==='groceries')return {id:idv,title:r.title||r.product||'',category:r.category||r.categorie||'Overig',done:bool243(r.done||r.afgevinkt)};
  if(target==='chores')return {id:idv,title:r.title||r.taak||'',category:r.category||r.categorie||'',repeat:r.repeat||r.frequentie||'Wekelijks',person:r.person||r.persoon||r.toegewezenAan||'Samen',due:r.due||r.datum||r.startdatum||todayISO(),completedDates:[]};
@@ -6539,7 +6591,7 @@ function normalize243(target,r){
  if(target==='home')return {id:idv,title:r.title||r.titel||'',category:r.category||r.categorie||'Onderhoud',note:r.note||r.notitie||''};
  return r;
 }
-function arrayKey243(target){return {planning:'planning',meals:'meals',groceries:'groceries',chores:'chores',stock:'stock',trips:'trips',ideas:'ideas',home:'home'}[target]}
+function arrayKey243(target){return {planning:'planning',tasks:'tasks',meals:'meals',groceries:'groceries',chores:'chores',stock:'stock',trips:'trips',ideas:'ideas',home:'home'}[target]}
 async function rowsFromExcel243(file){
  if(!window.XLSX)throw new Error('Excel-module kon niet worden geladen. Controleer je internetverbinding en probeer opnieuw.');
  const buf=await file.arrayBuffer(),wb=XLSX.read(buf,{type:'array',cellDates:false}),ws=wb.Sheets[wb.SheetNames[0]];
