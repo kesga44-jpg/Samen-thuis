@@ -61,7 +61,7 @@
         { key: 'dashboard', icon: 'chart', label: 'Financieel dashboard', desc: 'Begroting: geplande inkomsten, lasten en resterend bedrag', parts: [['.budget-title23'], ['.kpis23'], ['.budget-sheet23', 'INKOMEN|MAANDELIJKSE GELDVERDELING']], catchAll: true },
         { key: 'transacties', icon: 'receipt', label: 'Transacties', desc: 'Werkelijke inkomsten, uitgaven en verschuivingen registreren', parts: [['.fin-pane[data-fin-pane="transacties"]'], ['.ledger25 > .card-head'], ['.ledger25 > .muted'], ['.ledger-section25', 'Registreren']] },
         { key: 'budgetten', icon: 'pie', label: 'Rabobank-potjes', desc: 'Saldi, reserveringen en inhoud van jullie Rabobank-potjes', parts: [['.fin-pane[data-fin-pane="potjes"]']] },
-        { key: 'vaste-lasten', icon: 'repeat', label: 'Vaste lasten', desc: 'Vaste lasten en maandplanning', parts: [['.fin-pane[data-fin-pane="vastelasten"]] ] },
+        { key: 'vaste-lasten', icon: 'repeat', label: 'Vaste lasten', desc: 'Vaste lasten en maandplanning', parts: [['.fin-pane[data-fin-pane="vastelasten"]']] },
         { key: 'spaardoelen', icon: 'piggy', label: 'Spaardoelen', desc: 'Doelen, prognose en slim sparen', parts: [['.budget-sheet23', 'SPAARDOELEN|SLIM SPAREN|SPAARGELD PER DOEL']] },
         { key: 'beleggen', icon: 'chart', label: 'Beleggen en vermogen', desc: 'Gepland, gereserveerd en daadwerkelijk ingelegd', parts: [['.fin-pane[data-fin-pane="beleggen"]']] },
         { key: 'overzichten', icon: 'list', label: 'Financiële overzichten', desc: 'Geboekte bedragen en maandresultaten bekijken', parts: [['.ledger-kpis25'], ['.ledger-plan25'], ['.ledger-section25', '^(Inkomsten|Uitgaven|Verschuivingen) van'], ['.ledger25 > .small-note']] }
