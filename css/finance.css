@@ -133,3 +133,64 @@ body.st-shell .st-fin-month-group{align-content:start}
   .fin-rabo-assign select { grid-column: 2; grid-row: 1 / span 2; }
   .fin-rabo-assign button { grid-column: 3; grid-row: 1 / span 2; }
 }
+
+/* Finance UI: one colour contract for every theme.
+   Finance cards must never inherit a light surface with light text. */
+body.st-shell.st-glass20 :is(.fin-pane .fin-card, .budget23 .budget-sheet23, .budget23 .kpis23 article, .budget23 .light-surface23) {
+  background:var(--card) !important;
+  color:var(--ink) !important;
+  border-color:var(--line) !important;
+  box-shadow:0 10px 24px rgba(0,0,0,.12) !important;
+}
+body.st-shell.st-glass20 :is(.fin-pane .fin-card, .budget23 .budget-sheet23, .budget23 .kpis23 article, .budget23 .light-surface23)
+  :is(h1,h2,h3,h4,strong,b,dt,dd,summary,label) {
+  color:var(--ink) !important;
+  -webkit-text-fill-color:var(--ink) !important;
+}
+body.st-shell.st-glass20 :is(.fin-pane .fin-card, .budget23 .budget-sheet23, .budget23 .kpis23 article, .budget23 .light-surface23)
+  :is(p,small,.muted,span) {
+  color:var(--muted) !important;
+  -webkit-text-fill-color:var(--muted) !important;
+}
+body.st-shell.st-glass20 :is(.fin-pane, .budget23) :is(input,select,textarea,button.secondary,button:not(.primary):not(.danger23)) {
+  background:color-mix(in srgb,var(--card) 90%,var(--ink) 10%) !important;
+  color:var(--ink) !important;
+  -webkit-text-fill-color:var(--ink) !important;
+  border-color:var(--line) !important;
+}
+body.st-shell.st-glass20 .fin-shortfall,
+body.st-shell.st-glass20 .fin-status-red {
+  background:#fce8ea !important;
+  border-color:#b84f58 !important;
+  color:#7a1d26 !important;
+}
+body.st-shell.st-glass20 :is(.fin-shortfall,.fin-status-red) :is(strong,p,li,span,b) {
+  color:#7a1d26 !important;
+  -webkit-text-fill-color:#7a1d26 !important;
+}
+
+/* Rabobank-potjes are the compact primary page; legacy planning is still available on demand. */
+.fin-rabo-page { gap:14px; }
+.fin-rabo-intro { margin:0; }
+.fin-rabo-intro h3 { margin:0 0 6px; }
+.fin-rabo-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:12px; }
+.fin-rabo-pot { padding:16px; }
+.fin-rabo-pot header { margin-bottom:12px; }
+.fin-rabo-pot h4 { margin:0; font-size:1.04rem; }
+.fin-rabo-pot .fin-rabo-metrics { grid-template-columns:1fr 1fr; gap:10px 14px; margin:0 0 12px; }
+.fin-rabo-pot .fin-rabo-metrics div { min-width:0; }
+.fin-rabo-pot .fin-rabo-metrics dt { font-size:.72rem; color:var(--muted); }
+.fin-rabo-pot .fin-rabo-metrics dd { margin:3px 0 0; font-size:1rem; font-weight:750; font-variant-numeric:tabular-nums; }
+.fin-rabo-next { border-top:1px solid var(--line); margin:0; padding-top:10px; font-size:.86rem; }
+.fin-rabo-bill-list { margin:7px 0 0; padding-left:18px; display:grid; gap:4px; font-size:.86rem; }
+.fin-rabo-edit { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
+.fin-rabo-edit summary,.fin-rabo-legacy summary { cursor:pointer; font-weight:700; min-height:40px; display:flex; align-items:center; }
+.fin-rabo-legacy { margin:0; padding:0 16px 16px; }
+.fin-rabo-legacy summary { padding:14px 0; }
+.fin-rabo-legacy-section { border-top:1px solid var(--line); padding-top:14px; margin-top:14px; }
+.fin-rabo-legacy-section h4 { margin:0 0 8px; }
+@media (max-width:520px) {
+  .fin-rabo-pot { padding:14px; }
+  .fin-rabo-pot .fin-rabo-metrics { gap:10px; }
+  .fin-rabo-assign { grid-template-columns:1fr; }
+}
