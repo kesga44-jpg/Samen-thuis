@@ -2181,6 +2181,20 @@ document.addEventListener('click', event => {
     if (!item || !/^\d{4}-\d{2}-\d{2}$/.test(item.date || '') || !Number.isFinite(Date.parse(item.date)) || new Date(item.date).toISOString().slice(0,10)!==item.date) { toast('Voeg eerst een geldige datum toe'); return; }
     saveLinkedAgenda({sourceField:'tripItemId',sourceId:item.id,title:item.title,date:item.date}); return;
   }
+  const homeLink = event.target.closest('[data-attention-home-link]');
+  if (homeLink) {
+    const item = data.home.find(h=>h.id===homeLink.dataset.attentionHomeLink);
+    if (!item || linkedHomeChore(item)) return;
+    const candidates = data.chores.filter(c=>!c.homeItemId);
+    if (!candidates.length) { toast('Geen ongekoppelde taken beschikbaar'); return; }
+    const raw = prompt('Kies bestaande taak voor '+item.title+':\n'+candidates.map((c,i)=>(i+1)+'. '+c.title+' · '+(c.due||'geen datum')).join('\n'));
+    if (raw===null) return;
+    const chosen = candidates[Number(raw)-1];
+    if (!chosen || chosen.homeItemId || linkedHomeChore(item)) { toast('Geen geldige taak gekozen'); return; }
+    if (!confirm('Koppel '+chosen.title+' aan '+item.title+'?')) return;
+    chosen.homeItemId=item.id;
+    save(); render(); toast('Bestaande taak gekoppeld'); return;
+  }
   const homeChore = event.target.closest('[data-home-chore]');
   if (homeChore) {
     const item = data.home.find(h => h.id === homeChore.dataset.homeChore);
@@ -6747,7 +6761,7 @@ document.addEventListener('click', event => {
       ['Voorraad', low.map(s => [s.title, s.amount+' '+(s.unit||'')+' · minimum '+s.min, '<button class="secondary" data-stock-shop="'+esc(s.id)+'">Op boodschappenlijst</button>'])],
       ['Auto', fuel.map(f => [(data.cars||[]).find(c=>c.id===f.carId)?.name || 'Tankbeurt', fmtDate(f.date)+' · '+f.liters+' L · € '+Number(f.total).toFixed(2), '<button class="secondary" data-view="auto24">Boeking controleren</button>'])],
       ['Reizen', trips.map(f => [f.name, fmtDate(f.startDate), '<button class="secondary" data-trip-savings="'+esc(f.id)+'">Spaardoel koppelen</button>'])],
-      ['Woning', home.map(h => [h.title, fmtDate(h.due), '<button class="secondary" data-home-chore="'+esc(h.id)+'">Taak aanmaken</button>'])]
+      ['Woning', home.map(h => [h.title, fmtDate(h.due), '<button class="secondary" data-home-chore="'+esc(h.id)+'">Taak aanmaken</button><button class="secondary" data-attention-home-link="'+esc(h.id)+'">Bestaande taak koppelen</button>'])]
     ].filter(g=>g[1].length);
     const count = groups.reduce((sum,g)=>sum+g[1].length,0);
     return `<section class="card st-attention" data-widget18="integration"><p class="eyebrow">Samenhang</p>
