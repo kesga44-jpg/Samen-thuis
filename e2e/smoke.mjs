@@ -110,12 +110,10 @@ for (const width of [375, 768, 1280]) {
   check(`${width}px: tekst en knop hebben eigen ruimte`, await rows.evaluateAll(items =>
     items.length > 0 && items.every(item => {
       const text = item.querySelector('p').getBoundingClientRect();
-      const action = item.querySelector('a').getBoundingClientRect();
+      const action = item.querySelector('button').getBoundingClientRect();
       return text.width >= 160 && action.height >= 44 && (action.top >= text.bottom || action.left >= text.right);
     })));
-  await rows.locator('a[href="#/stock"]').click();
-  check(`${width}px: voorraad openen`, page.url().endsWith('#/stock'));
-  await page.goBack();
+  check(`${width}px: directe voorraadactie`, await rows.locator('button[data-stock-shop="qa-stock"]').isVisible());
   await todayNav.locator('[data-view="today"]').click();
   await page.locator('.dash18').waitFor();
   if (shots) await page.screenshot({ path: path.join(shots, `vandaag-${width}.png`), fullPage: false });
