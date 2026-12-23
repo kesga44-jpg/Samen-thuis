@@ -9613,7 +9613,11 @@ document.addEventListener('change',async event=>{
     if(identity!==ACTIVE_IDENTITY||identitySwitching||!output.isConnected)return;
     SamenThuisCore.restoreBackupText({getItem:()=>null,setItem(){},removeItem(){}},recoveryOptions(),text);
     const allowed=IDENTITY_STORE.backupAllowed(text,ACTIVE_IDENTITY);
-    output.textContent=allowed.ok?'Bestandsstructuur en herkomstcontrole geslaagd. Er is niets hersteld. Volledigheid en cloudstatus zijn niet gecontroleerd.':'Bestand hoort niet bij dit profiel of kan hier niet veilig worden hersteld.';
+    if(!allowed.ok){output.textContent='Bestand hoort niet bij dit profiel of kan hier niet veilig worden hersteld.';return;}
+    const incoming=JSON.parse(text);
+    const modules={planning:'Agenda',groceries:'Boodschappen',chores:'Huishouden',stock:'Voorraad',trips:'Reizen',cars:'Voertuigen',fuelEntries:'Tankbeurten'};
+    const preview=Object.entries(modules).map(([key,label])=>label+': huidig '+(Array.isArray(data[key])?data[key].length:'onbekend')+', back-up '+(Array.isArray(incoming[key])?incoming[key].length:'niet aanwezig'));
+    output.textContent='Structuur en herkomstcontrole geslaagd. Er is niets hersteld. '+preview.join(' · ')+'. Aantallen zijn indicatief; volledigheid en cloudstatus zijn niet gecontroleerd.';
   }catch{if(output.isConnected)output.textContent='Bestand ongeldig, niet leesbaar of groter dan 20 MB.';}
   finally{input.value='';}
 });
