@@ -54,12 +54,19 @@
    record(code){store.record(code);},
    report(){return report();},
    clear(){store.clear();},
-   html(){const r=store.report();return `<section class="card settings-card" id="st-diagnostics"><p class="eyebrow">Systeem & beheer</p><h2>Diagnostiek</h2><p>Netwerk: ${navigator.onLine===false?'Offline':'Verbinding beschikbaar; serverstatus niet gecontroleerd'}</p><p>${r.events.length} meldingen ${scope?'voor dit account op dit apparaat':'in deze browsersessie'}.</p><p>${r.storageAvailable?'Lokale opslag beschikbaar':'Opslag niet beschikbaar; meldingen alleen in geheugen'}</p><p>Laatste bevestigde synchronisatie in deze sessie: ${lastSuccess?new Date(lastSuccess).toLocaleString('nl-NL'):'Nog niet vastgesteld'}</p>${accountHtml()}${updateHtml()}${integrationHtml()}${recoveryHtml()}${history(r)}${sectionHtml()}<div class="button-row"><button type="button" class="secondary" data-diag-retry>Synchronisatie opnieuw proberen</button><button type="button" class="secondary" data-diag-download>Rapport downloaden</button><button type="button" class="secondary" data-diag-copy>Rapport kopiëren</button><button type="button" class="secondary" data-diag-clear>Geschiedenis wissen</button></div><p role="status" data-diag-status></p><details><summary>Vergelijk met een ander apparaat</summary><p>Importeer een diagnoserapport van je huisgenoot. Alleen lokale aantallen worden vergeleken; gelijke aantallen bewijzen geen gelijke inhoud.</p><label>Diagnoserapport <input type="file" accept=".json,application/json" data-diag-compare></label><p role="status" data-diag-comparison></p></details></section>`;}
+   html(){const r=store.report();return `<section class="card settings-card" id="st-diagnostics"><p class="eyebrow">Systeem & beheer</p><h2>Diagnostiek</h2><p>Netwerk: ${navigator.onLine===false?'Offline':'Verbinding beschikbaar; serverstatus niet gecontroleerd'}</p><p>${r.events.length} meldingen ${scope?'voor dit account op dit apparaat':'in deze browsersessie'}.</p><p>${r.storageAvailable?'Lokale opslag beschikbaar':'Opslag niet beschikbaar; meldingen alleen in geheugen'}</p><p>Laatste bevestigde synchronisatie in deze sessie: ${lastSuccess?new Date(lastSuccess).toLocaleString('nl-NL'):'Nog niet vastgesteld'}</p>${accountHtml()}${updateHtml()}${integrationHtml()}${recoveryHtml()}${history(r)}${sectionHtml()}<div class="button-row"><button type="button" class="secondary" data-diag-retry>Synchronisatie opnieuw proberen</button><button type="button" class="secondary" data-diag-session>Aanmeldsessie controleren</button><button type="button" class="secondary" data-diag-download>Rapport downloaden</button><button type="button" class="secondary" data-diag-copy>Rapport kopiëren</button><button type="button" class="secondary" data-diag-clear>Geschiedenis wissen</button></div><p role="status" data-diag-status></p><details><summary>Vergelijk met een ander apparaat</summary><p>Importeer een diagnoserapport van je huisgenoot. Alleen lokale aantallen worden vergeleken; gelijke aantallen bewijzen geen gelijke inhoud.</p><label>Diagnoserapport <input type="file" accept=".json,application/json" data-diag-compare></label><p role="status" data-diag-comparison></p></details></section>`;}
  };
  document.addEventListener('click',async e=>{
- const button=e.target.closest?.('[data-diag-copy],[data-diag-clear],[data-diag-download],[data-diag-retry]');
+ const button=e.target.closest?.('[data-diag-copy],[data-diag-clear],[data-diag-download],[data-diag-retry],[data-diag-session]');
  if(!button)return;
  const status=document.querySelector('[data-diag-status]');
+ if(button.hasAttribute('data-diag-session')){
+ const account=scope;button.disabled=true;
+ try{const result=await window.SamenThuisAccountSync?.diagnosticSessionCheck();if(account===scope&&status?.isConnected)status.textContent=result==='available'?'Aanmeldsessie beschikbaar. Servertoegang nog niet bevestigd.':'Aanmeldsessie niet bevestigd. Controleer verbinding en account.';}
+ catch{if(account===scope&&status?.isConnected)status.textContent='Aanmeldcontrole mislukt.';}
+ finally{button.disabled=false;}
+ return;
+ }
  if(button.hasAttribute('data-diag-retry')){
  const sync=window.SamenThuisAccountSync;
  if(!scope||!sync?.active()||navigator.onLine===false){if(status)status.textContent='Synchronisatie niet beschikbaar. Controleer je account en verbinding.';return;}
