@@ -318,6 +318,7 @@
     const actions = planSections({ local, remote, base, hold, resolutions });
     const L = sectionsOf(local), newBase = { ...base }, pulls = {}, conflicts = [], pushed = [], failed = [], merged = [];
     const newBaseValues = {};
+    let writeBlocked = null;
     for (const a of actions) {
       const s = a.section;
       if (isFrozen(s)) continue; // geblokkeerd: geen upload, geen pull, basis blijft ongewijzigd
@@ -328,6 +329,7 @@
         if (remote[s] && (hasBase || forced)) {
           const m = mergeSection(hasBase ? baseValues[s] : undefined, L[s], remote[s].value, { section:s, onConflict: forced && !isProtected(s) ? 'remote' : 'report' });
           if (m.ok) {
+            if (writeBlocked) { failed.push({ section: s, error: writeBlocked }); if (hasOwn(baseValues,s)) newBaseValues[s] = baseValues[s]; continue; }
             try {
               const version = await cloud.putState(householdId, s, await encrypt(m.value), remote[s].version);
               const h = hashValue(m.value);
@@ -336,7 +338,7 @@
             } catch (e) {
               const c = classifyError(e);
               if (c.kind === 'conflict') conflicts.push({ section: s, local: L[s], remote: remote[s].value, remoteVersion: remote[s].version, raced: true });
-              else failed.push({ section: s, error: c });
+              else { failed.push({ section: s, error: c }); if (c.kind === 'server') writeBlocked = c; if (hasOwn(baseValues,s)) newBaseValues[s] = baseValues[s]; }
             }
             continue;
           }
@@ -349,13 +351,14 @@
       else if (a.action === 'pull') { pulls[s] = remote[s].value; newBase[s] = { version: remote[s].version, hash: a.remoteHash }; newBaseValues[s] = remote[s].value; }
       else if (a.action === 'conflict') conflicts.push({ section: s, local: L[s], remote: remote[s].value, remoteVersion: remote[s].version });
       else if (a.action === 'push') {
+        if (writeBlocked) { failed.push({ section: s, error: writeBlocked }); if (hasOwn(baseValues,s)) newBaseValues[s] = baseValues[s]; continue; }
         try {
           const version = await cloud.putState(householdId, s, await encrypt(L[s]), a.expectedVersion);
           newBase[s] = { version: Number(version), hash: a.localHash }; newBaseValues[s] = L[s]; pushed.push(s);
         } catch (e) {
           const c = classifyError(e);
           if (c.kind === 'conflict') conflicts.push({ section: s, local: L[s], remote: remote[s] ? remote[s].value : undefined, remoteVersion: a.expectedVersion, raced: true });
-          else { failed.push({ section: s, error: c }); }
+          else { failed.push({ section: s, error: c }); if (c.kind === 'server') writeBlocked = c; if (hasOwn(baseValues,s)) newBaseValues[s] = baseValues[s]; }
         }
       }
     }
