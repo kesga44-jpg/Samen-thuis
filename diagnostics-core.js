@@ -4,7 +4,7 @@
   else root.SamenThuisDiagnostics=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
-  const codes=Object.freeze({SERVER_POOL:'server',SERVER_TIMEOUT:'server',OFFLINE:'network',AUTH_EXPIRED:'account',FORBIDDEN:'account',SYNC_PARTIAL:'sync',SYNC_CONFLICT:'sync',KEY_INVALID:'encryption',STORAGE_FULL:'storage',STORAGE_ERROR:'storage',APP_ERROR:'app',IMPORT_ERROR:'import',UPDATE_ERROR:'update',UNKNOWN:'unknown'});
+  const codes=Object.freeze({SERVER_POOL:'server',SERVER_TIMEOUT:'server',OFFLINE:'network',NETWORK_ERROR:'network',AUTH_ACCESS:'account',MIGRATION_REQUIRED:'server',AUTH_EXPIRED:'account',FORBIDDEN:'account',SYNC_PARTIAL:'sync',SYNC_CONFLICT:'sync',KEY_INVALID:'encryption',STORAGE_FULL:'storage',STORAGE_ERROR:'storage',APP_ERROR:'app',IMPORT_ERROR:'import',UPDATE_ERROR:'update',UNKNOWN:'unknown'});
   const allowed=new Set(Object.keys(codes));
   const key='st-diagnostics-v1';
   const limit=100;
@@ -30,15 +30,16 @@
     function clear(){events=[];try{storage.removeItem(key);durable=true;}catch{durable=false;}}
     return {record,report,clear};
   }
-  function syncCode(kind){
+  function syncCode(kind, offline=false){
     switch(kind){
       case 'server': return 'SERVER_TIMEOUT';
-      case 'network': return 'OFFLINE';
-      case 'auth': return 'AUTH_EXPIRED';
+      case 'network': return offline===true?'OFFLINE':'NETWORK_ERROR';
+      case 'auth': return 'AUTH_ACCESS';
+      case 'migration': return 'MIGRATION_REQUIRED';
       case 'forbidden': return 'FORBIDDEN';
       case 'conflict': return 'SYNC_CONFLICT';
       case 'partial': return 'SYNC_PARTIAL';
-      case 'decrypt': return 'KEY_INVALID';
+      case 'key': return 'KEY_INVALID';
       default: return 'UNKNOWN';
     }
   }
