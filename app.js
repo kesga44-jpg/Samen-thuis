@@ -867,6 +867,7 @@ function renderToday() {
   const {todayChores,pending,low,unbought,meal,todayPlanning,upcoming} = dashboardSnapshot();
   return `<section class="card welcome st-today-welcome"><div><p class="eyebrow welcome-eyebrow">JULLIE DAG</p><h2 data-today-greeting>${esc(todayGreeting())}</h2><p class="st-today-date">${fmtDate(todayISO(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><p>${meal ? `Vanavond staat <strong>${esc(meal.title)}</strong> op het menu.` : 'Plan samen wat er vanavond op tafel komt.'}</p></div><div class="st-day-progress"><div><span>Huishoudtaken afgerond</span><strong>${todayChores.length - pending.length} / ${todayChores.length}</strong></div><progress aria-label="Huishoudtaken afgerond" max="${Math.max(1, todayChores.length)}" value="${todayChores.length - pending.length}"></progress></div></section>
     ${window.SamenThuisDiagnosticRuntime?.warningHtml({planning:data.planning,trips:data.trips,stock:data.stock,chores:data.chores,groceries:data.groceries,tripFolders:data.tripFolders,tripSections:data.tripSections,cars:data.cars,fuelEntries:data.fuelEntries,expenses:data.budgetV23?.financialLedger?.expenses,incomes:data.budgetV23?.financialLedger?.incomes,potSnapshots:data.budgetV23?.financialLedger?.potSnapshots,finPots:data.budgetV23?.finPots,recurringBills:data.budgetV23?.financialLedger?.recurringBills}) || ""}
+    ${backupWarningHtml()}
     <div class="stat-row st-today-stats" data-widget18="todayStats">${[['chores','Huishoudtaken',pending.length,'Open vandaag'],['groceries','Boodschappen',unbought.length,'Op de lijst'],['stock','Voorraad',low.length,'Bijna op'],['planning','Agenda',todayPlanning.length,'Vandaag']].map(([page,label,count,detail]) => `<button type="button" class="stat st-metric" data-view="${page}"><span>${label}</span><strong>${count}</strong><small>${detail} <span aria-hidden="true">→</span></small></button>`).join('')}</div>
     <div class="grid two st-today-priorities" data-dashboard-group>
       <section class="card" data-widget18="todayChores"><div class="card-head"><h2>Vandaag in huis</h2><button class="text-btn" data-view="chores">Hele week</button></div><div class="list">${todayChores.length ? todayChores.map(({ chore }) => choreOccurrenceRow(chore, todayISO())).join('') : empty('Vandaag geen huishoudtaken')}</div></section>
@@ -1909,6 +1910,15 @@ function backupHistoryKey(identity) {
 function markBackupExport(identity,method) {
   if(identity!==ACTIVE_IDENTITY||identitySwitching)return;
   try{localStorage.setItem(backupHistoryKey(identity),JSON.stringify({time:new Date().toISOString(),method}));}catch{}
+}
+function backupWarningHtml(){
+  if(identitySwitching)return '';
+  try{
+    const r=JSON.parse(localStorage.getItem(backupHistoryKey(ACTIVE_IDENTITY))||'null');
+    if(!r||typeof r.time!=='string'||!Number.isFinite(Date.parse(r.time))||!['download','share'].includes(r.method))return '';
+    if(Date.now()-Date.parse(r.time)<=30*86400000)return '';
+    return '<section class="card"><h2>Back-up controleren</h2><p>De laatste geregistreerde exportactie is ouder dan 30 dagen. Maak een nieuwe back-up via Instellingen.</p><button type="button" class="secondary" data-view="settings">Naar instellingen</button></section>';
+  }catch{return '';}
 }
 function backupHistoryHtml(){
   try{
