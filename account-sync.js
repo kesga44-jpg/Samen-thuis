@@ -512,7 +512,7 @@
     } catch (error) {
       if (AUTH.session()?.user?.id !== uid) return;
       const classified = HS.classifyError(error);
-      window.SamenThuisDiagnosticRuntime?.recordSync(classified.kind);
+      window.SamenThuisDiagnosticRuntime?.recordSync(classified.kind,'membership',error);
       st.message = 'Huishouden ophalen mislukt: ' + classified.message;
       if (classified.kind === 'server') serverCooldownUntil = Date.now() + 60000;
     } finally { membershipInFlight = false; }
