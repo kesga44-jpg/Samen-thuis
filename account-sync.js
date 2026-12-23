@@ -658,6 +658,11 @@
   window.SamenThuisAccountSync = {
     active: accountMode, sync: accountSync,
     conflicts: () => [...st.conflicts, ...st.finance.filter(x => x.record.status === 'open' && x.record.scope !== FINC.LEGACY_SCOPE).map(x => ({ section: x.record.section, fields: x.paths.map(p => p.path), financial: true }))],
+    diagnosticAccount: () => {
+      const session=AUTH.session();
+      if(IDENT.switching()||!session?.user?.id||session.user.id!==st.uid)return {session:'unknown',household:'unknown'};
+      return {session:'present',household:st.household?.id?'confirmed':'unknown',syncEnabled:!!accountMode(),busy:!!st.busy};
+    },
     diagnosticSections: () => st.reportSlot === slot() && !IDENT.switching() && (AUTH.session()?.user?.id || '') === st.uid ? st.sectionReport.map(x=>({section:x.section,status:x.status})) : [],
     pending: pendingSections, inflight: () => META.listInflight(slot()), metaStatus: () => META.status(),
     uploadSportFile, signedSportFileUrl, deleteSportFile
