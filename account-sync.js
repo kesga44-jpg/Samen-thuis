@@ -480,6 +480,21 @@
     }).join('')}</ul>`;
   }
 
+  async function refreshMembership() {
+    const uid = AUTH.session()?.user?.id;
+    if (!uid || st.busy || syncing) return;
+    try {
+      const membership = await cloud().membership();
+      if (AUTH.session()?.user?.id !== uid || IDENT.switching()) return;
+      st.household = membership;
+      st.message = membership ? 'Huishouden opgehaald. Gegevenssynchronisatie is hiermee niet bevestigd.' : 'Dit account is nog geen lid van een huishouden.';
+    } catch (error) {
+      if (AUTH.session()?.user?.id !== uid) return;
+      st.message = 'Huishouden ophalen mislukt: ' + (error.message || 'Onbekende fout');
+    }
+    if (current === 'settings') render();
+  }
+
   function card() {
     const signed = !!AUTH.session()?.user?.id, on = accountMode();
     const conflicts = st.conflicts.map(c => `<li class="list-item"><div class="item-main"><strong>${esc2(label(c.section))}</strong><small>${c.fields && c.fields.length ? `Op beide apparaten anders gewijzigd: ${esc2(c.fields.slice(0, 3).join(', '))}${c.fields.length > 3 ? ' …' : ''}` : 'Lokaal en cloud verschillen'}</small></div><button class="primary" data-acct-resolve="${esc2(c.section)}:merge" title="Toevoegingen van beide blijven; is hetzelfde item op beide apparaten anders gewijzigd, dan wint de cloudversie">Beide samenvoegen</button><button class="secondary" data-acct-resolve="${esc2(c.section)}:local">Mijn versie</button><button class="secondary" data-acct-resolve="${esc2(c.section)}:remote">Cloudversie</button></li>`).join('');
@@ -491,7 +506,7 @@
          <button class="primary" data-acct-on ${st.busy ? 'disabled' : ''}>Overstappen naar accountsync</button>`;
     return `<section class="card settings-card" data-acct-card><div class="card-head"><div><p class="eyebrow">VEILIGE SYNC</p><h2>Accountsynchronisatie per onderdeel</h2></div><span class="tag ${on ? 'green' : ''}">${on ? 'Actief' : 'Niet actief'}</span></div>
       <p class="muted">SportCoach wordt niet gesynchroniseerd. De oude code-sync is in deze app gepauzeerd; oude clouddata wordt niet automatisch gekopieerd en blijft behouden tot DB-1. Een succesvolle accountsync bevestigt niet dat beide apparaten actueel gelijk zijn.</p>
-      ${body}<p role="status" aria-live="polite" class="small-note">${esc2(st.message)}</p>${conflicts ? `<ul class="list">${conflicts}</ul>` : ''}${financeList()}</section>`;
+      ${body}${signed ? '<button class="secondary" type="button" data-acct-membership>Huishouden en uitnodigingscode ophalen</button>' : ''}<p role="status" aria-live="polite" class="small-note">${esc2(st.message)}</p>${conflicts ? `<ul class="list">${conflicts}</ul>` : ''}${financeList()}</section>`;
   }
   const baseRender = render;
   render = function (...a) {
@@ -521,6 +536,7 @@
       else if (current === 'settings') render();
       return;
     }
+    if (e.target.closest('[data-acct-membership]')) { refreshMembership(); return; }
     const t = e.target.closest('[data-acct-on],[data-acct-sync],[data-acct-resolve]'); if (!t) return;
     if (t.matches('[data-acct-on]')) activate();
     else if (t.matches('[data-acct-sync]')) accountSync({ manual: true });
