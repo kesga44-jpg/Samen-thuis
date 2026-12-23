@@ -6,13 +6,15 @@
  try{storage=window.sessionStorage;}catch{}
  const store=D.create(storage);
  const labels={SERVER_POOL:'Databaseverbinding bezet',SERVER_TIMEOUT:'Server reageert niet tijdig',OFFLINE:'Apparaat offline',NETWORK_ERROR:'Verbindingsprobleem',AUTH_ACCESS:'Account of toegang controleren',AUTH_EXPIRED:'Aanmelding verlopen',FORBIDDEN:'Onvoldoende rechten',MIGRATION_REQUIRED:'Database-update vereist',SYNC_PARTIAL:'Synchronisatie onvolledig',SYNC_CONFLICT:'Synchronisatieconflict',KEY_INVALID:'Versleutelingscode controleren',STORAGE_FULL:'Opslag vol',STORAGE_ERROR:'Opslagprobleem',APP_ERROR:'Onverwachte appfout',IMPORT_ERROR:'Import mislukt',UPDATE_ERROR:'Update mislukt',UNKNOWN:'Onbekende fout'};
- function history(r){return r.events.length?'<details><summary>Foutgeschiedenis bekijken</summary><ul>'+r.events.slice().reverse().map(e=>'<li><strong>'+labels[e.code]+'</strong> · '+e.code+' · '+new Date(e.time).toLocaleString('nl-NL')+'</li>').join('')+'</ul></details>':'<p>Geen geregistreerde fouten in deze sessie.</p>';}
- function download(){const url=URL.createObjectURL(new Blob([JSON.stringify(store.report(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='samen-thuis-diagnose.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ const advice={SERVER_POOL:'Wacht minimaal een minuut; voorkom herhaald synchroniseren.',SERVER_TIMEOUT:'Wacht even en probeer later opnieuw.',OFFLINE:'Controleer wifi of mobiele data.',NETWORK_ERROR:'Controleer de verbinding; probeer later opnieuw.',AUTH_ACCESS:'Controleer je aanmelding en huishoudlidmaatschap.',AUTH_EXPIRED:'Meld je opnieuw aan met hetzelfde account.',FORBIDDEN:'Controleer de toegangsrechten.',MIGRATION_REQUIRED:'Deel het rapport met de beheerder.',SYNC_PARTIAL:'Controleer de synchronisatiestatus per onderdeel.',SYNC_CONFLICT:'Vergelijk beide versies voordat je een keuze maakt.',KEY_INVALID:'Controleer de bestaande huishoudcode; wijzig deze niet zomaar.',STORAGE_FULL:'Maak eerst een veilige back-up; wis geen appgegevens.',STORAGE_ERROR:'Deel het rapport; maak indien mogelijk een back-up.',APP_ERROR:'Deel het rapport en beschrijf de handeling.',IMPORT_ERROR:'Controleer de import voordat je opnieuw importeert.',UPDATE_ERROR:'Controleer de appversie en verbinding.',UNKNOWN:'Deel het rapport en beschrijf wat er gebeurde.'};
+ function report(){return {...store.report(),assets:{diagnostics:1,app:345,accountSync:19}};}
+ function history(r){return r.events.length?'<details><summary>Foutgeschiedenis bekijken</summary><ul>'+r.events.slice().reverse().map(e=>'<li><strong>'+labels[e.code]+'</strong> · '+e.code+' · '+new Date(e.time).toLocaleString('nl-NL')+'<p>'+advice[e.code]+'</p></li>').join('')+'</ul></details>':'<p>Geen geregistreerde fouten in deze sessie.</p>';}
+ function download(){const url=URL.createObjectURL(new Blob([JSON.stringify(report(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='samen-thuis-diagnose.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 
  window.SamenThuisDiagnosticRuntime={
    recordSync(kind){store.record(D.syncCode(kind,navigator.onLine===false));},
    record(code){store.record(code);},
-   report(){return store.report();},
+   report(){return report();},
    clear(){store.clear();},
    html(){const r=store.report();return `<section class="card settings-card" id="st-diagnostics"><p class="eyebrow">Systeem & beheer</p><h2>Diagnostiek</h2><p>Netwerk: ${navigator.onLine===false?'Offline':'Verbinding beschikbaar; serverstatus niet gecontroleerd'}</p><p>${r.events.length} meldingen in deze browsersessie.</p><p>${r.storageAvailable?'Sessieopslag beschikbaar':'Opslag niet beschikbaar; meldingen alleen in geheugen'}</p>${history(r)}<div class="button-row"><button type="button" class="secondary" data-diag-download>Rapport downloaden</button><button type="button" class="secondary" data-diag-copy>Rapport kopiëren</button><button type="button" class="secondary" data-diag-clear>Geschiedenis wissen</button></div><p role="status" data-diag-status></p></section>`;}
  };
@@ -28,7 +30,7 @@
  }else if(button.hasAttribute('data-diag-download')){
  try{download();if(status)status.textContent='Download gestart.';}catch{if(status)status.textContent='Download mislukt.';}
  }else{
- try{await navigator.clipboard.writeText(JSON.stringify(store.report(),null,2));if(status)status.textContent='Rapport gekopieerd.';}
+ try{await navigator.clipboard.writeText(JSON.stringify(report(),null,2));if(status)status.textContent='Rapport gekopieerd.';}
  catch{if(status)status.textContent='Kopiëren mislukt.';}
  }
  });
