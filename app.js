@@ -1975,9 +1975,23 @@ async function exportBackup(encrypted=false) {
   markBackupExport(identity,'download');
 }
 
+async function readBackupText(file,identity){
+  if(file.size>30*1024*1024)throw Error('Bestand te groot');
+  const raw=await file.text();
+  if(identity!==ACTIVE_IDENTITY||identitySwitching)throw Error('Account gewijzigd');
+  const parsed=JSON.parse(raw);
+  if(parsed?.format!=='SamenThuisBackup')return raw;
+  const password=await askBackupPassword(false);
+  if(password===null||identity!==ACTIVE_IDENTITY||identitySwitching)throw Error('Geannuleerd');
+  const text=await window.SamenThuisBackupCrypto.decrypt(raw,password);
+  if(identity!==ACTIVE_IDENTITY||identitySwitching)throw Error('Account gewijzigd');
+  return text;
+}
 async function importBackup(file) {
+  const identity=ACTIVE_IDENTITY;
   try {
-    const text = await file.text();
+    const text = await readBackupText(file,identity);
+    if(identity!==ACTIVE_IDENTITY||identitySwitching)return;
     try { SamenThuisCore.restoreBackupText({ getItem: () => null, setItem() {}, removeItem() {} }, recoveryOptions(), text); }
     catch { toast('Dit bestand is geen geldige back-up'); return; }
     const allowed = IDENTITY_STORE.backupAllowed(text, ACTIVE_IDENTITY);
@@ -9629,8 +9643,7 @@ document.addEventListener('change',async event=>{
   const file=input.files?.[0],identity=ACTIVE_IDENTITY;
   if(!file||!output)return;
   try{
-    if(file.size>20*1024*1024)throw Error('size');
-    const text=await file.text();
+    const text=await readBackupText(file,identity);
     if(identity!==ACTIVE_IDENTITY||identitySwitching||!output.isConnected)return;
     SamenThuisCore.restoreBackupText({getItem:()=>null,setItem(){},removeItem(){}},recoveryOptions(),text);
     const allowed=IDENTITY_STORE.backupAllowed(text,ACTIVE_IDENTITY);
@@ -9644,7 +9657,7 @@ document.addEventListener('change',async event=>{
     }
     preview.push('Rabobank-potjes: huidig '+(Array.isArray(data.budgetV23?.finPots)?data.budgetV23.finPots.length:'onbekend')+', back-up '+(Array.isArray(incoming.budgetV23?.finPots)?incoming.budgetV23.finPots.length:'niet aanwezig'));
     output.textContent='Structuur en herkomstcontrole geslaagd. Er is niets hersteld. '+preview.join(' · ')+'. Aantallen zijn indicatief; volledigheid en cloudstatus zijn niet gecontroleerd.';
-  }catch{if(output.isConnected)output.textContent='Bestand ongeldig, niet leesbaar of groter dan 20 MB.';}
+  }catch{if(output.isConnected)output.textContent='Bestand ongeldig, wachtwoord onjuist, geannuleerd of groter dan 30 MB.';}
   finally{input.value='';}
 });
 
