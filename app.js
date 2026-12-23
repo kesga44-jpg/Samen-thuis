@@ -8793,15 +8793,18 @@ document.addEventListener('click', event => {
       }
     }, 500);
   });
+let personalPollBusy25 = false, personalPollRetryAt25 = 0;
 async function pollPersonalPreferences25() {
-  if (!authSession25?.user?.id || !personalPreferencesReady25 || personalSaveTimer25 || personalWriteInFlight25 || document.hidden) return;
+  if (!authSession25?.user?.id || !personalPreferencesReady25 || personalSaveTimer25 || personalWriteInFlight25 || document.hidden || personalPollBusy25 || Date.now() < personalPollRetryAt25) return;
+  const pollUid = authSession25.user.id;
+  personalPollBusy25 = true;
   try {
     const session = await readySession25();
     if (!session?.user?.id) return;
     const response = await fetch(`${authBase25()}/rest/v1/personal_preferences?select=ui_config,dashboard_config,profile_config&user_id=eq.${encodeURIComponent(session.user.id)}&limit=1`, {
       signal: AbortSignal.timeout(15000), headers: authHeaders25(session.access_token)
     });
-    if (!response.ok) throw new Error(`Persoonlijke voorkeuren controleren mislukt (${response.status}).`);
+    if (!response.ok) { const error = await response.json().catch(() => ({})); throw Object.assign(new Error(error.message || 'Persoonlijke voorkeuren controleren mislukt.'), {status: response.status, code: error.code}); }
     const rows = await response.json(), row = Array.isArray(rows) ? rows[0] : null;
     if (!row || authSession25?.user?.id !== session.user.id || personalSaveTimer25 || personalWriteInFlight25 || window.SamenThuisIdentity?.switching()) return;
     const remote = personalPreferencesCore25.normalize({
@@ -8819,12 +8822,15 @@ async function pollPersonalPreferences25() {
     window.SamenThuisProfile25?.refresh();
     render();
   } catch (error) {
-    console.error('Persoonlijke voorkeuren van een ander apparaat ophalen mislukt', error);
-  }
+    if (authSession25?.user?.id === pollUid) {
+      personalPollRetryAt25 = Date.now() + 60000;
+      window.SamenThuisDiagnosticRuntime?.recordSync([502,503,504].includes(error.status) || error.code === 'PGRST003' ? 'server' : 'network');
+    }
+  } finally { personalPollBusy25 = false; }
 }
 function startPersonalPreferencePolling25() {
   if (personalPollTimer25) return;
-  personalPollTimer25 = setInterval(pollPersonalPreferences25, 45000);
+  personalPollTimer25 = setInterval(pollPersonalPreferences25, 120000);
 }
 
   window.addEventListener('focus', () => {
