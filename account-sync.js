@@ -668,6 +668,11 @@
         return session?.user?.id===uid&&session?.access_token?'available':'unavailable';
       }catch{return 'unavailable';}
     },
+    diagnosticQueue: () => {
+      if(IDENT.switching()||!accountMode()||AUTH.session()?.user?.id!==st.uid||!st.household?.id)return {status:'unknown'};
+      try{return {status:'local',pending:pendingSections().length,conflicts:st.conflicts.length,financialConflicts:st.finance.filter(x=>x.record.status==='open'&&x.record.scope!==FINC.LEGACY_SCOPE).length,busy:!!st.busy};}
+      catch{return {status:'unknown'};}
+    },
     diagnosticAccount: () => {
       const session=AUTH.session();
       if(IDENT.switching()||!session?.user?.id||session.user.id!==st.uid)return {session:'unknown',household:'unknown'};
