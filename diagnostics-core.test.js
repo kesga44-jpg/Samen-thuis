@@ -34,3 +34,11 @@ test('sync categories distinguish confirmed offline and access errors',()=>{
  assert.equal(D.syncCode('server'),'SERVER_TIMEOUT');
  assert.equal(D.syncCode('private payload'),'UNKNOWN');
 });
+
+test('integrity inspection counts duplicate and missing identifiers without exposing them',()=>{
+ const rows=[{id:'private-id'},{id:'private-id'},{}];
+ assert.deepEqual(D.inspectRows(rows),{status:'attention',count:3,duplicates:1,missingIds:1});
+ assert.equal(D.inspectRows(null).status,'unknown');
+ assert.equal(D.inspectRows([]).status,'checked');
+ assert.equal(rows.length,3);
+});
