@@ -24,3 +24,13 @@ test('corrupt and untrusted persisted fields are discarded',()=>{
  const d=D.create(s);assert.deepEqual(d.report().events,[{code:'SERVER_POOL',module:'server',time:123}]);
  d.clear();assert.equal(D.create(s).report().events.length,0);
 });
+
+test('sync categories distinguish confirmed offline and access errors',()=>{
+ assert.equal(D.syncCode('network'),'NETWORK_ERROR');
+ assert.equal(D.syncCode('network',true),'OFFLINE');
+ assert.equal(D.syncCode('auth'),'AUTH_ACCESS');
+ assert.equal(D.syncCode('key'),'KEY_INVALID');
+ assert.equal(D.syncCode('migration'),'MIGRATION_REQUIRED');
+ assert.equal(D.syncCode('server'),'SERVER_TIMEOUT');
+ assert.equal(D.syncCode('private payload'),'UNKNOWN');
+});
