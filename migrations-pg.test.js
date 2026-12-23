@@ -309,6 +309,17 @@ test('rate-limit contention fails fast without losing writes or bypassing member
   assert.equal(psql(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, A).out,'1');
 });
 
+test('rate limiter migration rollback and reapply preserve original definition', { skip }, () => {
+  const definition = "select pg_get_functiondef('public.consume_household_rpc_rate_limit(text)'::regprocedure)";
+  const hardened = psql(definition).out;
+  ok(file(root + 'rollbacks/20261223210000_rate_limit_fail_fast.rollback.sql'));
+  assert.doesNotMatch(psql(definition).out,/for update nowait/i);
+  ok(file(root + 'migrations/20261223210000_rate_limit_fail_fast.sql'));
+  assert.equal(psql(definition).out,hardened);
+  ok(file(root + 'migrations/20261223210000_rate_limit_fail_fast.sql'));
+  assert.equal(psql(definition).out,hardened);
+});
+
 test('rollback-bestand verwijdert alleen de nieuwe objecten en laat household_data intact', { skip }, () => {
   const legacyRows = psql(`select count(*) from household_data`).out;
   ok(file(root + 'rollbacks/20261014000000_household_state_sync.rollback.sql'));
