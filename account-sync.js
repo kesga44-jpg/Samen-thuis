@@ -508,7 +508,9 @@
       st.message = membership ? 'Huishouden opgehaald. Gegevenssynchronisatie is hiermee niet bevestigd.' : 'Dit account is nog geen lid van een huishouden.';
     } catch (error) {
       if (AUTH.session()?.user?.id !== uid) return;
-      st.message = 'Huishouden ophalen mislukt: ' + (error.message || 'Onbekende fout');
+      const classified = HS.classifyError(error);
+      window.SamenThuisDiagnosticRuntime?.recordSync(classified.kind);
+      st.message = 'Huishouden ophalen mislukt: ' + classified.message;
     }
     if (current === 'settings') render();
   }
