@@ -7031,7 +7031,7 @@ document.addEventListener('click', event => {
     try {
       const ctx = fuelLedgerContext25(false);
       if (!ctx || ctx.ledger.expenses.some(e=>e.externalId==='fuel:'+fuel.id)) return;
-      const candidates = ctx.ledger.expenses.filter(e=>!e.externalId && !e.link && e.date===fuel.date && Number(e.amountCents)===Math.round(Number(fuel.total)*100));
+      const candidates = ctx.ledger.expenses.filter(e=>!e.externalId && !e.link && !(e.links||[]).length && !e.fixedBillId && e.scope!=='personal' && e.date===fuel.date && Number(e.amountCents)===Math.round(Number(fuel.total)*100));
       const choice = prompt('Koppel tankbeurt aan een bestaande boeking of maak een nieuwe:\n0. Nieuwe boeking\n'+candidates.map((e,i)=>(i+1)+'. '+e.description+' · '+moneyLedger25(e.amountCents)).join('\n'),'0');
       if (choice===null || !/^\d+$/.test(choice)) return;
       if (choice==='0') {
@@ -7042,7 +7042,7 @@ document.addEventListener('click', event => {
       } else {
         const entry = candidates[Number(choice)-1];
         if (!entry || !confirm('Koppel bestaande boeking '+entry.description+' zonder bedrag of potje te wijzigen?')) return;
-        ledgerCore25.updateEntry(ctx.ledger,'expenses',entry.id,{externalId:'fuel:'+fuel.id,link:{module:'auto',id:fuel.id}},ctx.pots,{allowOverdraw:true});
+        ledgerCore25.updateEntry(ctx.ledger,'expenses',entry.id,{amount:entry.amountCents/100,externalId:'fuel:'+fuel.id,link:{module:'auto',id:fuel.id}},ctx.pots,{allowOverdraw:true});
         finishFuelLedger25(ctx);
       }
       render(); toast('Tankbeurt gekoppeld');
