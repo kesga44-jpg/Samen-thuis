@@ -69,3 +69,5 @@ test('report comparison uses only known module counts',()=>{
  assert.deepEqual(D.compareReports(a,b),{status:'compared',differences:[{module:'planning',local:3,other:2}]});
  assert.equal(D.compareReports(a,{}).status,'unknown');
 });
+
+test('empty or invalid module counts cannot establish equality',()=>{assert.equal(D.compareReports({schema:1,integrity:[]},{schema:1,integrity:[]}).status,'unknown');});
