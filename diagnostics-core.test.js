@@ -47,3 +47,18 @@ test('reference checks distinguish missing and orphaned links',()=>{
  assert.deepEqual(D.inspectLinks([{carId:'a'},{carId:'b'},{}],[{id:'a'}],'carId'),{status:'attention',missing:1,broken:1});
  assert.equal(D.inspectLinks([],undefined,'carId').status,'unknown');
 });
+
+test('fuel booking checks count missing orphaned and duplicate bookings',()=>{
+ const fuels=[{id:'a',total:10},{id:'b',total:20},{id:'c',total:0}];
+ const expenses=[{externalId:'fuel:a'},{externalId:'fuel:a'},{externalId:'fuel:z'}];
+ assert.deepEqual(D.inspectFuelBookings(fuels,expenses),{status:'attention',missing:1,broken:1,duplicates:1});
+ assert.equal(D.inspectFuelBookings(fuels,null).status,'unknown');
+});
+test('historical pot snapshots remain valid',()=>{
+ assert.deepEqual(D.inspectExpensePots([{potId:'old'},{potId:'unknown'},{}],{old:{active:false}}),{status:'attention',missing:1,unconfirmed:1});
+ assert.equal(D.inspectExpensePots([],null).status,'unknown');
+});
+test('bill payments distinguish duplicate occurrences from separate months',()=>{
+ const a={fixedBillId:'a',billOccurrenceDate:'2026-01-01'};
+ assert.deepEqual(D.inspectBillPayments([a,a,{...a,billOccurrenceDate:'2026-02-01'},{fixedBillId:'a'},{}]),{status:'attention',duplicates:1,incomplete:1});
+});
