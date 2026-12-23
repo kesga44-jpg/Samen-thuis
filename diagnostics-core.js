@@ -30,5 +30,17 @@
     function clear(){events=[];try{storage.removeItem(key);durable=true;}catch{durable=false;}}
     return {record,report,clear};
   }
-  return {create,codes};
+  function syncCode(kind){
+    switch(kind){
+      case 'server': return 'SERVER_TIMEOUT';
+      case 'network': return 'OFFLINE';
+      case 'auth': return 'AUTH_EXPIRED';
+      case 'forbidden': return 'FORBIDDEN';
+      case 'conflict': return 'SYNC_CONFLICT';
+      case 'partial': return 'SYNC_PARTIAL';
+      case 'decrypt': return 'KEY_INVALID';
+      default: return 'UNKNOWN';
+    }
+  }
+  return {create,codes,syncCode};
 });
