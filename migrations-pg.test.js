@@ -468,6 +468,8 @@ test('Apple Agenda inbox: only owner can pair/read/revoke, no direct writes or a
 
 test('rate-limit contention fails fast without losing writes or bypassing membership', { skip }, async () => {
   ok(psql(`select put_household_state('${hhAB}','lock-baseline','{}'::jsonb,0)`, A));
+  assert.equal(psql(`select count(*) from public.household_rpc_rate_limits where user_id='${A}' and action='put_household_state'`).out,'1','bucket exists');
+  assert.match(psql("select pg_get_functiondef('public.consume_household_rpc_rate_limit(text)'::regprocedure)").out,/for update nowait/i);
   const holder = psqlAsync(`begin; select user_id from public.household_rpc_rate_limits where user_id='${A}' and action='put_household_state' for update; select pg_sleep(2); commit;`);
   try {
     let locked = false;
@@ -477,6 +479,7 @@ test('rate-limit contention fails fast without losing writes or bypassing member
     }
     assert.ok(locked,'holder acquired bucket lock');
     const blocked = await psqlAsync(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, A);
+    assert.ok(!blocked.ok, 'unexpected success: '+JSON.stringify(blocked));
     bad(blocked,/could not obtain lock on row|lock timeout/);
     ok(psql(`select put_household_state('${hhAB}','lock-other','{}'::jsonb,0)`, B));
     bad(psql(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, C),/Geen toegang/);
