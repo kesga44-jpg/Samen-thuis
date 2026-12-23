@@ -13,15 +13,21 @@
     let durable=true;
     function clean(e){
       if(!e||!allowed.has(e.code)||!Number.isFinite(e.time)||e.time<0||e.time>8640000000000000) return null;
-      return {code:e.code,module:codes[e.code],time:e.time};
+      const event={code:e.code,module:codes[e.code],time:e.time};
+      if(['membership','profile','chalkboard','sync','global'].includes(e.source))event.source=e.source;
+      if(['TypeError','ReferenceError','SyntaxError','RangeError','Error','AbortError','TimeoutError','OperationError'].includes(e.errorType))event.errorType=e.errorType;
+      if(Number.isInteger(e.status)&&e.status>=400&&e.status<=599)event.status=e.status;
+      if(['PGRST003','PGRST301','PGRST202','42501','40001'].includes(e.serverCode))event.serverCode=e.serverCode;
+      if(['app.js','account-sync.js','household-sync-core.js','diagnostics-runtime.js'].includes(e.script)){event.script=e.script;if(Number.isSafeInteger(e.line)&&e.line>0&&e.line<1000000)event.line=e.line;}
+      return event;
     }
     try{
       const raw=JSON.parse(storage.getItem(key)||'[]');
       if(Array.isArray(raw)) events=raw.map(clean).filter(Boolean).slice(-limit);
     }catch{durable=false;}
-    function record(code){
+    function record(code,details={}){
       const safe=allowed.has(code)?code:'UNKNOWN';
-      const event=clean({code:safe,time:now()});
+      const event=clean({...details,code:safe,time:now()});
       if(!event)return;
       events.push(event);events=events.slice(-limit);
       try{storage.setItem(key,JSON.stringify(events));durable=true;}catch{durable=false;}
