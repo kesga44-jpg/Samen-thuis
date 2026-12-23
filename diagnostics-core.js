@@ -44,5 +44,14 @@
       default: return 'UNKNOWN';
     }
   }
-  return {create,codes,syncCode};
+  function inspectRows(rows){
+    if(!Array.isArray(rows))return {status:'unknown'};
+    const seen=new Set();let duplicates=0,missingIds=0;
+    for(const row of rows){
+      if(!row||typeof row.id!=='string'||!row.id.trim()){missingIds++;continue;}
+      if(seen.has(row.id))duplicates++;else seen.add(row.id);
+    }
+    return {status:duplicates||missingIds?'attention':'checked',count:rows.length,duplicates,missingIds};
+  }
+  return {create,codes,syncCode,inspectRows};
 });
