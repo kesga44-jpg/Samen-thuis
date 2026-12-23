@@ -89,11 +89,11 @@
  return;
  }
  if(button.hasAttribute('data-diag-retry')){
- const sync=window.SamenThuisAccountSync;
+ const sync=window.SamenThuisAccountSync,account=scope;
  if(!scope||!sync?.active()||navigator.onLine===false){if(status)status.textContent='Synchronisatie niet beschikbaar. Controleer je account en verbinding.';return;}
  button.disabled=true;
- try{const result=await sync.sync({manual:true});if(status)status.textContent=result?.status==='ok'?'Synchronisatieronde afgerond. Controleer de bevestigde onderdelen.':result?.status==='server'?'Server tijdelijk niet beschikbaar. Wacht voordat je opnieuw probeert.':'Synchronisatie niet volledig bevestigd. Bekijk de foutgeschiedenis.';}
- catch{if(status)status.textContent='Synchronisatie mislukt. Bekijk de foutgeschiedenis.';}
+ try{const result=await sync.sync({manual:true});if(account===scope&&status?.isConnected)status.textContent=result?.status==='ok'?'Synchronisatieronde afgerond. Controleer de bevestigde onderdelen.':result?.status==='server'?'Server tijdelijk niet beschikbaar. Wacht voordat je opnieuw probeert.':'Synchronisatie niet volledig bevestigd. Bekijk de foutgeschiedenis.';}
+ catch{if(account===scope&&status?.isConnected)status.textContent='Synchronisatie mislukt. Bekijk de foutgeschiedenis.';}
  finally{button.disabled=false;}
  return;
  }
