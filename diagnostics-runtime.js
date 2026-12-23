@@ -70,7 +70,11 @@
  const reg=await navigator.serviceWorker?.getRegistration();
  if(!reg){if(output?.isConnected)output.textContent='Geen serviceworkerregistratie beschikbaar.';return;}
  await reg.update();
- if(output?.isConnected)output.textContent=reg.waiting?'Update wacht op activering. Sla eerst je wijzigingen op.':reg.installing?'Update wordt voorbereid.':'Updatecontrole uitgevoerd; geen wachtende update vastgesteld.';
+ if(output?.isConnected){
+ const q=queueStatus();
+ const safe=q.status==='local'&&q.pending===0&&q.conflicts===0&&q.financialConflicts===0&&!q.busy;
+ output.textContent=reg.waiting?(safe?'Update wacht op activering. Geen onbevestigde onderdelen of conflicten vastgesteld. Maak zo nodig een back-up en sluit de app pas daarna.':'Update wacht op activering. Sluit de app nog niet: synchronisatiestatus onbekend of er zijn onbevestigde wijzigingen/conflicten. Maak een back-up en controleer de wachtrij.'):reg.installing?'Update wordt voorbereid.':'Updatecontrole uitgevoerd; geen wachtende update vastgesteld.';
+ }
  }catch{if(output?.isConnected)output.textContent='Updatecontrole niet gelukt. Controleer de verbinding.';}
  finally{button.disabled=false;}
  return;
