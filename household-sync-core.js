@@ -255,10 +255,21 @@
         throw error;
       } finally { if (timer != null) timers.clearTimeout(timer); }
     }
+    // Only retry idempotent reads; writes retain version/conflict handling.
+    async function read(path) {
+      for (let attempt = 0; ; attempt++) {
+        try { return await call(path); }
+        catch (error) {
+          const transient = [502, 503, 504].includes(error.status) || error.name === 'TimeoutError';
+          if (!transient || attempt >= 2) throw error;
+          await new Promise(resolve => timers.setTimeout(resolve, 750 * (attempt + 1)));
+        }
+      }
+    }
     const rpc = (name, args) => call('/rest/v1/rpc/' + name, { method: 'POST', body: JSON.stringify(args) });
     return {
       async membership() {
-        const rows = await call('/rest/v1/household_members?select=role,households(id,name,join_code)&order=joined_at.asc&limit=1');
+        const rows = await read('/rest/v1/household_members?select=role,households(id,name,join_code)&order=joined_at.asc&limit=1');
         return rows && rows[0] && rows[0].households ? { role: rows[0].role, ...rows[0].households } : null;
       },
       createHousehold: name => rpc('create_household', { p_name: name }),
@@ -267,10 +278,10 @@
       async readState(hid) {
         const q = '&household_id=eq.' + encodeURIComponent(hid);
         if (!this._noUpdatedBy) {
-          try { return await call('/rest/v1/household_state?select=section,payload,version,updated_at,updated_by' + q); }
+          try { return await read('/rest/v1/household_state?select=section,payload,version,updated_at,updated_by' + q); }
           catch (error) { if (!(error instanceof CloudError) || !(error.status === 400 && /42703|PGRST/.test(String(error.code)))) throw error; this._noUpdatedBy = true; }
         }
-        return call('/rest/v1/household_state?select=section,payload,version,updated_at' + q);
+        return read('/rest/v1/household_state?select=section,payload,version,updated_at' + q);
       },
       putState: (hid, section, payload, expected) => rpc('put_household_state', { p_household: hid, p_section: section, p_payload: payload, p_expected_version: expected })
     };
