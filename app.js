@@ -1122,7 +1122,7 @@ function renderSettings() {
     ${window.SamenThuisDiagnosticRuntime?.integrityHtml({planning:data.planning,trips:data.trips,stock:data.stock,chores:data.chores,groceries:data.groceries,tripFolders:data.tripFolders,tripSections:data.tripSections,cars:data.cars,fuelEntries:data.fuelEntries,expenses:data.budgetV23?.financialLedger?.expenses,incomes:data.budgetV23?.financialLedger?.incomes,potSnapshots:data.budgetV23?.financialLedger?.potSnapshots,finPots:data.budgetV23?.finPots,recurringBills:data.budgetV23?.financialLedger?.recurringBills}) || ""}
     ${renderCalendarSettings()}
     ${renderSyncConflictCard()}
-    <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Gegevens</p><h2>Back-up & herstel</h2></div></div><p>Maak een JSON-back-up of herstel een eerdere back-up. SportCoach-gegevens en apparaatinstellingen (zoals de weerlocatie) worden niet in deze JSON opgenomen of erdoor hersteld. Een back-up wordt alleen teruggezet in het account en huishouden waar hij vandaan komt. Een afzonderlijke veilige SportCoach-export is nog niet beschikbaar. Herstellen vervangt de overige gegevens op dit apparaat; Importeren voegt die samen. De synchronisatiecode en sleutel worden niet in de back-up gezet.</p><p><strong>Let op:</strong> het JSON-bestand bevat leesbare huishoudgegevens. Bewaar het op een veilige locatie. Een export is geen bewijs dat alle gegevens op de server zijn gesynchroniseerd.</p><p>Maak vóór herstel een nieuwe back-up van je huidige gegevens. Controleer het account en huishouden voordat je gegevens vervangt.</p><div class="button-row"><button class="secondary" data-action="backup">Back-up maken</button><button class="secondary" data-action="restore">Back-up herstellen (vervangen)</button></div></section>
+    <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Gegevens</p><h2>Back-up & herstel</h2></div></div><p>Maak een JSON-back-up of herstel een eerdere back-up. SportCoach-gegevens en apparaatinstellingen (zoals de weerlocatie) worden niet in deze JSON opgenomen of erdoor hersteld. Een back-up wordt alleen teruggezet in het account en huishouden waar hij vandaan komt. Een afzonderlijke veilige SportCoach-export is nog niet beschikbaar. Herstellen vervangt de overige gegevens op dit apparaat; Importeren voegt die samen. De synchronisatiecode en sleutel worden niet in de back-up gezet.</p><p><strong>Let op:</strong> het JSON-bestand bevat leesbare huishoudgegevens. Bewaar het op een veilige locatie. Een export is geen bewijs dat alle gegevens op de server zijn gesynchroniseerd.</p><p>Maak vóór herstel een nieuwe back-up van je huidige gegevens. Controleer het account en huishouden voordat je gegevens vervangt.</p><div class="button-row"><button class="secondary" data-action="backup">Back-up maken</button><button class="secondary" data-action="restore">Back-up herstellen (vervangen)</button></div><details><summary>Back-up controleren zonder herstel</summary><p>Kies een JSON-bestand. Er worden geen huishoudgegevens gewijzigd.</p><input type="file" accept=".json,application/json" data-backup-validate><p role="status" data-backup-validation></p></details><div></div></section>
     ${recoveryCard()}
     ${retainedDataCard()}
     <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Apple Opdracht</p><h2>Eenvoudig tekstformaat</h2></div></div><p>Laat de Opdracht per afspraak één regel maken:</p><pre><code>Agendanaam | 2026-09-04 | 09:00 | Titel</code></pre><p>De persoon volgt uit de agenda. Een vijfde veld met Kees, Daphne of Samen is optioneel en gaat voor de agendakeuze. Een zesde veld mag de eindtijd bevatten. Bij onbekende namen kies je de persoon één keer.</p><p>Dit is de handmatige import. Voor automatische verwerking gebruik je de Apple Agenda-koppeling in Instellingen.</p></section>
@@ -9579,3 +9579,20 @@ function startPersonalPreferencePolling25() {
 
 // Agenda strip: delegated navigation without changing calendar data.
 document.addEventListener('click', event => { const button = event.target.closest?.('[data-agenda-jump]'); if (!button) return; document.getElementById('st-agenda-' + button.dataset.agendaJump)?.scrollIntoView({block:'start',behavior:'instant'}); });
+
+document.addEventListener('change',async event=>{
+  const input=event.target.closest?.('[data-backup-validate]');
+  if(!input)return;
+  const output=input.parentElement.querySelector('[data-backup-validation]');
+  const file=input.files?.[0],identity=ACTIVE_IDENTITY;
+  if(!file||!output)return;
+  try{
+    if(file.size>20*1024*1024)throw Error('size');
+    const text=await file.text();
+    if(identity!==ACTIVE_IDENTITY||identitySwitching||!output.isConnected)return;
+    SamenThuisCore.restoreBackupText({getItem:()=>null,setItem(){},removeItem(){}},recoveryOptions(),text);
+    const allowed=IDENTITY_STORE.backupAllowed(text,ACTIVE_IDENTITY);
+    output.textContent=allowed.ok?'Bestandsstructuur en herkomstcontrole geslaagd. Er is niets hersteld. Volledigheid en cloudstatus zijn niet gecontroleerd.':'Bestand hoort niet bij dit profiel of kan hier niet veilig worden hersteld.';
+  }catch{if(output.isConnected)output.textContent='Bestand ongeldig, niet leesbaar of groter dan 20 MB.';}
+  finally{input.value='';}
+});
