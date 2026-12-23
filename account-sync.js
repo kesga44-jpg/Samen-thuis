@@ -61,13 +61,13 @@
     if (retryTimer) return;
     retryTimer = setTimeout(() => { retryTimer = null; if (accountMode()) accountSync(); }, ms);
   }
-  const SECTION_LABELS = { groceries: 'boodschappen', meals: 'weekmenu', planning: 'agenda', chores: 'routines', tasks: 'taken', stock: 'voorraad', freezer: 'vriezer', ideas: 'date-ideeën', home: 'woning', trips: 'reizen', tripFolders: 'reizen', tripSections: 'reizen', budgetV23: 'financiën', nutrition: 'voeding', challengeDataV26: 'challenges', dailyAnswers: 'vraag van de dag' };
+  const SECTION_LABELS = { calendars: 'agenda’s', fuelEntries: 'tankbeurten', fillups: 'brandstofregistratie', groceries: 'boodschappen', meals: 'weekmenu', planning: 'agenda', chores: 'routines', tasks: 'taken', stock: 'voorraad', freezer: 'vriezer', ideas: 'date-ideeën', home: 'woning', trips: 'reizen', tripFolders: 'reizen', tripSections: 'reizen', budgetV23: 'financiën', nutrition: 'voeding', challengeDataV26: 'challenges', dailyAnswers: 'vraag van de dag' };
   const label = s => SECTION_LABELS[s] || s;
-  const st = { health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '', busy: false, uid: AUTH.session()?.user?.id || '' };
+  const st = { sectionReport: [], health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '', busy: false, uid: AUTH.session()?.user?.id || '' };
   // Accountwissel: nooit huishouden/conflicten van het vorige account blijven gebruiken.
   function syncIdentity() {
     const uid = AUTH.session()?.user?.id || '';
-    if (uid !== st.uid) { Object.assign(st, { uid, health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '' }); if (!IDENT.reevaluate()) refreshFinance(); }
+    if (uid !== st.uid) { Object.assign(st, { uid, sectionReport: [], health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '' }); if (!IDENT.reevaluate()) refreshFinance(); }
   }
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } };
   const store = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (_) { return false; } };
@@ -251,6 +251,7 @@
       if (CHANNEL) CHANNEL.post('sync-finished', { slot: roundSlot, status: result.status });
       outcome = result.status;
       st.health = result.status;
+      st.sectionReport = Object.keys(HS.sectionsOf(data)).sort().map(section => ({ section, status: result.conflicts.some(x => x.section === section) ? 'Conflict' : result.failed.some(x => x.section === section) ? 'Mislukt' : !commit.committed ? 'Niet bevestigd' : result.pushed.includes(section) ? 'Verstuurd' : pulled.includes(section) ? 'Ontvangen' : result.status === 'ok' && base[section] && base[section].hash === HS.hashValue(HS.sectionsOf(data)[section]) ? 'Basis bevestigd' : 'Niet bevestigd' }));
       if (result.status === 'ok') {
         syncConfig.lastSyncedAt = new Date().toISOString(); // per identiteit vastgelegd in de versie-administratie (writeBases)
         try { localStorage.removeItem(RESTORE_HOLD_KEY); } catch (_) {}
@@ -498,6 +499,11 @@
     if (current === 'settings') render();
   }
 
+  function sectionReport() {
+    if (!st.sectionReport.length) return '<p class="muted">Nog geen onderdeelrapport in deze sessie. Start een synchronisatieronde.</p>';
+    return '<details><summary>Synchronisatie per onderdeel</summary><p class="muted">Resultaat van de laatst verwerkte ronde op dit apparaat; geen bewijs dat je huisgenoot dezelfde gegevens heeft.</p><ul class="list">' + st.sectionReport.map(x => '<li class="list-item"><span>' + esc2(label(x.section)) + '</span><strong>' + esc2(x.status) + '</strong></li>').join('') + '</ul></details>';
+  }
+
   function card() {
     const signed = !!AUTH.session()?.user?.id, on = accountMode();
     const conflicts = st.conflicts.map(c => `<li class="list-item"><div class="item-main"><strong>${esc2(label(c.section))}</strong><small>${c.fields && c.fields.length ? `Op beide apparaten anders gewijzigd: ${esc2(c.fields.slice(0, 3).join(', '))}${c.fields.length > 3 ? ' …' : ''}` : 'Lokaal en cloud verschillen'}</small></div><button class="primary" data-acct-resolve="${esc2(c.section)}:merge" title="Toevoegingen van beide blijven; is hetzelfde item op beide apparaten anders gewijzigd, dan wint de cloudversie">Beide samenvoegen</button><button class="secondary" data-acct-resolve="${esc2(c.section)}:local">Mijn versie</button><button class="secondary" data-acct-resolve="${esc2(c.section)}:remote">Cloudversie</button></li>`).join('');
@@ -509,7 +515,7 @@
          <button class="primary" data-acct-on ${st.busy ? 'disabled' : ''}>Overstappen naar accountsync</button>`;
     return `<section class="card settings-card" data-acct-card><div class="card-head"><div><p class="eyebrow">VEILIGE SYNC</p><h2>Accountsynchronisatie per onderdeel</h2></div><span class="tag ${on && st.health === 'ok' && navigator.onLine && !syncing ? 'green' : ''}">${!on ? 'Niet actief' : !navigator.onLine ? 'Offline' : syncing ? 'Synchroniseren…' : st.health === 'ok' ? 'Ronde geslaagd' : st.health === 'unknown' ? 'Ingeschakeld · niet gecontroleerd' : 'Controle nodig'}</span></div>
       <p class="muted">SportCoach wordt niet gesynchroniseerd. De oude code-sync is in deze app gepauzeerd; oude clouddata wordt niet automatisch gekopieerd en blijft behouden tot DB-1. Een succesvolle accountsync bevestigt niet dat beide apparaten actueel gelijk zijn.</p>
-      ${body}${signed ? '<button class="secondary" type="button" data-acct-membership>Huishouden en uitnodigingscode ophalen</button>' : ''}<p role="status" aria-live="polite" class="small-note">${esc2(st.message)}</p>${conflicts ? `<ul class="list">${conflicts}</ul>` : ''}${financeList()}</section>`;
+      ${body}${signed ? '<button class="secondary" type="button" data-acct-membership>Huishouden en uitnodigingscode ophalen</button>' : ''}<p role="status" aria-live="polite" class="small-note">${esc2(st.message)}</p>${conflicts ? `<ul class="list">${conflicts}</ul>` : ''}${financeList()}${on ? sectionReport() : ''}</section>`;
   }
   const baseRender = render;
   render = function (...a) {
