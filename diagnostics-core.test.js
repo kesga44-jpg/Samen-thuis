@@ -62,3 +62,10 @@ test('bill payments distinguish duplicate occurrences from separate months',()=>
  const a={fixedBillId:'a',billOccurrenceDate:'2026-01-01'};
  assert.deepEqual(D.inspectBillPayments([a,a,{...a,billOccurrenceDate:'2026-02-01'},{fixedBillId:'a'},{}]),{status:'attention',duplicates:1,incomplete:1});
 });
+
+test('report comparison uses only known module counts',()=>{
+ const a={schema:1,integrity:[{module:'planning',count:3},{module:'private',count:1}]};
+ const b={schema:1,integrity:[{module:'planning',count:2},{module:'private',count:5}]};
+ assert.deepEqual(D.compareReports(a,b),{status:'compared',differences:[{module:'planning',local:3,other:2}]});
+ assert.equal(D.compareReports(a,{}).status,'unknown');
+});
