@@ -8311,6 +8311,7 @@ document.addEventListener('click', event => {
   const AUTH_KEY25 = 'samenThuisPersonalAuthV1';
   const personalPreferencesCore25 = window.SamenThuisPersonalPreferences;
   let authSession25 = null;
+  let authRefresh25 = null;
   let authNotice25 = '';
   let authBusy25 = false;
   let personalPreferencesReady25 = false;
@@ -8335,10 +8336,25 @@ document.addEventListener('click', event => {
   async function readySession25() {
     if (!authSession25?.access_token || !authSession25?.refresh_token) return null;
     if (Number(authSession25.expires_at || 0) > Date.now() + 60000) return authSession25;
-    const next = await authRequest25('/auth/v1/token?grant_type=refresh_token', { refresh_token: authSession25.refresh_token });
-    authSession25 = { ...next, expires_at: Date.now() + Number(next.expires_in || 3600) * 1000 };
-    localStorage.setItem(AUTH_KEY25, JSON.stringify(authSession25));
-    return authSession25;
+    if (authRefresh25) return authRefresh25;
+    const original = authSession25;
+    authRefresh25 = (async () => {
+      try {
+        const next = await authRequest25('/auth/v1/token?grant_type=refresh_token', { refresh_token: original.refresh_token });
+        if (authSession25 !== original) return null;
+        if (!next.access_token || !next.refresh_token || next.user?.id !== original.user?.id) throw new Error('Ongeldige sessievernieuwing.');
+        authSession25 = { ...next, expires_at: Date.now() + Number(next.expires_in || 3600) * 1000 };
+        localStorage.setItem(AUTH_KEY25, JSON.stringify(authSession25));
+        return authSession25;
+      } catch (error) {
+        if (authSession25 === original && /refresh token.*(not found|already used|invalid)|invalid refresh token/i.test(error.message || '')) {
+          authNotice25 = 'Je sessie is verlopen. Meld je opnieuw aan met hetzelfde account. Verwijder geen lokale gegevens.';
+          if (current === 'settings') render();
+        }
+        throw error;
+      }
+    })();
+    try { return await authRefresh25; } finally { authRefresh25 = null; }
   }
   window.SamenThuisAuth25 = { session: () => authSession25, ready: readySession25, base: authBase25, headers: authHeaders25 };
   function uiDefault25() { return personalPreferencesCore25?.DEFAULT_UI || { theme: 'system', accent: 'purple', accentColor: '#7057d9', density: 'comfortable' }; }
