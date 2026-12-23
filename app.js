@@ -1929,6 +1929,18 @@ function downloadBackup(file) {
   toast('Back-upbestand gemaakt; SportCoach staat er niet in');
 }
 
+function askBackupPassword(confirmPassword=false){
+  return new Promise(resolve=>{
+    const dialog=document.createElement('dialog');
+    dialog.innerHTML='<form method="dialog"><h2>Back-upwachtwoord</h2><p>Minimaal 12 tekens. Bewaar dit wachtwoord veilig.</p><label>Wachtwoord <input type="password" autocomplete="off" minlength="12" required data-password></label>'+(confirmPassword?'<label>Herhaal wachtwoord <input type="password" autocomplete="off" minlength="12" required data-repeat></label>':'')+'<p role="status"></p><div class="button-row"><button type="button" data-cancel>Annuleren</button><button type="submit">Verder</button></div></form>';
+    const finish=value=>{dialog.remove();resolve(value);};
+    dialog.querySelector('[data-cancel]').onclick=()=>finish(null);
+    dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});
+    dialog.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const p=dialog.querySelector('[data-password]').value;if(confirmPassword&&p!==dialog.querySelector('[data-repeat]').value){dialog.querySelector('[role=status]').textContent='Wachtwoorden komen niet overeen.';return;}finish(p);});
+    document.body.append(dialog);
+    try{dialog.showModal();}catch{finish(null);}
+  });
+}
 async function exportBackup(encrypted=false) {
   const identity=ACTIVE_IDENTITY;
   const backupData = { ...data };
@@ -1939,10 +1951,10 @@ async function exportBackup(encrypted=false) {
   delete backupData.meta.__tabRev;
   let payload=JSON.stringify(backupData,null,2);
   if(encrypted){
-    const password=prompt('Back-upwachtwoord (minimaal 12 tekens). Bewaar dit veilig.');
+    const password=await askBackupPassword(true);
     if(password===null)return;
     if(password.length<12){toast('Gebruik minimaal 12 tekens');return;}
-    if(prompt('Herhaal het back-upwachtwoord')!==password){toast('Wachtwoorden komen niet overeen');return;}
+    if(identity!==ACTIVE_IDENTITY||identitySwitching)return;
     try{payload=await window.SamenThuisBackupCrypto.encrypt(payload,password);}catch{toast('Versleuteling mislukt; geen bestand gemaakt');return;}
     if(identity!==ACTIVE_IDENTITY||identitySwitching)return;
   }
