@@ -100,6 +100,7 @@
 
   async function accountSyncRound({ manual, resolutions }) {
     let outcome = 'error';
+    st.comparison = null; st.sectionReport = []; st.reportSlot = null;
     syncError = ''; updateSyncBadge();
     try {
       if (!window.crypto?.subtle) throw new Error('Versleuteling vereist HTTPS');
@@ -252,6 +253,7 @@
       outcome = result.status;
       st.health = result.status;
       st.sectionReport = Object.keys(HS.sectionsOf(data)).sort().map(section => ({ section, status: result.conflicts.some(x => x.section === section) ? 'Conflict' : result.failed.some(x => x.section === section) ? 'Mislukt' : !commit.committed ? 'Niet bevestigd' : result.pushed.includes(section) ? 'Verstuurd' : pulled.includes(section) ? 'Ontvangen' : result.status === 'ok' && base[section] && base[section].hash === HS.hashValue(HS.sectionsOf(data)[section]) ? 'Basis bevestigd' : 'Niet bevestigd' }));
+      st.reportSlot = slot();
       st.comparison = result.status === 'ok' && commit.committed ? Object.fromEntries(Object.entries(base).filter(([section, entry]) => Object.prototype.hasOwnProperty.call(HS.sectionsOf(data), section) && entry.hash === HS.hashValue(HS.sectionsOf(data)[section])).map(([section, entry]) => [section, entry.version])) : null;
       if (result.status === 'ok') {
         syncConfig.lastSyncedAt = new Date().toISOString(); // per identiteit vastgelegd in de versie-administratie (writeBases)
@@ -491,6 +493,8 @@
     try {
       const membership = await cloud().membership();
       if (AUTH.session()?.user?.id !== uid || IDENT.switching()) return;
+      if (st.busy || syncing) return;
+      if (st.household?.id !== membership?.id) { st.comparison = null; st.sectionReport = []; st.reportSlot = null; }
       st.household = membership;
       st.message = membership ? 'Huishouden opgehaald. Gegevenssynchronisatie is hiermee niet bevestigd.' : 'Dit account is nog geen lid van een huishouden.';
     } catch (error) {
@@ -501,7 +505,7 @@
   }
 
   async function copyComparison() {
-    if (!st.comparison || !st.household || IDENT.switching() || AUTH.session()?.user?.id !== st.uid) return;
+    if (!st.comparison || st.reportSlot !== slot() || !st.household || IDENT.switching() || AUTH.session()?.user?.id !== st.uid) return;
     const sections = HS.sectionsOf(data), base = readBases(slot());
     const report = Object.entries(st.comparison).sort(([a], [b]) => a.localeCompare(b)).map(([section, version]) => ({ section, version, locallyConfirmed: base[section]?.version === version && base[section]?.hash === HS.hashValue(sections[section]) }));
     try {
@@ -511,7 +515,7 @@
   }
 
   function sectionReport() {
-    if (!st.sectionReport.length) return '<p class="muted">Nog geen onderdeelrapport in deze sessie. Start een synchronisatieronde.</p>';
+    if (st.reportSlot !== slot() || !st.sectionReport.length) return '<p class="muted">Nog geen onderdeelrapport in deze sessie. Start een synchronisatieronde.</p>';
     return '<details><summary>Synchronisatie per onderdeel</summary><p class="muted">Resultaat van de laatst verwerkte ronde op dit apparaat; geen bewijs dat je huisgenoot dezelfde gegevens heeft.</p><ul class="list">' + st.sectionReport.map(x => '<li class="list-item"><span>' + esc2(label(x.section)) + '</span><strong>' + esc2(x.status) + '</strong></li>') .join('') + '</ul>' + (st.comparison ? '<button type="button" class="secondary" data-acct-comparison>Vergelijkingsrapport kopiëren</button>' : '') + '</details>';
   }
 
