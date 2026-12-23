@@ -54,7 +54,7 @@
    },
    setAccount,
    markSyncSuccess(){lastSuccess=new Date().toISOString();},
-   recordSync(kind){store.record(D.syncCode(kind,navigator.onLine===false));},
+   recordSync(kind,source,error){store.record(error?.code==='PGRST003'?'SERVER_POOL':D.syncCode(kind,navigator.onLine===false),{source,errorType:error?.name,status:error?.status,serverCode:error?.code});},
    record(code){store.record(code);},
    report(){return report();},
    clear(){store.clear();},
@@ -135,6 +135,6 @@
  }catch{if(account===scope&&output.isConnected)output.textContent='Rapport niet leesbaar of te groot (maximaal 256 KB).';}
  finally{input.value='';}
  });
- window.addEventListener('error',()=>store.record('APP_ERROR'));
- window.addEventListener('unhandledrejection',()=>store.record('APP_ERROR'));
+ window.addEventListener('error',e=>{let script;try{const u=new URL(e.filename,location.href);if(u.origin===location.origin)script=u.pathname.split('/').pop();}catch{}store.record('APP_ERROR',{source:'global',errorType:e.error?.name,script,line:e.lineno});});
+ window.addEventListener('unhandledrejection',e=>store.record('APP_ERROR',{source:'global',errorType:e.reason?.name,status:e.reason?.status,serverCode:e.reason?.code}));
 })();
