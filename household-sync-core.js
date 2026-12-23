@@ -261,7 +261,7 @@
         try { return await call(path); }
         catch (error) {
           const transient = [502, 503, 504].includes(error.status) || error.name === 'TimeoutError';
-          if (!transient || attempt >= 2) throw error;
+          if (!transient || attempt >= 2 || error.code === 'PGRST003' || /connection pool|acquiring connection/i.test(error.message || '')) throw error;
           await new Promise(resolve => timers.setTimeout(resolve, 750 * (attempt + 1)));
         }
       }
