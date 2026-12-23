@@ -9617,6 +9617,11 @@ document.addEventListener('change',async event=>{
     const incoming=JSON.parse(text);
     const modules={planning:'Agenda',groceries:'Boodschappen',chores:'Huishouden',stock:'Voorraad',trips:'Reizen',cars:'Voertuigen',fuelEntries:'Tankbeurten'};
     const preview=Object.entries(modules).map(([key,label])=>label+': huidig '+(Array.isArray(data[key])?data[key].length:'onbekend')+', back-up '+(Array.isArray(incoming[key])?incoming[key].length:'niet aanwezig'));
+    const currentLedger=data.budgetV23?.financialLedger, backupLedger=incoming.budgetV23?.financialLedger;
+    for(const [key,label] of Object.entries({expenses:'Uitgaven',incomes:'Inkomsten',recurringBills:'Vaste lasten'})){
+      preview.push(label+': huidig '+(Array.isArray(currentLedger?.[key])?currentLedger[key].length:'onbekend')+', back-up '+(Array.isArray(backupLedger?.[key])?backupLedger[key].length:'niet aanwezig'));
+    }
+    preview.push('Rabobank-potjes: huidig '+(Array.isArray(data.budgetV23?.finPots)?data.budgetV23.finPots.length:'onbekend')+', back-up '+(Array.isArray(incoming.budgetV23?.finPots)?incoming.budgetV23.finPots.length:'niet aanwezig'));
     output.textContent='Structuur en herkomstcontrole geslaagd. Er is niets hersteld. '+preview.join(' · ')+'. Aantallen zijn indicatief; volledigheid en cloudstatus zijn niet gecontroleerd.';
   }catch{if(output.isConnected)output.textContent='Bestand ongeldig, niet leesbaar of groter dan 20 MB.';}
   finally{input.value='';}
