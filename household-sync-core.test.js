@@ -250,3 +250,17 @@ test('leesverzoeken begrensd; authenticatiefouten en writes nooit herhaald', asy
     assert.equal(calls, expected);
   }
 });
+
+test('membership selects own account and refuses missing identity', async () => {
+  let calls=0;
+  const client=uid=>H.createCloud({url:'https://x.supabase.co',anonKey:'k',getToken:async()=> 'token',getUserId:async()=>uid,fetchImpl:async u=>{
+    calls++;
+    const q=new URL(u).searchParams;
+    assert.equal(q.get('user_id'),'eq.'+uid);
+    return {ok:true,status:200,json:async()=>[{role:uid==='A'?'owner':'member',households:{id:'hh1'}}]};
+  }});
+  assert.equal((await client('A').membership()).role,'owner');
+  assert.equal((await client('B').membership()).role,'member');
+  await assert.rejects(client('').membership(),/Aanmeldaccount/);
+  assert.equal(calls,2);
+});
