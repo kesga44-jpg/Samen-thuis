@@ -869,7 +869,7 @@ function renderToday() {
     <div class="stat-row st-today-stats" data-widget18="todayStats">${[['chores','Huishoudtaken',pending.length,'Open vandaag'],['groceries','Boodschappen',unbought.length,'Op de lijst'],['stock','Voorraad',low.length,'Bijna op'],['planning','Agenda',todayPlanning.length,'Vandaag']].map(([page,label,count,detail]) => `<button type="button" class="stat st-metric" data-view="${page}"><span>${label}</span><strong>${count}</strong><small>${detail} <span aria-hidden="true">→</span></small></button>`).join('')}</div>
     <div class="grid two st-today-priorities" data-dashboard-group>
       <section class="card" data-widget18="todayChores"><div class="card-head"><h2>Vandaag in huis</h2><button class="text-btn" data-view="chores">Hele week</button></div><div class="list">${todayChores.length ? todayChores.map(({ chore }) => choreOccurrenceRow(chore, todayISO())).join('') : empty('Vandaag geen huishoudtaken')}</div></section>
-      <section class="card" data-widget18="todayAgenda"><div class="card-head"><h2>Op de agenda</h2><button class="text-btn" data-view="planning">Week bekijken</button></div><div class="list">${upcoming.slice(0, 5).map(item => basicRow(item.title, `${fmtDate(item.date)} · ${item.time || 'Hele dag'}`, calendarById(item.calendarId).name)).join('') || empty('Nog niets gepland')}</div></section>
+      <section class="card" data-widget18="todayAgenda"><div class="card-head"><h2>Op de agenda</h2><button class="text-btn" data-view="planning">Week bekijken</button></div><div class="list">${upcoming.slice(0, 5).map(item => basicRow(item.title, `${fmtDate(item.date)} · ${item.time || 'Hele dag'} · ${calendarById(item.calendarId).name}`)).join('') || empty('Nog niets gepland')}</div></section>
       <section class="card" data-widget18="todayGroceries"><div class="card-head"><h2>Boodschappen</h2><button class="text-btn" data-view="groceries">Open lijst</button></div><div class="list">${unbought.slice(0, 5).map(groceryRow).join('') || empty('De lijst is leeg')}</div></section>
       <section class="card" data-widget18="lowStock"><div class="card-head"><h2>Bijna op</h2><button class="text-btn" data-view="stock">Voorraad bekijken</button></div><div class="list">${low.slice(0, 5).map(item => basicRow(item.title, `${item.amount} ${esc(item.unit)} in huis`, 'Aanvullen', 'red')).join('') || empty('Voorraad is op peil')}</div></section>
     </div>
@@ -1117,6 +1117,7 @@ function renderSettings() {
     <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Apparaten</p><h2>Versleutelde synchronisatie</h2></div><span class="tag ${configured ? 'green' : ''}">${configured ? 'Verbonden' : 'Code invullen'}</span></div><p>Vul op elk apparaat dezelfde geheime huishoudcode in. De overige verbindingsgegevens zijn al ingesteld. De oude code-sync is in deze client gepauzeerd; oude servertoegang blijft bestaan tot DB-1.</p>
       <form id="syncForm" class="form-grid compact-form"><div class="field"><label for="syncHouseholdCode">${ACTIVE_IDENTITY.mode === 'account' ? 'Geheime huishoudcode van dit huishouden (minimaal 12 tekens)' : 'Geheime huishoudcode (minimaal 12 tekens)'}</label><input id="syncHouseholdCode" name="householdCode" type="password" value="${esc(syncConfig.householdCode)}" minlength="12" autocomplete="off" placeholder="Jullie gedeelde geheime code"><div class="button-row"><button type="button" class="secondary" data-sync-code-show aria-pressed="false">Code tonen</button><button type="button" class="secondary" data-sync-code-copy>Code kopiëren</button></div><p class="muted small">Dit is de geheime encryptiecode, niet de uitnodigingscode. Deel deze alleen met je huisgenoot.</p></div><div class="button-row"><button class="primary" type="submit">Bewaren en verbinden</button>${configured ? '<button class="secondary" type="button" data-sync-now>Nu synchroniseren</button>' : ''}</div></form><div class="sync-detail"><strong>Automatische synchronisatie</strong><p>Wijzigingen worden na ongeveer 1,2 seconde verzonden. Als de app open is, controleert hij daarnaast elke 30 seconden op nieuwere gegevens van je andere apparaten.</p><p><strong>Laatst gesynchroniseerd:</strong> ${esc(syncTimeLabel(syncConfig.lastSyncedAt))}</p><p class="muted small">De knop “Nu synchroniseren” blijft alleen als noodknop; normaal hoef je die niet te gebruiken.</p></div>
     </section>
+    ${window.SamenThuisDiagnosticRuntime?.html() || ""}
     ${renderCalendarSettings()}
     ${renderSyncConflictCard()}
     <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Gegevens</p><h2>Back-up</h2></div></div><p>Maak een JSON-back-up of herstel een eerdere back-up. SportCoach-gegevens en apparaatinstellingen (zoals de weerlocatie) worden niet in deze JSON opgenomen of erdoor hersteld. Een back-up wordt alleen teruggezet in het account en huishouden waar hij vandaan komt. Een afzonderlijke veilige SportCoach-export is nog niet beschikbaar. Herstellen vervangt de overige gegevens op dit apparaat; Importeren voegt die samen. De synchronisatiecode en sleutel worden niet in de back-up gezet.</p><div class="button-row"><button class="secondary" data-action="backup">Back-up maken</button><button class="secondary" data-action="restore">Back-up herstellen (vervangen)</button></div></section>
@@ -2180,6 +2181,20 @@ document.addEventListener('click', event => {
     const item = data.trips.find(t => t.id === tripAgenda.dataset.tripAgenda);
     if (!item || !/^\d{4}-\d{2}-\d{2}$/.test(item.date || '') || !Number.isFinite(Date.parse(item.date)) || new Date(item.date).toISOString().slice(0,10)!==item.date) { toast('Voeg eerst een geldige datum toe'); return; }
     saveLinkedAgenda({sourceField:'tripItemId',sourceId:item.id,title:item.title,date:item.date}); return;
+  }
+  const homeLink = event.target.closest('[data-attention-home-link]');
+  if (homeLink) {
+    const item = data.home.find(h=>h.id===homeLink.dataset.attentionHomeLink);
+    if (!item || linkedHomeChore(item)) return;
+    const candidates = data.chores.filter(c=>!c.homeItemId);
+    if (!candidates.length) { toast('Geen ongekoppelde taken beschikbaar'); return; }
+    const raw = prompt('Kies bestaande taak voor '+item.title+':\n'+candidates.map((c,i)=>(i+1)+'. '+c.title+' · '+(c.due||'geen datum')).join('\n'));
+    if (raw===null) return;
+    const chosen = candidates[Number(raw)-1];
+    if (!chosen || chosen.homeItemId || linkedHomeChore(item)) { toast('Geen geldige taak gekozen'); return; }
+    if (!confirm('Koppel '+chosen.title+' aan '+item.title+'?')) return;
+    chosen.homeItemId=item.id;
+    save(); render(); toast('Bestaande taak gekoppeld'); return;
   }
   const homeChore = event.target.closest('[data-home-chore]');
   if (homeChore) {
@@ -6743,23 +6758,16 @@ document.addEventListener('click', event => {
     const fuel = (data.fuelEntries || []).filter(f => Number(f.total)>0 && !expenses.some(e=>e.externalId==='fuel:'+f.id));
     const trips = (data.tripFolders || []).filter(f=>f.startDate>=today && !(data.budgetV23?.goals || []).some(g=>g.tripFolderId===f.id));
     const home = data.home.filter(h=>['Onderhoud','Klus'].includes(h.category)&&h.due&&h.due<=today&&!data.chores.some(c=>c.homeItemId===h.id));
-    const rows = [
-      ['stock',low.length,'Voorraad bijna op, nog niet op boodschappenlijst'],
-      ['auto24',fuel.length,'Tankbeurten zonder gekoppelde boeking'],
-      ['trips',trips.length,'Komende reizen zonder gekoppeld spaardoel'],
-      ['home',home.length,'Woningklussen met verstreken of huidige datum zonder gekoppelde taak']
-    ].filter(row=>row[1]>0);
-    const count = rows.reduce((sum, row) => sum + row[1], 0);
-    if (!detail) return `<section class="dashboard-page-widget25 card" data-widget18="integration">
-      <div><p class="eyebrow">SAMENHANG</p><h3>Aandachtspunten</h3>
-      <p>${count ? rows.map(([page,n]) => esc(sections[page].label) + ' (' + n + ')').join(' · ') : 'Geen openstaande aandachtspunten.'}</p></div>
-      <a class="secondary" href="#/attention">Bekijk overzicht</a></section>`;
-    return `<section class="card st-attention"><p class="eyebrow">Samenhang</p>
+    const groups = [
+      ['Voorraad', low.map(s => [s.title, s.amount+' '+(s.unit||'')+' · minimum '+s.min, '<button class="secondary" data-stock-shop="'+esc(s.id)+'">Op boodschappenlijst</button>'])],
+      ['Auto', fuel.map(f => [(data.cars||[]).find(c=>c.id===f.carId)?.name || 'Tankbeurt', fmtDate(f.date)+' · '+f.liters+' L · € '+Number(f.total).toFixed(2), '<button class="secondary" data-attention-fuel="'+esc(f.id)+'">Boeking koppelen</button>'])],
+      ['Reizen', trips.map(f => [f.name, fmtDate(f.startDate), '<button class="secondary" data-trip-savings="'+esc(f.id)+'">Spaardoel koppelen</button>'])],
+      ['Woning', home.map(h => [h.title, fmtDate(h.due), '<button class="secondary" data-home-chore="'+esc(h.id)+'">Taak aanmaken</button><button class="secondary" data-attention-home-link="'+esc(h.id)+'">Bestaande taak koppelen</button>'])]
+    ].filter(g=>g[1].length);
+    const count = groups.reduce((sum,g)=>sum+g[1].length,0);
+    return `<section class="card st-attention" data-widget18="integration"><p class="eyebrow">Samenhang</p>
       <h2>${count === 1 ? '1 aandachtspunt' : count + ' aandachtspunten'}</h2>
-      ${rows.map(([page,n,label]) => `<div class="st-attention-row">
-        <div><strong>${esc(sections[page].label)} (${n})</strong><p>${esc(label)}</p></div>
-        <a class="secondary" href="#/${page}" aria-label="Open ${esc(sections[page].label)}">Open</a>
-      </div>`).join('')}
+      ${groups.map(([name,items])=>`<h3>${esc(name)} (${items.length})</h3>${items.map(([title,subtitle,action])=>`<div class="st-attention-row" style="flex-wrap:wrap"><div class="item-main"><strong>${esc(title)}</strong><p>${esc(subtitle)}</p></div>${action}</div>`).join('')}`).join('')}
       <p class="muted">${count ? 'Controleer eerst of de uitgave of taak al is verwerkt.' : 'Alles is bijgewerkt. Er zijn geen openstaande aandachtspunten.'}</p>
     </section>`;
   }
@@ -7015,6 +7023,32 @@ document.addEventListener('click', event => {
       ? `Brandstof gesynchroniseerd: ${counts.added} toegevoegd, ${counts.updated} bijgewerkt`
       : 'Alle tankbeurten waren al gekoppeld');
   }
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-attention-fuel]');
+    if (!button) return;
+    const fuel = (data.fuelEntries || []).find(f => f.id === button.dataset.attentionFuel);
+    if (!fuel || !fuel.date || !(Number(fuel.total)>0)) return;
+    try {
+      const ctx = fuelLedgerContext25(false);
+      if (!ctx || ctx.ledger.expenses.some(e=>e.externalId==='fuel:'+fuel.id)) return;
+      const candidates = ctx.ledger.expenses.filter(e=>!e.externalId && !e.link && !(e.links||[]).length && !e.fixedBillId && e.scope!=='personal' && e.date===fuel.date && Number(e.amountCents)===Math.round(Number(fuel.total)*100));
+      const choice = prompt('Koppel tankbeurt aan een bestaande boeking of maak een nieuwe:\n0. Nieuwe boeking\n'+candidates.map((e,i)=>(i+1)+'. '+e.description+' · '+moneyLedger25(e.amountCents)).join('\n'),'0');
+      if (choice===null || !/^\d+$/.test(choice)) return;
+      if (choice==='0') {
+        if (!confirm('Nieuwe brandstofboeking aanmaken? Controleer dat deze nog niet bestaat.')) return;
+        const result = syncFuelEntry25(fuel);
+        if (result.action!=='added') { toast('Geen nieuwe boeking aangemaakt'); return; }
+        finishFuelLedger25(result.ctx);
+      } else {
+        const entry = candidates[Number(choice)-1];
+        if (!entry || !confirm('Koppel bestaande boeking '+entry.description+' zonder bedrag of potje te wijzigen?')) return;
+        ledgerCore25.updateEntry(ctx.ledger,'expenses',entry.id,{amount:entry.amountCents/100,externalId:'fuel:'+fuel.id,link:{module:'auto',id:fuel.id}},ctx.pots,{allowOverdraw:true});
+        finishFuelLedger25(ctx);
+      }
+      render(); toast('Tankbeurt gekoppeld');
+    } catch (error) { toast(error.message || 'Koppeling mislukt'); }
+  });
 
   window.addEventListener('samen-thuis:fuel-upsert', event => {
     const fuel = (data.fuelEntries || []).find(item => item.id === event.detail?.fuelId);
