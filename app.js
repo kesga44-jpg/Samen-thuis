@@ -8357,10 +8357,19 @@ document.addEventListener('click', event => {
     if (Number(authSession25.expires_at || 0) > Date.now() + 60000) return authSession25;
     if (authRefresh25) return authRefresh25;
     const original = authSession25;
-    authRefresh25 = (async () => {
+    const refresh = async () => {
       try {
+        if (authSession25 !== original) return null;
+        const stored = JSON.parse(localStorage.getItem(AUTH_KEY25) || 'null');
+        if (!stored || stored.user?.id !== original.user?.id) return null;
+        if (stored.refresh_token !== original.refresh_token && stored.access_token && Number(stored.expires_at) > Date.now() + 60000) {
+          authSession25 = stored;
+          return stored;
+        }
         const next = await authRequest25('/auth/v1/token?grant_type=refresh_token', { refresh_token: original.refresh_token });
         if (authSession25 !== original) return null;
+        const latest = JSON.parse(localStorage.getItem(AUTH_KEY25) || 'null');
+        if (!latest || latest.user?.id !== original.user?.id || latest.refresh_token !== stored.refresh_token) return null;
         if (!next.access_token || !next.refresh_token || next.user?.id !== original.user?.id) throw new Error('Ongeldige sessievernieuwing.');
         authSession25 = { ...next, expires_at: Date.now() + Number(next.expires_in || 3600) * 1000 };
         localStorage.setItem(AUTH_KEY25, JSON.stringify(authSession25));
@@ -8373,7 +8382,8 @@ document.addEventListener('click', event => {
         }
         throw error;
       }
-    })();
+    };
+    authRefresh25 = navigator.locks?.request ? navigator.locks.request('samen-thuis-auth-refresh-v25', refresh) : refresh();
     try { return await authRefresh25; } finally { authRefresh25 = null; }
   }
   window.SamenThuisAuth25 = { session: () => authSession25, ready: readySession25, base: authBase25, headers: authHeaders25 };
