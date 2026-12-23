@@ -1122,7 +1122,7 @@ function renderSettings() {
     ${window.SamenThuisDiagnosticRuntime?.integrityHtml({planning:data.planning,trips:data.trips,stock:data.stock,chores:data.chores,groceries:data.groceries,tripFolders:data.tripFolders,tripSections:data.tripSections,cars:data.cars,fuelEntries:data.fuelEntries,expenses:data.budgetV23?.financialLedger?.expenses,incomes:data.budgetV23?.financialLedger?.incomes,potSnapshots:data.budgetV23?.financialLedger?.potSnapshots,finPots:data.budgetV23?.finPots,recurringBills:data.budgetV23?.financialLedger?.recurringBills}) || ""}
     ${renderCalendarSettings()}
     ${renderSyncConflictCard()}
-    <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Gegevens</p><h2>Back-up & herstel</h2></div></div>${backupHistoryHtml()}<p>Maak een JSON-back-up of herstel een eerdere back-up. SportCoach-gegevens en apparaatinstellingen (zoals de weerlocatie) worden niet in deze JSON opgenomen of erdoor hersteld. Een back-up wordt alleen teruggezet in het account en huishouden waar hij vandaan komt. Een afzonderlijke veilige SportCoach-export is nog niet beschikbaar. Herstellen vervangt de overige gegevens op dit apparaat; Importeren voegt die samen. De synchronisatiecode en sleutel worden niet in de back-up gezet.</p><p><strong>Let op:</strong> het JSON-bestand bevat leesbare huishoudgegevens. Bewaar het op een veilige locatie. Een export is geen bewijs dat alle gegevens op de server zijn gesynchroniseerd.</p><p>Maak vóór herstel een nieuwe back-up van je huidige gegevens. Controleer het account en huishouden voordat je gegevens vervangt.</p><div class="button-row"><button class="secondary" data-action="backup">Back-up maken</button><button class="secondary" data-action="restore">Back-up herstellen (vervangen)</button></div><details><summary>Back-up controleren zonder herstel</summary><p>Kies een JSON-bestand. Er worden geen huishoudgegevens gewijzigd.</p><input type="file" accept=".json,application/json" data-backup-validate><p role="status" data-backup-validation></p></details><div></div></section>
+    <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Gegevens</p><h2>Back-up & herstel</h2></div></div>${backupHistoryHtml()}<p>Maak een JSON-back-up of herstel een eerdere back-up. SportCoach-gegevens en apparaatinstellingen (zoals de weerlocatie) worden niet in deze JSON opgenomen of erdoor hersteld. Een back-up wordt alleen teruggezet in het account en huishouden waar hij vandaan komt. Een afzonderlijke veilige SportCoach-export is nog niet beschikbaar. Herstellen vervangt de overige gegevens op dit apparaat; Importeren voegt die samen. De synchronisatiecode en sleutel worden niet in de back-up gezet.</p><p><strong>Let op:</strong> het JSON-bestand bevat leesbare huishoudgegevens. Bewaar het op een veilige locatie. Een export is geen bewijs dat alle gegevens op de server zijn gesynchroniseerd.</p><p>Maak vóór herstel een nieuwe back-up van je huidige gegevens. Controleer het account en huishouden voordat je gegevens vervangt.</p><div class="button-row"><button class="secondary" data-action="backup">Back-up maken</button><button type="button" class="secondary" data-backup-encrypted>Versleutelde back-up maken</button><button class="secondary" data-action="restore">Back-up herstellen (vervangen)</button></div><details><summary>Back-up controleren zonder herstel</summary><p>Kies een JSON-bestand. Er worden geen huishoudgegevens gewijzigd.</p><input type="file" accept=".json,application/json" data-backup-validate><p role="status" data-backup-validation></p></details><div></div></section>
     ${recoveryCard()}
     ${retainedDataCard()}
     <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Apple Opdracht</p><h2>Eenvoudig tekstformaat</h2></div></div><p>Laat de Opdracht per afspraak één regel maken:</p><pre><code>Agendanaam | 2026-09-04 | 09:00 | Titel</code></pre><p>De persoon volgt uit de agenda. Een vijfde veld met Kees, Daphne of Samen is optioneel en gaat voor de agendakeuze. Een zesde veld mag de eindtijd bevatten. Bij onbekende namen kies je de persoon één keer.</p><p>Dit is de handmatige import. Voor automatische verwerking gebruik je de Apple Agenda-koppeling in Instellingen.</p></section>
@@ -1929,7 +1929,7 @@ function downloadBackup(file) {
   toast('Back-upbestand gemaakt; SportCoach staat er niet in');
 }
 
-async function exportBackup() {
+async function exportBackup(encrypted=false) {
   const identity=ACTIVE_IDENTITY;
   const backupData = { ...data };
   delete backupData.sportCoach;
@@ -1937,7 +1937,16 @@ async function exportBackup() {
   // Herkomst vastleggen: een back-up van een account wordt nooit automatisch aan een ander account gekoppeld.
   backupData.meta = { ...(data.meta || {}), exportIdentity: ACTIVE_IDENTITY.mode === 'account' ? { mode: 'account', accountId: ACTIVE_IDENTITY.accountId, householdId: ACTIVE_IDENTITY.householdId } : { mode: 'local' } };
   delete backupData.meta.__tabRev;
-  const file = new File([JSON.stringify(backupData, null, 2)], `samen-thuis-backup-${todayISO()}.json`, { type: 'application/json' });
+  let payload=JSON.stringify(backupData,null,2);
+  if(encrypted){
+    const password=prompt('Back-upwachtwoord (minimaal 12 tekens). Bewaar dit veilig.');
+    if(password===null)return;
+    if(password.length<12){toast('Gebruik minimaal 12 tekens');return;}
+    if(prompt('Herhaal het back-upwachtwoord')!==password){toast('Wachtwoorden komen niet overeen');return;}
+    try{payload=await window.SamenThuisBackupCrypto.encrypt(payload,password);}catch{toast('Versleuteling mislukt; geen bestand gemaakt');return;}
+    if(identity!==ACTIVE_IDENTITY||identitySwitching)return;
+  }
+  const file=new File([payload],`samen-thuis-backup-${todayISO()}${encrypted?'-versleuteld':''}.json`,{type:'application/json'});
   const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isAppleMobile && navigator.share && navigator.canShare?.({ files: [file] })) {
     try {
@@ -9626,3 +9635,5 @@ document.addEventListener('change',async event=>{
   }catch{if(output.isConnected)output.textContent='Bestand ongeldig, niet leesbaar of groter dan 20 MB.';}
   finally{input.value='';}
 });
+
+document.addEventListener('click',event=>{if(event.target.closest?.('[data-backup-encrypted]'))exportBackup(true);});
