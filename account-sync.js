@@ -670,7 +670,7 @@
     },
     diagnosticQueue: () => {
       if(IDENT.switching()||!accountMode()||AUTH.session()?.user?.id!==st.uid||!st.household?.id)return {status:'unknown'};
-      try{return {status:'local',pending:pendingSections().length,conflicts:st.conflicts.length,financialConflicts:st.finance.filter(x=>x.record.status==='open'&&x.record.scope!==FINC.LEGACY_SCOPE).length,busy:!!st.busy};}
+      try{const pending=pendingSections();const known=['planning','meals','groceries','chores','stock','trips','tripFolders','tripSections','cars','fuelEntries','budgetV23','home','freezer','ideas'];return {status:'local',pending:pending.length,pendingModules:pending.filter(k=>known.includes(k)),otherPending:pending.filter(k=>!known.includes(k)).length,conflicts:st.conflicts.length,financialConflicts:st.finance.filter(x=>x.record.status==='open'&&x.record.scope!==FINC.LEGACY_SCOPE).length,busy:!!st.busy};}
       catch{return {status:'unknown'};}
     },
     diagnosticAccount: () => {
