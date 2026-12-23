@@ -42,3 +42,8 @@ test('integrity inspection counts duplicate and missing identifiers without expo
  assert.equal(D.inspectRows([]).status,'checked');
  assert.equal(rows.length,3);
 });
+
+test('reference checks distinguish missing and orphaned links',()=>{
+ assert.deepEqual(D.inspectLinks([{carId:'a'},{carId:'b'},{}],[{id:'a'}],'carId'),{status:'attention',missing:1,broken:1});
+ assert.equal(D.inspectLinks([],undefined,'carId').status,'unknown');
+});
