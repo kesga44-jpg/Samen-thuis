@@ -79,8 +79,10 @@
   });
   const esc2 = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  let serverCooldownUntil = 0;
   async function accountSync({ manual = false, resolutions = {} } = {}) {
     syncIdentity();
+    if (Date.now() < serverCooldownUntil) { if (manual) toast('Server tijdelijk overbelast. Probeer over een minuut opnieuw.'); scheduleRetry(Math.max(1000, serverCooldownUntil - Date.now())); return { status: 'server' }; }
     // Al een ronde bezig in dit tabblad: niet parallel starten, wel direct daarna nog één ronde (niets gaat verloren).
     if (syncing || st.busy) { rerunRequested = true; return { status: 'busy' }; }
     if (!navigator.onLine) { if (manual) toast('Geen internetverbinding; wijzigingen blijven lokaal bewaard'); syncError = ''; st.message = 'Offline: lokale wijzigingen worden later gesynchroniseerd.'; return { status: 'offline' }; }
@@ -252,6 +254,8 @@
       if (CHANNEL) CHANNEL.post('sync-finished', { slot: roundSlot, status: result.status });
       outcome = result.status;
       st.health = result.status;
+      if (result.status !== 'ok') window.SamenThuisDiagnosticRuntime?.recordSync(result.status);
+      for (const failure of (result.failed || [])) window.SamenThuisDiagnosticRuntime?.recordSync(failure.error?.kind);
       st.sectionReport = Object.keys(HS.sectionsOf(data)).sort().map(section => ({ section, status: result.conflicts.some(x => x.section === section) ? 'Conflict' : result.failed.some(x => x.section === section) ? 'Mislukt' : !commit.committed ? 'Niet bevestigd' : result.pushed.includes(section) ? 'Verstuurd' : pulled.includes(section) ? 'Ontvangen' : result.status === 'ok' && base[section] && base[section].hash === HS.hashValue(HS.sectionsOf(data)[section]) ? 'Basis bevestigd' : 'Niet bevestigd' }));
       st.reportSlot = slot();
       st.comparison = result.status === 'ok' && commit.committed ? Object.fromEntries(Object.entries(base).filter(([section, entry]) => Object.prototype.hasOwnProperty.call(HS.sectionsOf(data), section) && entry.hash === HS.hashValue(HS.sectionsOf(data)[section])).map(([section, entry]) => [section, entry.version])) : null;
@@ -285,8 +289,10 @@
     } catch (error) {
       if (error && error.name === 'StaleIdentity') { st.message = error.message; syncError = ''; return { status: 'identity-changed' }; }
       const c = error && error.codeError ? { kind: 'key', message: error.message } : HS.classifyError(error);
+      window.SamenThuisDiagnosticRuntime?.recordSync(c.kind);
       if (!(error && error.codeError)) console.error('Accountsynchronisatie mislukt', error);
       st.health = c.kind;
+      if (c.kind === 'server') { serverCooldownUntil = Date.now() + 60000; scheduleRetry(60000); }
       syncError = c.kind === 'network' ? '' : c.message; st.message = c.message;
       if (manual) toast(c.message);
       if (current === 'settings') render();
@@ -528,7 +534,7 @@
       : `${hh}<form class="form-grid compact-form" data-acct-create><label class="field">Nieuw huishouden<input name="name" maxlength="80" placeholder="Naam huishouden"></label><button class="secondary">Aanmaken</button></form>
          <form class="form-grid compact-form" data-acct-join><label class="field">Code van je partner<input name="code" maxlength="20" autocomplete="off"></label><button class="secondary">Toevoegen</button></form>
          <button class="primary" data-acct-on ${st.busy ? 'disabled' : ''}>Overstappen naar accountsync</button>`;
-    return `<section class="card settings-card" data-acct-card><div class="card-head"><div><p class="eyebrow">VEILIGE SYNC</p><h2>Accountsynchronisatie per onderdeel</h2></div><span class="tag ${on && st.health === 'ok' && navigator.onLine && !syncing ? 'green' : ''}">${!on ? 'Niet actief' : !navigator.onLine ? 'Offline' : syncing ? 'Synchroniseren…' : st.health === 'ok' ? 'Ronde geslaagd' : st.health === 'unknown' ? 'Ingeschakeld · niet gecontroleerd' : 'Controle nodig'}</span></div>
+    return `<section class="card settings-card" data-acct-card><div class="card-head"><div><p class="eyebrow">VEILIGE SYNC</p><h2>Accountsynchronisatie per onderdeel</h2></div><span class="tag ${on && st.health === 'ok' && navigator.onLine && !syncing ? 'green' : ''}">${!on ? 'Niet actief' : !navigator.onLine ? 'Offline' : syncing ? 'Synchroniseren…' : st.health === 'ok' ? 'Ronde geslaagd' : st.health === 'unknown' ? 'Ingeschakeld · niet gecontroleerd' : st.health === 'server' ? 'Server tijdelijk overbelast' : 'Controle nodig'}</span></div>
       <p class="muted">SportCoach wordt niet gesynchroniseerd. De oude code-sync is in deze app gepauzeerd; oude clouddata wordt niet automatisch gekopieerd en blijft behouden tot DB-1. Een succesvolle accountsync bevestigt niet dat beide apparaten actueel gelijk zijn.</p>
       ${body}${signed ? '<button class="secondary" type="button" data-acct-membership>Huishouden en uitnodigingscode ophalen</button>' : ''}<p role="status" aria-live="polite" class="small-note">${esc2(st.message)}</p>${conflicts ? `<ul class="list">${conflicts}</ul>` : ''}${financeList()}${on ? sectionReport() : ''}</section>`;
   }
