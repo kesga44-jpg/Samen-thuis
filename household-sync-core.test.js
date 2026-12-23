@@ -275,3 +275,7 @@ test('uitgeputte databasepool is serverfout en wordt niet direct opnieuw bevraag
   assert.equal(calls, 1);
   assert.equal(H.classifyError(new TypeError('Failed to fetch')).kind, 'network');
 });
+
+ test('database lock timeout is recoverable server contention', () => {
+  assert.equal(H.classifyError(Object.assign(new Error('canceling statement due to lock timeout'), {code:'55P03',status:500})).kind, 'server');
+});
