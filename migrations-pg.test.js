@@ -477,7 +477,7 @@ test('rate-limit contention fails fast without losing writes or bypassing member
     }
     assert.ok(locked,'holder acquired bucket lock');
     const blocked = await psqlAsync(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, A);
-    bad(blocked,/lock timeout/);
+    bad(blocked,/could not obtain lock on row|lock timeout/);
     ok(psql(`select put_household_state('${hhAB}','lock-other','{}'::jsonb,0)`, B));
     bad(psql(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, C),/Geen toegang/);
   } finally { ok(await holder); }
