@@ -8852,7 +8852,7 @@ function startPersonalPreferencePolling25() {
     const session = await readySession25();
     if (!session?.user?.id) throw new Error('Meld je aan via Instellingen om het krijtbord te gebruiken.');
     const response = await fetch(`${authBase25()}${path}`, {
-      ...options, headers: { ...authHeaders25(session.access_token), ...(options.headers || {}) }
+      ...options, signal: options.signal || AbortSignal.timeout(15000), headers: { ...authHeaders25(session.access_token), ...(options.headers || {}) }
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
@@ -8913,7 +8913,12 @@ function startPersonalPreferencePolling25() {
       chalk25.messages = await chalkRequest25(`/rest/v1/chalkboard_messages?select=id,user_id,author_name,body,created_at&household_id=eq.${encodeURIComponent(chalk25.household.id)}&order=created_at.desc&limit=50`) || [];
       chalk25.status = 'ready'; chalk25.loadedAt = Date.now();
     } catch (error) {
-      chalk25.status = 'error'; chalk25.error = error.message || 'Het krijtbord kon niet worden geladen.';
+      if (authSession25?.user?.id !== userId) return;
+      if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+        window.SamenThuisDiagnosticRuntime?.recordSync('network');
+        chalk25.error = 'Het krijtbord reageert niet binnen 15 seconden. Probeer het later opnieuw.';
+      } else chalk25.error = error.message || 'Het krijtbord kon niet worden geladen.';
+      chalk25.status = 'error';
     } finally {
       chalk25.busy = false; paintChalkboard25();
     }
