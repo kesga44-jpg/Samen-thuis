@@ -284,6 +284,31 @@ test('import faalt expliciet wanneer de seed-table ontbreekt', { skip }, () => {
   `;
   ok(psqlOwner(sql, D), 'import zonder seeded legacy table hoort 42P01 te geven');
 });
+test('rate-limit contention fails fast without losing writes or bypassing membership', { skip }, async () => {
+  ok(psql(`select put_household_state('${hhAB}','lock-baseline','{}'::jsonb,0)`, A));
+  assert.equal(psql(`select count(*) from public.household_rpc_rate_limits where user_id='${A}' and action='put_household_state'`).out,'1','bucket exists');
+  assert.match(psql("select pg_get_functiondef('public.consume_household_rpc_rate_limit(text)'::regprocedure)").out,/for update nowait/i);
+  const holder = psqlAsync(`begin; select user_id from public.household_rpc_rate_limits where user_id='${A}' and action='put_household_state' for update; select pg_sleep(2); commit;`);
+  try {
+    let locked = false;
+    for (let i=0;i<30;i++) {
+      if (psql("select exists(select 1 from pg_stat_activity where wait_event='PgSleep' and query like '%household_rpc_rate_limits%for update%' )").out === 't') { locked=true; break; }
+      await new Promise(r=>setTimeout(r,40));
+    }
+    assert.ok(locked,'holder acquired bucket lock');
+    bad(psql(`select user_id from public.household_rpc_rate_limits where user_id='${A}' and action='put_household_state' for update nowait`),/could not obtain lock on row/);
+    bad(psql(`set request.jwt.claim.sub='${A}'; select public.consume_household_rpc_rate_limit('put_household_state')`),/could not obtain lock on row/);
+    assert.match(psql("select pg_get_functiondef('public.put_household_state(uuid,text,jsonb,bigint)'::regprocedure)").out,/consume_household_rpc_rate_limit/,'write RPC actually uses limiter');
+    const blocked = await psqlAsync(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, A);
+    assert.ok(!blocked.ok, 'unexpected success: '+JSON.stringify(blocked));
+    bad(blocked,/could not obtain lock on row|lock timeout/);
+    ok(psql(`select put_household_state('${hhAB}','lock-other','{}'::jsonb,0)`, B));
+    bad(psql(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, C),/Geen toegang/);
+  } finally { ok(await holder); }
+  assert.equal(psql(`select count(*) from household_state where household_id='${hhAB}' and section='lock-retry'`, A).out,'0');
+  assert.equal(psql(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, A).out,'1');
+});
+
 test('rollback-bestand verwijdert alleen de nieuwe objecten en laat household_data intact', { skip }, () => {
   const legacyRows = psql(`select count(*) from household_data`).out;
   ok(file(root + 'rollbacks/20261014000000_household_state_sync.rollback.sql'));
@@ -466,27 +491,3 @@ test('Apple Agenda inbox: only owner can pair/read/revoke, no direct writes or a
   assert.equal(psql('select count(pairing_id) from public.apple_agenda_inbox',A).out,'0');
 });
 
-test('rate-limit contention fails fast without losing writes or bypassing membership', { skip }, async () => {
-  ok(psql(`select put_household_state('${hhAB}','lock-baseline','{}'::jsonb,0)`, A));
-  assert.equal(psql(`select count(*) from public.household_rpc_rate_limits where user_id='${A}' and action='put_household_state'`).out,'1','bucket exists');
-  assert.match(psql("select pg_get_functiondef('public.consume_household_rpc_rate_limit(text)'::regprocedure)").out,/for update nowait/i);
-  const holder = psqlAsync(`begin; select user_id from public.household_rpc_rate_limits where user_id='${A}' and action='put_household_state' for update; select pg_sleep(2); commit;`);
-  try {
-    let locked = false;
-    for (let i=0;i<30;i++) {
-      if (psql("select exists(select 1 from pg_stat_activity where wait_event='PgSleep' and query like '%household_rpc_rate_limits%for update%' )").out === 't') { locked=true; break; }
-      await new Promise(r=>setTimeout(r,40));
-    }
-    assert.ok(locked,'holder acquired bucket lock');
-    bad(psql(`select user_id from public.household_rpc_rate_limits where user_id='${A}' and action='put_household_state' for update nowait`),/could not obtain lock on row/);
-    bad(psql(`set request.jwt.claim.sub='${A}'; select public.consume_household_rpc_rate_limit('put_household_state')`),/could not obtain lock on row/);
-    assert.match(psql("select pg_get_functiondef('public.put_household_state(uuid,text,jsonb,bigint)'::regprocedure)").out,/consume_household_rpc_rate_limit/,'write RPC actually uses limiter');
-    const blocked = await psqlAsync(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, A);
-    assert.ok(!blocked.ok, 'unexpected success: '+JSON.stringify(blocked));
-    bad(blocked,/could not obtain lock on row|lock timeout/);
-    ok(psql(`select put_household_state('${hhAB}','lock-other','{}'::jsonb,0)`, B));
-    bad(psql(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, C),/Geen toegang/);
-  } finally { ok(await holder); }
-  assert.equal(psql(`select count(*) from household_state where household_id='${hhAB}' and section='lock-retry'`, A).out,'0');
-  assert.equal(psql(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, A).out,'1');
-});
