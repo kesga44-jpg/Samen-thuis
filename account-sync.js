@@ -659,6 +659,15 @@
   window.SamenThuisAccountSync = {
     active: accountMode, sync: accountSync,
     conflicts: () => [...st.conflicts, ...st.finance.filter(x => x.record.status === 'open' && x.record.scope !== FINC.LEGACY_SCOPE).map(x => ({ section: x.record.section, fields: x.paths.map(p => p.path), financial: true }))],
+    diagnosticSessionCheck: async () => {
+      const uid=AUTH.session()?.user?.id;
+      if(!uid||IDENT.switching()||st.busy||!navigator.onLine)return 'unavailable';
+      try{
+        const session=await AUTH.ready();
+        if(IDENT.switching()||AUTH.session()?.user?.id!==uid)return 'changed';
+        return session?.user?.id===uid&&session?.access_token?'available':'unavailable';
+      }catch{return 'unavailable';}
+    },
     diagnosticAccount: () => {
       const session=AUTH.session();
       if(IDENT.switching()||!session?.user?.id||session.user.id!==st.uid)return {session:'unknown',household:'unknown'};
