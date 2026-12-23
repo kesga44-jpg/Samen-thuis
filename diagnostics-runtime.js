@@ -49,7 +49,7 @@
    record(code){store.record(code);},
    report(){return report();},
    clear(){store.clear();},
-   html(){const r=store.report();return `<section class="card settings-card" id="st-diagnostics"><p class="eyebrow">Systeem & beheer</p><h2>Diagnostiek</h2><p>Netwerk: ${navigator.onLine===false?'Offline':'Verbinding beschikbaar; serverstatus niet gecontroleerd'}</p><p>${r.events.length} meldingen ${scope?'voor dit account op dit apparaat':'in deze browsersessie'}.</p><p>${r.storageAvailable?'Lokale opslag beschikbaar':'Opslag niet beschikbaar; meldingen alleen in geheugen'}</p><p>Laatste bevestigde synchronisatie in deze sessie: ${lastSuccess?new Date(lastSuccess).toLocaleString('nl-NL'):'Nog niet vastgesteld'}</p>${history(r)}${sectionHtml()}<div class="button-row"><button type="button" class="secondary" data-diag-retry>Synchronisatie opnieuw proberen</button><button type="button" class="secondary" data-diag-download>Rapport downloaden</button><button type="button" class="secondary" data-diag-copy>Rapport kopiëren</button><button type="button" class="secondary" data-diag-clear>Geschiedenis wissen</button></div><p role="status" data-diag-status></p></section>`;}
+   html(){const r=store.report();return `<section class="card settings-card" id="st-diagnostics"><p class="eyebrow">Systeem & beheer</p><h2>Diagnostiek</h2><p>Netwerk: ${navigator.onLine===false?'Offline':'Verbinding beschikbaar; serverstatus niet gecontroleerd'}</p><p>${r.events.length} meldingen ${scope?'voor dit account op dit apparaat':'in deze browsersessie'}.</p><p>${r.storageAvailable?'Lokale opslag beschikbaar':'Opslag niet beschikbaar; meldingen alleen in geheugen'}</p><p>Laatste bevestigde synchronisatie in deze sessie: ${lastSuccess?new Date(lastSuccess).toLocaleString('nl-NL'):'Nog niet vastgesteld'}</p>${history(r)}${sectionHtml()}<div class="button-row"><button type="button" class="secondary" data-diag-retry>Synchronisatie opnieuw proberen</button><button type="button" class="secondary" data-diag-download>Rapport downloaden</button><button type="button" class="secondary" data-diag-copy>Rapport kopiëren</button><button type="button" class="secondary" data-diag-clear>Geschiedenis wissen</button></div><p role="status" data-diag-status></p><details><summary>Vergelijk met een ander apparaat</summary><p>Importeer een diagnoserapport van je huisgenoot. Alleen lokale aantallen worden vergeleken; gelijke aantallen bewijzen geen gelijke inhoud.</p><label>Diagnoserapport <input type="file" accept=".json,application/json" data-diag-compare></label><p role="status" data-diag-comparison></p></details></section>`;}
  };
  document.addEventListener('click',async e=>{
  const button=e.target.closest?.('[data-diag-copy],[data-diag-clear],[data-diag-download],[data-diag-retry]');
@@ -75,6 +75,21 @@
  try{await navigator.clipboard.writeText(JSON.stringify(report(),null,2));if(status)status.textContent='Rapport gekopieerd.';}
  catch{if(status)status.textContent='Kopiëren mislukt.';}
  }
+ });
+ document.addEventListener('change',async e=>{
+ const input=e.target.closest?.('[data-diag-compare]');if(!input)return;
+ const output=input.closest('details')?.querySelector('[data-diag-comparison]');
+ const file=input.files?.[0],account=scope;
+ if(!file||!output)return;
+ try{
+ if(!account||file.size>262144)throw Error('invalid');
+ const other=JSON.parse(await file.text());
+ if(account!==scope||!output.isConnected)return;
+ const result=D.compareReports(report(),other);
+ const names={planning:'Agenda',trips:'Reizen',stock:'Voorraad',chores:'Huishouden',groceries:'Boodschappen',tripFolders:'Reismappen',tripSections:'Reisonderdelen',cars:'Voertuigen',fuelEntries:'Tankbeurten',expenses:'Uitgaven',incomes:'Inkomsten',finPots:'Potjes',recurringBills:'Vaste lasten'};
+ output.textContent=result.status!=='compared'?'Rapport niet geschikt voor vergelijking.':result.differences.length?result.differences.map(x=>names[x.module]+': dit apparaat '+x.local+', ander apparaat '+x.other).join(' · '):'Geen verschillen gevonden in de vergelijkbare aantallen. Dit bewijst geen volledige synchronisatie.';
+ }catch{if(account===scope&&output.isConnected)output.textContent='Rapport niet leesbaar of te groot (maximaal 256 KB).';}
+ finally{input.value='';}
  });
  window.addEventListener('error',()=>store.record('APP_ERROR'));
  window.addEventListener('unhandledrejection',()=>store.record('APP_ERROR'));
