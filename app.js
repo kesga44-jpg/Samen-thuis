@@ -8544,7 +8544,9 @@ document.addEventListener('click', event => {
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.message || `Voorkeuren ophalen mislukt (${response.status}); controleer de persoonlijke-voorkeurenmigratie.`);
+      const failure = Object.assign(new Error(error.message || `Serververzoek mislukt (${response.status}).`), {status: response.status, code: error.code});
+      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'));
+      throw failure;
     }
     const rows = await response.json();
     // Laat antwoord na een accountwissel: niet toepassen (opdracht 7).
@@ -8571,7 +8573,9 @@ document.addEventListener('click', event => {
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.message || `Profielen van je huishouden ophalen mislukt (${response.status}); controleer de profielmigratie.`);
+      const failure = Object.assign(new Error(error.message || `Serververzoek mislukt (${response.status}).`), {status: response.status, code: error.code});
+      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'));
+      throw failure;
     }
     const rows = await response.json();
     // Laat antwoord na een accountwissel: niet toepassen (profielen van het vorige huishouden).
@@ -8852,7 +8856,9 @@ function startPersonalPreferencePolling25() {
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.message || `Krijtbord is niet bereikbaar (${response.status}).`);
+      const failure = Object.assign(new Error(error.message || `Serververzoek mislukt (${response.status}).`), {status: response.status, code: error.code});
+      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'));
+      throw failure;
     }
     return response.status === 204 ? null : response.json().catch(() => null);
   }
