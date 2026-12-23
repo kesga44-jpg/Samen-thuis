@@ -76,6 +76,7 @@
   const slot = () => `${AUTH.session()?.user?.id || ''}:${st.household?.id || accountCfg()?.householdId || ''}`;
   const cloud = () => HS.createCloud({
     url: DEFAULT_PROJECT_URL, anonKey: DEFAULT_PUBLISHABLE_KEY,
+    getUserId: async () => (await AUTH.ready())?.user?.id || '',
     getToken: async () => (await AUTH.ready())?.access_token || ''
   });
   const esc2 = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
