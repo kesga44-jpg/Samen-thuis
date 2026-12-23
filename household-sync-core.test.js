@@ -264,3 +264,14 @@ test('membership selects own account and refuses missing identity', async () => 
   await assert.rejects(client('').membership(),/Aanmeldaccount/);
   assert.equal(calls,2);
 });
+
+test('uitgeputte databasepool is serverfout en wordt niet direct opnieuw bevraagd', async () => {
+  let calls = 0;
+  const cloud = H.createCloud({ url: 'https://x', anonKey: 'k', getToken: async () => 't', timeoutMs: 0,
+    fetchImpl: async () => { calls++; return { ok: false, status: 504, json: async () => ({ code: 'PGRST003', message: 'Timed out acquiring connection from connection pool.' }) }; }
+  });
+  const error = await cloud.membership().catch(e => e);
+  assert.equal(H.classifyError(error).kind, 'server');
+  assert.equal(calls, 1);
+  assert.equal(H.classifyError(new TypeError('Failed to fetch')).kind, 'network');
+});
