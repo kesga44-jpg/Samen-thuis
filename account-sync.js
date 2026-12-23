@@ -67,6 +67,7 @@
   // Accountwissel: nooit huishouden/conflicten van het vorige account blijven gebruiken.
   function syncIdentity() {
     const uid = AUTH.session()?.user?.id || '';
+    window.SamenThuisDiagnosticRuntime?.setAccount(uid);
     if (uid !== st.uid) { Object.assign(st, { uid, sectionReport: [], comparison: null, health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '' }); if (!IDENT.reevaluate()) refreshFinance(); }
   }
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } };
@@ -75,6 +76,7 @@
   const slot = () => `${AUTH.session()?.user?.id || ''}:${st.household?.id || accountCfg()?.householdId || ''}`;
   const cloud = () => HS.createCloud({
     url: DEFAULT_PROJECT_URL, anonKey: DEFAULT_PUBLISHABLE_KEY,
+    getUserId: async () => (await AUTH.ready())?.user?.id || '',
     getToken: async () => (await AUTH.ready())?.access_token || ''
   });
   const esc2 = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -254,6 +256,9 @@
       if (CHANNEL) CHANNEL.post('sync-finished', { slot: roundSlot, status: result.status });
       outcome = result.status;
       st.health = result.status;
+      if (result.status === 'ok' && commit.committed) window.SamenThuisDiagnosticRuntime?.markSyncSuccess();
+      if (result.status !== 'ok') window.SamenThuisDiagnosticRuntime?.recordSync(result.status);
+      for (const failure of (result.failed || [])) window.SamenThuisDiagnosticRuntime?.recordSync(failure.error?.kind);
       st.sectionReport = Object.keys(HS.sectionsOf(data)).sort().map(section => ({ section, status: result.conflicts.some(x => x.section === section) ? 'Conflict' : result.failed.some(x => x.section === section) ? 'Mislukt' : !commit.committed ? 'Niet bevestigd' : result.pushed.includes(section) ? 'Verstuurd' : pulled.includes(section) ? 'Ontvangen' : result.status === 'ok' && base[section] && base[section].hash === HS.hashValue(HS.sectionsOf(data)[section]) ? 'Basis bevestigd' : 'Niet bevestigd' }));
       st.reportSlot = slot();
       st.comparison = result.status === 'ok' && commit.committed ? Object.fromEntries(Object.entries(base).filter(([section, entry]) => Object.prototype.hasOwnProperty.call(HS.sectionsOf(data), section) && entry.hash === HS.hashValue(HS.sectionsOf(data)[section])).map(([section, entry]) => [section, entry.version])) : null;
@@ -287,6 +292,7 @@
     } catch (error) {
       if (error && error.name === 'StaleIdentity') { st.message = error.message; syncError = ''; return { status: 'identity-changed' }; }
       const c = error && error.codeError ? { kind: 'key', message: error.message } : HS.classifyError(error);
+      window.SamenThuisDiagnosticRuntime?.recordSync(c.kind);
       if (!(error && error.codeError)) console.error('Accountsynchronisatie mislukt', error);
       st.health = c.kind;
       if (c.kind === 'server') { serverCooldownUntil = Date.now() + 60000; scheduleRetry(60000); }
@@ -653,6 +659,26 @@
   window.SamenThuisAccountSync = {
     active: accountMode, sync: accountSync,
     conflicts: () => [...st.conflicts, ...st.finance.filter(x => x.record.status === 'open' && x.record.scope !== FINC.LEGACY_SCOPE).map(x => ({ section: x.record.section, fields: x.paths.map(p => p.path), financial: true }))],
+    diagnosticSessionCheck: async () => {
+      const uid=AUTH.session()?.user?.id;
+      if(!uid||IDENT.switching()||st.busy||!navigator.onLine)return 'unavailable';
+      try{
+        const session=await AUTH.ready();
+        if(IDENT.switching()||AUTH.session()?.user?.id!==uid)return 'changed';
+        return session?.user?.id===uid&&session?.access_token?'available':'unavailable';
+      }catch{return 'unavailable';}
+    },
+    diagnosticQueue: () => {
+      if(IDENT.switching()||!accountMode()||AUTH.session()?.user?.id!==st.uid||!st.household?.id)return {status:'unknown'};
+      try{const pending=pendingSections();const known=['planning','meals','groceries','chores','stock','trips','tripFolders','tripSections','cars','fuelEntries','budgetV23','home','freezer','ideas'];return {status:'local',pending:pending.length,pendingModules:pending.filter(k=>known.includes(k)),otherPending:pending.filter(k=>!known.includes(k)).length,conflicts:st.conflicts.length,financialConflicts:st.finance.filter(x=>x.record.status==='open'&&x.record.scope!==FINC.LEGACY_SCOPE).length,busy:!!st.busy};}
+      catch{return {status:'unknown'};}
+    },
+    diagnosticAccount: () => {
+      const session=AUTH.session();
+      if(IDENT.switching()||!session?.user?.id||session.user.id!==st.uid)return {session:'unknown',household:'unknown'};
+      return {session:'present',household:st.household?.id?'confirmed':'unknown',role:['owner','member'].includes(st.household?.role)?st.household.role:'unknown',syncEnabled:!!accountMode(),busy:!!st.busy};
+    },
+    diagnosticSections: () => st.reportSlot === slot() && !IDENT.switching() && (AUTH.session()?.user?.id || '') === st.uid ? st.sectionReport.map(x=>({section:x.section,status:x.status})) : [],
     pending: pendingSections, inflight: () => META.listInflight(slot()), metaStatus: () => META.status(),
     uploadSportFile, signedSportFileUrl, deleteSportFile
   };

@@ -866,6 +866,8 @@ function dashboardSnapshot(date = todayISO()) {
 function renderToday() {
   const {todayChores,pending,low,unbought,meal,todayPlanning,upcoming} = dashboardSnapshot();
   return `<section class="card welcome st-today-welcome"><div><p class="eyebrow welcome-eyebrow">JULLIE DAG</p><h2 data-today-greeting>${esc(todayGreeting())}</h2><p class="st-today-date">${fmtDate(todayISO(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><p>${meal ? `Vanavond staat <strong>${esc(meal.title)}</strong> op het menu.` : 'Plan samen wat er vanavond op tafel komt.'}</p></div><div class="st-day-progress"><div><span>Huishoudtaken afgerond</span><strong>${todayChores.length - pending.length} / ${todayChores.length}</strong></div><progress aria-label="Huishoudtaken afgerond" max="${Math.max(1, todayChores.length)}" value="${todayChores.length - pending.length}"></progress></div></section>
+    ${window.SamenThuisDiagnosticRuntime?.warningHtml({planning:data.planning,trips:data.trips,stock:data.stock,chores:data.chores,groceries:data.groceries,tripFolders:data.tripFolders,tripSections:data.tripSections,cars:data.cars,fuelEntries:data.fuelEntries,expenses:data.budgetV23?.financialLedger?.expenses,incomes:data.budgetV23?.financialLedger?.incomes,potSnapshots:data.budgetV23?.financialLedger?.potSnapshots,finPots:data.budgetV23?.finPots,recurringBills:data.budgetV23?.financialLedger?.recurringBills}) || ""}
+    ${backupWarningHtml()}
     <div class="stat-row st-today-stats" data-widget18="todayStats">${[['chores','Huishoudtaken',pending.length,'Open vandaag'],['groceries','Boodschappen',unbought.length,'Op de lijst'],['stock','Voorraad',low.length,'Bijna op'],['planning','Agenda',todayPlanning.length,'Vandaag']].map(([page,label,count,detail]) => `<button type="button" class="stat st-metric" data-view="${page}"><span>${label}</span><strong>${count}</strong><small>${detail} <span aria-hidden="true">→</span></small></button>`).join('')}</div>
     <div class="grid two st-today-priorities" data-dashboard-group>
       <section class="card" data-widget18="todayChores"><div class="card-head"><h2>Vandaag in huis</h2><button class="text-btn" data-view="chores">Hele week</button></div><div class="list">${todayChores.length ? todayChores.map(({ chore }) => choreOccurrenceRow(chore, todayISO())).join('') : empty('Vandaag geen huishoudtaken')}</div></section>
@@ -1117,9 +1119,11 @@ function renderSettings() {
     <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Apparaten</p><h2>Versleutelde synchronisatie</h2></div><span class="tag ${configured ? 'green' : ''}">${configured ? 'Verbonden' : 'Code invullen'}</span></div><p>Vul op elk apparaat dezelfde geheime huishoudcode in. De overige verbindingsgegevens zijn al ingesteld. De oude code-sync is in deze client gepauzeerd; oude servertoegang blijft bestaan tot DB-1.</p>
       <form id="syncForm" class="form-grid compact-form"><div class="field"><label for="syncHouseholdCode">${ACTIVE_IDENTITY.mode === 'account' ? 'Geheime huishoudcode van dit huishouden (minimaal 12 tekens)' : 'Geheime huishoudcode (minimaal 12 tekens)'}</label><input id="syncHouseholdCode" name="householdCode" type="password" value="${esc(syncConfig.householdCode)}" minlength="12" autocomplete="off" placeholder="Jullie gedeelde geheime code"><div class="button-row"><button type="button" class="secondary" data-sync-code-show aria-pressed="false">Code tonen</button><button type="button" class="secondary" data-sync-code-copy>Code kopiëren</button></div><p class="muted small">Dit is de geheime encryptiecode, niet de uitnodigingscode. Deel deze alleen met je huisgenoot.</p></div><div class="button-row"><button class="primary" type="submit">Bewaren en verbinden</button>${configured ? '<button class="secondary" type="button" data-sync-now>Nu synchroniseren</button>' : ''}</div></form><div class="sync-detail"><strong>Automatische synchronisatie</strong><p>Wijzigingen worden na ongeveer 1,2 seconde verzonden. Als de app open is, controleert hij daarnaast elke 30 seconden op nieuwere gegevens van je andere apparaten.</p><p><strong>Laatst gesynchroniseerd:</strong> ${esc(syncTimeLabel(syncConfig.lastSyncedAt))}</p><p class="muted small">De knop “Nu synchroniseren” blijft alleen als noodknop; normaal hoef je die niet te gebruiken.</p></div>
     </section>
+    ${window.SamenThuisDiagnosticRuntime?.html() || ""}
+    ${window.SamenThuisDiagnosticRuntime?.integrityHtml({planning:data.planning,trips:data.trips,stock:data.stock,chores:data.chores,groceries:data.groceries,tripFolders:data.tripFolders,tripSections:data.tripSections,cars:data.cars,fuelEntries:data.fuelEntries,expenses:data.budgetV23?.financialLedger?.expenses,incomes:data.budgetV23?.financialLedger?.incomes,potSnapshots:data.budgetV23?.financialLedger?.potSnapshots,finPots:data.budgetV23?.finPots,recurringBills:data.budgetV23?.financialLedger?.recurringBills}) || ""}
     ${renderCalendarSettings()}
     ${renderSyncConflictCard()}
-    <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Gegevens</p><h2>Back-up</h2></div></div><p>Maak een JSON-back-up of herstel een eerdere back-up. SportCoach-gegevens en apparaatinstellingen (zoals de weerlocatie) worden niet in deze JSON opgenomen of erdoor hersteld. Een back-up wordt alleen teruggezet in het account en huishouden waar hij vandaan komt. Een afzonderlijke veilige SportCoach-export is nog niet beschikbaar. Herstellen vervangt de overige gegevens op dit apparaat; Importeren voegt die samen. De synchronisatiecode en sleutel worden niet in de back-up gezet.</p><div class="button-row"><button class="secondary" data-action="backup">Back-up maken</button><button class="secondary" data-action="restore">Back-up herstellen (vervangen)</button></div></section>
+    <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Gegevens</p><h2>Back-up & herstel</h2></div></div>${backupHistoryHtml()}<p>Maak een JSON-back-up of herstel een eerdere back-up. SportCoach-gegevens en apparaatinstellingen (zoals de weerlocatie) worden niet in deze JSON opgenomen of erdoor hersteld. Een back-up wordt alleen teruggezet in het account en huishouden waar hij vandaan komt. Een afzonderlijke veilige SportCoach-export is nog niet beschikbaar. Herstellen vervangt de overige gegevens op dit apparaat; Importeren voegt die samen. De synchronisatiecode en sleutel worden niet in de back-up gezet.</p><p><strong>Let op:</strong> het JSON-bestand bevat leesbare huishoudgegevens. Bewaar het op een veilige locatie. Een export is geen bewijs dat alle gegevens op de server zijn gesynchroniseerd.</p><p>Maak vóór herstel een nieuwe back-up van je huidige gegevens. Controleer het account en huishouden voordat je gegevens vervangt.</p><div class="button-row"><button class="secondary" data-action="backup">Back-up maken</button><button type="button" class="secondary" data-backup-encrypted>Versleutelde back-up maken</button><button class="secondary" data-action="restore">Back-up herstellen (vervangen)</button></div><details><summary>Back-up controleren zonder herstel</summary><p>Kies een JSON-bestand. Er worden geen huishoudgegevens gewijzigd.</p><input type="file" accept=".json,application/json" data-backup-validate><p role="status" data-backup-validation></p></details><div></div></section>
     ${recoveryCard()}
     ${retainedDataCard()}
     <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Apple Opdracht</p><h2>Eenvoudig tekstformaat</h2></div></div><p>Laat de Opdracht per afspraak één regel maken:</p><pre><code>Agendanaam | 2026-09-04 | 09:00 | Titel</code></pre><p>De persoon volgt uit de agenda. Een vijfde veld met Kees, Daphne of Samen is optioneel en gaat voor de agendakeuze. Een zesde veld mag de eindtijd bevatten. Bij onbekende namen kies je de persoon één keer.</p><p>Dit is de handmatige import. Voor automatische verwerking gebruik je de Apple Agenda-koppeling in Instellingen.</p></section>
@@ -1900,6 +1904,32 @@ async function readImportFile(file, type) {
   }
 }
 
+function backupHistoryKey(identity) {
+  return 'st-backup-export:' + (identity.mode==='account'?JSON.stringify([identity.accountId,identity.householdId]):'local');
+}
+function markBackupExport(identity,method) {
+  if(identity!==ACTIVE_IDENTITY||identitySwitching)return;
+  try{localStorage.setItem(backupHistoryKey(identity),JSON.stringify({time:new Date().toISOString(),method}));}catch{}
+}
+function backupWarningHtml(){
+  if(identitySwitching)return '';
+  try{
+    const r=JSON.parse(localStorage.getItem(backupHistoryKey(ACTIVE_IDENTITY))||'null');
+    if(!r||typeof r.time!=='string'||!Number.isFinite(Date.parse(r.time))||!['download','share'].includes(r.method))return '';
+    if(Date.now()-Date.parse(r.time)<=30*86400000)return '';
+    return '<section class="card"><h2>Back-up controleren</h2><p>De laatste geregistreerde exportactie is ouder dan 30 dagen. Maak een nieuwe back-up via Instellingen.</p><button type="button" class="secondary" data-view="settings">Naar instellingen</button></section>';
+  }catch{return '';}
+}
+function backupHistoryHtml(){
+  try{
+    const r=JSON.parse(localStorage.getItem(backupHistoryKey(ACTIVE_IDENTITY))||'null');
+    if(r&&typeof r.time==='string'&&Number.isFinite(Date.parse(r.time))&&['download','share'].includes(r.method)){
+      const age=Date.now()-Date.parse(r.time);
+      return '<p>Laatste exportactie: '+esc(new Date(r.time).toLocaleString('nl-NL'))+' · '+(r.method==='share'?'Delen':'Download gestart')+'. Bewaarlocatie niet bevestigd.</p>'+(age>30*86400000?'<p>De laatste exportactie is ouder dan 30 dagen.</p>':'');
+    }
+  }catch{}
+  return '<p>Nog geen exportactie geregistreerd voor dit profiel op dit apparaat.</p>';
+}
 function downloadBackup(file) {
   const anchor = document.createElement('a');
   anchor.href = URL.createObjectURL(file);
@@ -1909,30 +1939,69 @@ function downloadBackup(file) {
   toast('Back-upbestand gemaakt; SportCoach staat er niet in');
 }
 
-async function exportBackup() {
+function askBackupPassword(confirmPassword=false){
+  return new Promise(resolve=>{
+    const dialog=document.createElement('dialog');
+    dialog.innerHTML='<form method="dialog"><h2>Back-upwachtwoord</h2><p>Minimaal 12 tekens. Bewaar dit wachtwoord veilig.</p><label>Wachtwoord <input type="password" autocomplete="off" minlength="12" required data-password></label>'+(confirmPassword?'<label>Herhaal wachtwoord <input type="password" autocomplete="off" minlength="12" required data-repeat></label>':'')+'<p role="status"></p><div class="button-row"><button type="button" data-cancel>Annuleren</button><button type="submit">Verder</button></div></form>';
+    const finish=value=>{dialog.remove();resolve(value);};
+    dialog.querySelector('[data-cancel]').onclick=()=>finish(null);
+    dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});
+    dialog.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const p=dialog.querySelector('[data-password]').value;if(confirmPassword&&p!==dialog.querySelector('[data-repeat]').value){dialog.querySelector('[role=status]').textContent='Wachtwoorden komen niet overeen.';return;}finish(p);});
+    document.body.append(dialog);
+    try{dialog.showModal();}catch{finish(null);}
+  });
+}
+async function exportBackup(encrypted=false) {
+  const identity=ACTIVE_IDENTITY;
   const backupData = { ...data };
   delete backupData.sportCoach;
   delete backupData.settings; // apparaatinstellingen horen niet in een huishoudback-up (worden bij herstel ook genegeerd)
   // Herkomst vastleggen: een back-up van een account wordt nooit automatisch aan een ander account gekoppeld.
   backupData.meta = { ...(data.meta || {}), exportIdentity: ACTIVE_IDENTITY.mode === 'account' ? { mode: 'account', accountId: ACTIVE_IDENTITY.accountId, householdId: ACTIVE_IDENTITY.householdId } : { mode: 'local' } };
   delete backupData.meta.__tabRev;
-  const file = new File([JSON.stringify(backupData, null, 2)], `samen-thuis-backup-${todayISO()}.json`, { type: 'application/json' });
+  let payload=JSON.stringify(backupData,null,2);
+  if(encrypted){
+    const password=await askBackupPassword(true);
+    if(password===null)return;
+    if(password.length<12){toast('Gebruik minimaal 12 tekens');return;}
+    if(identity!==ACTIVE_IDENTITY||identitySwitching)return;
+    try{payload=await window.SamenThuisBackupCrypto.encrypt(payload,password);}catch{toast('Versleuteling mislukt; geen bestand gemaakt');return;}
+    if(identity!==ACTIVE_IDENTITY||identitySwitching)return;
+  }
+  const file=new File([payload],`samen-thuis-backup-${todayISO()}${encrypted?'-versleuteld':''}.json`,{type:'application/json'});
   const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isAppleMobile && navigator.share && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: 'Samen Thuis back-up', text: 'Bewaar deze back-up in Bestanden.' });
+      markBackupExport(identity,'share');
       toast('Back-up gedeeld');
       return;
     } catch (error) {
       if (error?.name === 'AbortError') return;
     }
   }
+  if(identity!==ACTIVE_IDENTITY||identitySwitching)return;
   downloadBackup(file);
+  markBackupExport(identity,'download');
 }
 
+async function readBackupText(file,identity){
+  if(file.size>30*1024*1024)throw Error('Bestand te groot');
+  const raw=await file.text();
+  if(identity!==ACTIVE_IDENTITY||identitySwitching)throw Error('Account gewijzigd');
+  const parsed=JSON.parse(raw);
+  if(parsed?.format!=='SamenThuisBackup')return raw;
+  const password=await askBackupPassword(false);
+  if(password===null||identity!==ACTIVE_IDENTITY||identitySwitching)throw Error('Geannuleerd');
+  const text=await window.SamenThuisBackupCrypto.decrypt(raw,password);
+  if(identity!==ACTIVE_IDENTITY||identitySwitching)throw Error('Account gewijzigd');
+  return text;
+}
 async function importBackup(file) {
+  const identity=ACTIVE_IDENTITY;
   try {
-    const text = await file.text();
+    const text = await readBackupText(file,identity);
+    if(identity!==ACTIVE_IDENTITY||identitySwitching)return;
     try { SamenThuisCore.restoreBackupText({ getItem: () => null, setItem() {}, removeItem() {} }, recoveryOptions(), text); }
     catch { toast('Dit bestand is geen geldige back-up'); return; }
     const allowed = IDENTITY_STORE.backupAllowed(text, ACTIVE_IDENTITY);
@@ -9576,3 +9645,30 @@ function startPersonalPreferencePolling25() {
 
 // Agenda strip: delegated navigation without changing calendar data.
 document.addEventListener('click', event => { const button = event.target.closest?.('[data-agenda-jump]'); if (!button) return; document.getElementById('st-agenda-' + button.dataset.agendaJump)?.scrollIntoView({block:'start',behavior:'instant'}); });
+
+document.addEventListener('change',async event=>{
+  const input=event.target.closest?.('[data-backup-validate]');
+  if(!input)return;
+  const output=input.parentElement.querySelector('[data-backup-validation]');
+  const file=input.files?.[0],identity=ACTIVE_IDENTITY;
+  if(!file||!output)return;
+  try{
+    const text=await readBackupText(file,identity);
+    if(identity!==ACTIVE_IDENTITY||identitySwitching||!output.isConnected)return;
+    SamenThuisCore.restoreBackupText({getItem:()=>null,setItem(){},removeItem(){}},recoveryOptions(),text);
+    const allowed=IDENTITY_STORE.backupAllowed(text,ACTIVE_IDENTITY);
+    if(!allowed.ok){output.textContent='Bestand hoort niet bij dit profiel of kan hier niet veilig worden hersteld.';return;}
+    const incoming=JSON.parse(text);
+    const modules={planning:'Agenda',groceries:'Boodschappen',chores:'Huishouden',stock:'Voorraad',trips:'Reizen',cars:'Voertuigen',fuelEntries:'Tankbeurten'};
+    const preview=Object.entries(modules).map(([key,label])=>label+': huidig '+(Array.isArray(data[key])?data[key].length:'onbekend')+', back-up '+(Array.isArray(incoming[key])?incoming[key].length:'niet aanwezig'));
+    const currentLedger=data.budgetV23?.financialLedger, backupLedger=incoming.budgetV23?.financialLedger;
+    for(const [key,label] of Object.entries({expenses:'Uitgaven',incomes:'Inkomsten',recurringBills:'Vaste lasten'})){
+      preview.push(label+': huidig '+(Array.isArray(currentLedger?.[key])?currentLedger[key].length:'onbekend')+', back-up '+(Array.isArray(backupLedger?.[key])?backupLedger[key].length:'niet aanwezig'));
+    }
+    preview.push('Rabobank-potjes: huidig '+(Array.isArray(data.budgetV23?.finPots)?data.budgetV23.finPots.length:'onbekend')+', back-up '+(Array.isArray(incoming.budgetV23?.finPots)?incoming.budgetV23.finPots.length:'niet aanwezig'));
+    output.textContent='Structuur en herkomstcontrole geslaagd. Er is niets hersteld. '+preview.join(' · ')+'. Aantallen zijn indicatief; volledigheid en cloudstatus zijn niet gecontroleerd.';
+  }catch{if(output.isConnected)output.textContent='Bestand ongeldig, wachtwoord onjuist, geannuleerd of groter dan 30 MB.';}
+  finally{input.value='';}
+});
+
+document.addEventListener('click',event=>{if(event.target.closest?.('[data-backup-encrypted]'))exportBackup(true);});

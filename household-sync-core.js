@@ -238,7 +238,7 @@
   // timeoutMs: elk verzoek wordt na deze tijd afgebroken (AbortController), zodat een hangende verbinding een
   // synchronisatieronde (en de lock daarvan) niet onbeperkt vasthoudt. Een afgebroken upload geldt als onzeker
   // (netwerkfout); de server-versiecontrole bepaalt in de volgende ronde of hij al was verwerkt.
-  function createCloud({ url, anonKey, getToken, fetchImpl, timeoutMs = 45000, timers = globalThis }) {
+  function createCloud({ url, anonKey, getToken, getUserId, fetchImpl, timeoutMs = 45000, timers = globalThis }) {
     const f = fetchImpl || ((...a) => globalThis.fetch(...a)), base = String(url).replace(/\/+$/, '');
     async function call(path, opts = {}) {
       const token = await getToken();
@@ -270,7 +270,10 @@
     const rpc = (name, args) => call('/rest/v1/rpc/' + name, { method: 'POST', body: JSON.stringify(args) });
     return {
       async membership() {
-        const rows = await read('/rest/v1/household_members?select=role,households(id,name,join_code)&order=joined_at.asc&limit=1');
+        const uid = typeof getUserId === 'function' ? await getUserId() : '';
+        if (typeof getUserId === 'function' && !uid) throw new Error('Aanmeldaccount niet beschikbaar.');
+        const filter = uid ? '&user_id=eq.' + encodeURIComponent(uid) : '';
+        const rows = await read('/rest/v1/household_members?select=role,households(id,name,join_code)' + filter + '&order=joined_at.asc&limit=1');
         return rows && rows[0] && rows[0].households ? { role: rows[0].role, ...rows[0].households } : null;
       },
       createHousehold: name => rpc('create_household', { p_name: name }),
