@@ -496,9 +496,12 @@
     }).join('')}</ul>`;
   }
 
+  let membershipInFlight = false;
   async function refreshMembership() {
     const uid = AUTH.session()?.user?.id;
-    if (!uid || st.busy || syncing) return;
+    if (!uid || st.busy || syncing || membershipInFlight) return;
+    if (Date.now() < serverCooldownUntil) { toast('Server tijdelijk overbelast. Probeer over een minuut opnieuw.'); return; }
+    membershipInFlight = true;
     try {
       const membership = await cloud().membership();
       if (AUTH.session()?.user?.id !== uid || IDENT.switching()) return;
@@ -508,8 +511,11 @@
       st.message = membership ? 'Huishouden opgehaald. Gegevenssynchronisatie is hiermee niet bevestigd.' : 'Dit account is nog geen lid van een huishouden.';
     } catch (error) {
       if (AUTH.session()?.user?.id !== uid) return;
-      st.message = 'Huishouden ophalen mislukt: ' + (error.message || 'Onbekende fout');
-    }
+      const classified = HS.classifyError(error);
+      window.SamenThuisDiagnosticRuntime?.recordSync(classified.kind,'membership',error);
+      st.message = 'Huishouden ophalen mislukt: ' + classified.message;
+      if (classified.kind === 'server') serverCooldownUntil = Date.now() + 60000;
+    } finally { membershipInFlight = false; }
     if (current === 'settings') render();
   }
 

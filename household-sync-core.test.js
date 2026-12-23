@@ -275,3 +275,29 @@ test('uitgeputte databasepool is serverfout en wordt niet direct opnieuw bevraag
   assert.equal(calls, 1);
   assert.equal(H.classifyError(new TypeError('Failed to fetch')).kind, 'network');
 });
+
+ test('database lock timeout is recoverable server contention', () => {
+  assert.equal(H.classifyError(Object.assign(new Error('canceling statement due to lock timeout'), {code:'55P03',status:500})).kind, 'server');
+});
+
+test('server contention defers remaining writes and preserves bases for retry', async () => {
+  const s = server(), cloud = s.client('A');
+  const first = await run(cloud, D({tasks:[1],notes:['a']}));
+  const local = D({tasks:[1,2],notes:['a','b']});
+  const original = cloud.putState;
+  let calls = 0;
+  cloud.putState = async () => { calls++; throw Object.assign(new Error('lock timeout'), {code:'55P03'}); };
+  const partial = await run(cloud, local, {base:first.base,baseValues:first.baseValues});
+  assert.equal(calls,1);
+  assert.equal(partial.status,'partial');
+  assert.equal(partial.failed.length,2);
+  assert.deepEqual(partial.base,first.base);
+  assert.deepEqual(partial.baseValues,first.baseValues);
+  cloud.putState = original;
+  const recovered = await run(cloud,local,{base:partial.base,baseValues:partial.baseValues});
+  assert.equal(recovered.status,'ok');
+  assert.equal(recovered.pushed.length,2);
+  const other = await run(s.client('B'),D());
+  assert.deepEqual(other.pulls.tasks,local.tasks);
+  assert.deepEqual(other.pulls.notes,local.notes);
+});

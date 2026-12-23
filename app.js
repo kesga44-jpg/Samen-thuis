@@ -8540,11 +8540,13 @@ document.addEventListener('click', event => {
     const session = await readySession25();
     if (!session?.user?.id) return;
     const response = await fetch(`${authBase25()}/rest/v1/personal_preferences?select=ui_config,dashboard_config,profile_config,updated_at&user_id=eq.${encodeURIComponent(session.user.id)}&limit=1`, {
-      headers: authHeaders25(session.access_token)
+      signal: AbortSignal.timeout(15000), headers: authHeaders25(session.access_token)
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.message || `Voorkeuren ophalen mislukt (${response.status}); controleer de persoonlijke-voorkeurenmigratie.`);
+      const failure = Object.assign(new Error(error.message || `Serververzoek mislukt (${response.status}).`), {status: response.status, code: error.code});
+      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'), 'profile', failure);
+      throw failure;
     }
     const rows = await response.json();
     // Laat antwoord na een accountwissel: niet toepassen (opdracht 7).
@@ -8567,11 +8569,13 @@ document.addEventListener('click', event => {
     const session = await readySession25();
     if (!session?.user?.id) { householdProfiles25 = []; return; }
     const response = await fetch(`${authBase25()}/rest/v1/rpc/household_profile_list`, {
-      method: 'POST', headers: authHeaders25(session.access_token), body: '{}'
+      signal: AbortSignal.timeout(15000), method: 'POST', headers: authHeaders25(session.access_token), body: '{}'
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.message || `Profielen van je huishouden ophalen mislukt (${response.status}); controleer de profielmigratie.`);
+      const failure = Object.assign(new Error(error.message || `Serververzoek mislukt (${response.status}).`), {status: response.status, code: error.code});
+      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'), 'profile', failure);
+      throw failure;
     }
     const rows = await response.json();
     // Laat antwoord na een accountwissel: niet toepassen (profielen van het vorige huishouden).
@@ -8789,15 +8793,18 @@ document.addEventListener('click', event => {
       }
     }, 500);
   });
+let personalPollBusy25 = false, personalPollRetryAt25 = 0;
 async function pollPersonalPreferences25() {
-  if (!authSession25?.user?.id || !personalPreferencesReady25 || personalSaveTimer25 || personalWriteInFlight25 || document.hidden) return;
+  if (!authSession25?.user?.id || !personalPreferencesReady25 || personalSaveTimer25 || personalWriteInFlight25 || document.hidden || personalPollBusy25 || Date.now() < personalPollRetryAt25) return;
+  const pollUid = authSession25.user.id;
+  personalPollBusy25 = true;
   try {
     const session = await readySession25();
     if (!session?.user?.id) return;
     const response = await fetch(`${authBase25()}/rest/v1/personal_preferences?select=ui_config,dashboard_config,profile_config&user_id=eq.${encodeURIComponent(session.user.id)}&limit=1`, {
-      headers: authHeaders25(session.access_token)
+      signal: AbortSignal.timeout(15000), headers: authHeaders25(session.access_token)
     });
-    if (!response.ok) throw new Error(`Persoonlijke voorkeuren controleren mislukt (${response.status}).`);
+    if (!response.ok) { const error = await response.json().catch(() => ({})); throw Object.assign(new Error(error.message || 'Persoonlijke voorkeuren controleren mislukt.'), {status: response.status, code: error.code}); }
     const rows = await response.json(), row = Array.isArray(rows) ? rows[0] : null;
     if (!row || authSession25?.user?.id !== session.user.id || personalSaveTimer25 || personalWriteInFlight25 || window.SamenThuisIdentity?.switching()) return;
     const remote = personalPreferencesCore25.normalize({
@@ -8815,12 +8822,15 @@ async function pollPersonalPreferences25() {
     window.SamenThuisProfile25?.refresh();
     render();
   } catch (error) {
-    console.error('Persoonlijke voorkeuren van een ander apparaat ophalen mislukt', error);
-  }
+    if (authSession25?.user?.id === pollUid) {
+      personalPollRetryAt25 = Date.now() + 60000;
+      window.SamenThuisDiagnosticRuntime?.recordSync([502,503,504].includes(error.status) || error.code === 'PGRST003' ? 'server' : 'network','profile',error);
+    }
+  } finally { personalPollBusy25 = false; }
 }
 function startPersonalPreferencePolling25() {
   if (personalPollTimer25) return;
-  personalPollTimer25 = setInterval(pollPersonalPreferences25, 45000);
+  personalPollTimer25 = setInterval(pollPersonalPreferences25, 120000);
 }
 
   window.addEventListener('focus', () => {
@@ -8848,11 +8858,13 @@ function startPersonalPreferencePolling25() {
     const session = await readySession25();
     if (!session?.user?.id) throw new Error('Meld je aan via Instellingen om het krijtbord te gebruiken.');
     const response = await fetch(`${authBase25()}${path}`, {
-      ...options, headers: { ...authHeaders25(session.access_token), ...(options.headers || {}) }
+      ...options, signal: options.signal || AbortSignal.timeout(15000), headers: { ...authHeaders25(session.access_token), ...(options.headers || {}) }
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.message || `Krijtbord is niet bereikbaar (${response.status}).`);
+      const failure = Object.assign(new Error(error.message || `Serververzoek mislukt (${response.status}).`), {status: response.status, code: error.code});
+      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'), 'chalkboard', failure);
+      throw failure;
     }
     return response.status === 204 ? null : response.json().catch(() => null);
   }
@@ -8895,6 +8907,7 @@ function startPersonalPreferencePolling25() {
     if (chalk25.uid !== userId) Object.assign(chalk25, { uid: userId, status: 'idle', household: null, role: '', messages: [], notice: '', loadedAt: 0 });
     if (!userId) { chalk25.status = 'signedout'; paintChalkboard25(); return; }
     if (chalk25.busy) return;
+    if (chalk25.status === 'error' && Date.now() - (chalk25.failedAt || 0) < 60000) return;
     if (!force && chalk25.status === 'ready' && Date.now() - chalk25.loadedAt < 60000) return;
     chalk25.busy = true;
     if (chalk25.status !== 'ready') { chalk25.status = 'loading'; paintChalkboard25(); }
@@ -8907,7 +8920,12 @@ function startPersonalPreferencePolling25() {
       chalk25.messages = await chalkRequest25(`/rest/v1/chalkboard_messages?select=id,user_id,author_name,body,created_at&household_id=eq.${encodeURIComponent(chalk25.household.id)}&order=created_at.desc&limit=50`) || [];
       chalk25.status = 'ready'; chalk25.loadedAt = Date.now();
     } catch (error) {
-      chalk25.status = 'error'; chalk25.error = error.message || 'Het krijtbord kon niet worden geladen.';
+      if (authSession25?.user?.id !== userId) return;
+      if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+        window.SamenThuisDiagnosticRuntime?.recordSync('network','chalkboard',error);
+        chalk25.error = 'Het krijtbord reageert niet binnen 15 seconden. Probeer het later opnieuw.';
+      } else chalk25.error = error.message || 'Het krijtbord kon niet worden geladen.';
+      chalk25.status = 'error'; chalk25.failedAt = Date.now();
     } finally {
       chalk25.busy = false; paintChalkboard25();
     }

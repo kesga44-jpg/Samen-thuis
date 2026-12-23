@@ -218,7 +218,7 @@
     if (code === '40001' || /Versieconflict/i.test(msg)) return { kind: 'conflict', message: 'De andere versie is ondertussen bijgewerkt. Je lokale gegevens zijn niet overschreven: tik op Nu synchroniseren en kies per onderdeel welke versie je bewaart.' };
     if (status === 401 || status === 403 || code === '42501' || code === 'PGRST301') return { kind: 'auth', message: 'Geen toegang. Meld je opnieuw aan via Instellingen en controleer of je lid bent van dit huishouden. Je lokale gegevens zijn veilig.' };
     if (code === 'PGRST202' || code === '42P01' || code === 'PGRST205' || status === 404) return { kind: 'migration', message: 'Accountsynchronisatie is nog niet beschikbaar: de Supabase-migraties moeten eerst handmatig zijn toegepast. Je gebruikt voorlopig de oude code-sync of werkt lokaal; er gaat niets verloren.' };
-    if ([502, 503, 504].includes(status) || code === 'PGRST003' || /connection pool|acquiring connection/i.test(msg)) return { kind: 'server', message: 'De synchronisatieserver is tijdelijk overbelast of reageert niet op tijd. Je wijzigingen blijven lokaal bewaard. Probeer het later opnieuw.' };
+    if ([502, 503, 504].includes(status) || code === 'PGRST003' || code === '55P03' || /connection pool|acquiring connection/i.test(msg)) return { kind: 'server', message: 'De synchronisatieserver is tijdelijk overbelast of reageert niet op tijd. Je wijzigingen blijven lokaal bewaard. Probeer het later opnieuw.' };
     if (err instanceof TypeError || err?.name === 'AbortError' || err?.name === 'TimeoutError' || /failed to fetch|network|time-?out/i.test(msg)) return { kind: 'network', message: 'Geen verbinding. Je wijzigingen blijven lokaal bewaard en worden automatisch gesynchroniseerd zodra je weer online bent.' };
     if (err?.name === 'OperationError' || /huishoudcode/i.test(msg)) return { kind: 'key', message: 'De huishoudcode past niet bij de versleutelde cloudgegevens. Controleer de code bij Instellingen; er is niets geschreven of overschreven.' };
     return { kind: 'other', message: msg || 'Synchronisatie mislukt' };
@@ -318,6 +318,7 @@
     const actions = planSections({ local, remote, base, hold, resolutions });
     const L = sectionsOf(local), newBase = { ...base }, pulls = {}, conflicts = [], pushed = [], failed = [], merged = [];
     const newBaseValues = {};
+    let writeBlocked = null;
     for (const a of actions) {
       const s = a.section;
       if (isFrozen(s)) continue; // geblokkeerd: geen upload, geen pull, basis blijft ongewijzigd
@@ -328,6 +329,7 @@
         if (remote[s] && (hasBase || forced)) {
           const m = mergeSection(hasBase ? baseValues[s] : undefined, L[s], remote[s].value, { section:s, onConflict: forced && !isProtected(s) ? 'remote' : 'report' });
           if (m.ok) {
+            if (writeBlocked) { failed.push({ section: s, error: writeBlocked }); if (hasOwn(baseValues,s)) newBaseValues[s] = baseValues[s]; continue; }
             try {
               const version = await cloud.putState(householdId, s, await encrypt(m.value), remote[s].version);
               const h = hashValue(m.value);
@@ -336,7 +338,7 @@
             } catch (e) {
               const c = classifyError(e);
               if (c.kind === 'conflict') conflicts.push({ section: s, local: L[s], remote: remote[s].value, remoteVersion: remote[s].version, raced: true });
-              else failed.push({ section: s, error: c });
+              else { failed.push({ section: s, error: c }); if (c.kind === 'server') writeBlocked = c; if (hasOwn(baseValues,s)) newBaseValues[s] = baseValues[s]; }
             }
             continue;
           }
@@ -349,13 +351,14 @@
       else if (a.action === 'pull') { pulls[s] = remote[s].value; newBase[s] = { version: remote[s].version, hash: a.remoteHash }; newBaseValues[s] = remote[s].value; }
       else if (a.action === 'conflict') conflicts.push({ section: s, local: L[s], remote: remote[s].value, remoteVersion: remote[s].version });
       else if (a.action === 'push') {
+        if (writeBlocked) { failed.push({ section: s, error: writeBlocked }); if (hasOwn(baseValues,s)) newBaseValues[s] = baseValues[s]; continue; }
         try {
           const version = await cloud.putState(householdId, s, await encrypt(L[s]), a.expectedVersion);
           newBase[s] = { version: Number(version), hash: a.localHash }; newBaseValues[s] = L[s]; pushed.push(s);
         } catch (e) {
           const c = classifyError(e);
           if (c.kind === 'conflict') conflicts.push({ section: s, local: L[s], remote: remote[s] ? remote[s].value : undefined, remoteVersion: a.expectedVersion, raced: true });
-          else { failed.push({ section: s, error: c }); }
+          else { failed.push({ section: s, error: c }); if (c.kind === 'server') writeBlocked = c; if (hasOwn(baseValues,s)) newBaseValues[s] = baseValues[s]; }
         }
       }
     }

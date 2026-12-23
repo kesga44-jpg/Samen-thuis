@@ -71,3 +71,11 @@ test('report comparison uses only known module counts',()=>{
 });
 
 test('empty or invalid module counts cannot establish equality',()=>{assert.equal(D.compareReports({schema:1,integrity:[]},{schema:1,integrity:[]}).status,'unknown');});
+
+test('safe error metadata survives reload without private details',()=>{
+ const s=storage(),d=D.create(s,()=>123);
+ d.record('SERVER_POOL',{source:'profile',errorType:'Error',status:504,serverCode:'PGRST003',script:'app.js',line:123,message:'secret-token',stack:'private@example.com'});
+ assert.deepEqual(D.create(s).report().events,[{code:'SERVER_POOL',module:'server',time:123,source:'profile',errorType:'Error',status:504,serverCode:'PGRST003',script:'app.js',line:123}]);
+ d.record('APP_ERROR',{source:'private@example.com',errorType:'secret-token',status:999,serverCode:'secret-token',script:'private.js',line:123});
+ assert.deepEqual(d.report().events.at(-1),{code:'APP_ERROR',module:'app',time:123});
+});
