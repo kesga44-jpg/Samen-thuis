@@ -224,3 +224,29 @@ test('rollback/herstel na mislukte overstap: foutieve ronde schrijft geen basiss
   const e = await run(cloud, D({ tasks: [1] })).catch(x => x);
   assert.ok(e instanceof H.CloudError); assert.equal(H.classifyError(e).kind, 'other');
 });
+
+
+test('tijdelijke 504 bij lidmaatschap herstelt zonder schrijfverzoek', async () => {
+  let calls = 0;
+  const cloud = H.createCloud({ url: 'https://x', anonKey: 'k', getToken: async () => 't', timeoutMs: 0,
+    timers: { setTimeout: fn => { fn(); return 0; } },
+    fetchImpl: async (_url, opts) => {
+      assert.equal(opts.method, undefined);
+      const status = ++calls === 1 ? 504 : 200;
+      return { status, ok: status === 200, json: async () => status === 200 ? [{ role: 'member', households: { id: 'hh1' } }] : {} };
+    }
+  });
+  assert.equal((await cloud.membership()).id, 'hh1');
+  assert.equal(calls, 2);
+});
+test('leesverzoeken begrensd; authenticatiefouten en writes nooit herhaald', async () => {
+  for (const [status, write, expected] of [[504, false, 3], [401, false, 1], [403, false, 1], [504, true, 1]]) {
+    let calls = 0;
+    const cloud = H.createCloud({ url: 'https://x', anonKey: 'k', getToken: async () => 't', timeoutMs: 0,
+      timers: { setTimeout: fn => { fn(); return 0; } },
+      fetchImpl: async () => { calls++; return { status, ok: false, json: async () => ({}) }; }
+    });
+    await assert.rejects(() => write ? cloud.putState('hh1', 'tasks', {}, 1) : cloud.readState('hh1'));
+    assert.equal(calls, expected);
+  }
+});
