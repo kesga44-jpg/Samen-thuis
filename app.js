@@ -158,38 +158,6 @@ function migrateLegacyFreezerStock(target) {
     ? freezerCore.normalize(item, todayISO())
     : item);
 }
-async function pollPersonalPreferences25() {
-  if (!authSession25?.user?.id || !personalPreferencesReady25 || personalSaveTimer25 || personalWriteInFlight25 || document.hidden) return;
-  try {
-    const session = await readySession25();
-    const response = await fetch(`${authBase25()}/rest/v1/personal_preferences?select=ui_config,dashboard_config,profile_config&user_id=eq.${encodeURIComponent(session.user.id)}&limit=1`, {
-      headers: authHeaders25(session.access_token)
-    });
-    if (!response.ok) throw new Error(`Persoonlijke voorkeuren controleren mislukt (${response.status}).`);
-    const rows = await response.json(), row = Array.isArray(rows) ? rows[0] : null;
-    if (!row) return;
-    const remote = personalPreferencesCore25.normalize({
-      ui: row.ui_config, dashboard: row.dashboard_config, profile: row.profile_config
-    }, DASH_DEFAULTS, dashboardCore, DASH_DEFAULT_VISIBLE);
-    const local = personalPreferencesCore25.normalize({
-      ui: window.SamenThuisPersonalUi20?.get(),
-      dashboard: window.SamenThuisDashboardPreferences25?.get(),
-      profile: profile25
-    }, DASH_DEFAULTS, dashboardCore, DASH_DEFAULT_VISIBLE);
-    if (JSON.stringify(remote) === JSON.stringify(local)) return;
-    setPersonalPreferences25(remote);
-    localStorage.setItem(personalPreferencesCore25.storageKey(session.user.id), JSON.stringify(remote));
-    await loadHouseholdProfiles25();
-    window.SamenThuisProfile25?.refresh();
-    render();
-  } catch (error) {
-    console.error('Persoonlijke voorkeuren van een ander apparaat ophalen mislukt', error);
-  }
-}
-function startPersonalPreferencePolling25() {
-  if (personalPollTimer25) return;
-  personalPollTimer25 = setInterval(pollPersonalPreferences25, 45000);
-}
 const groupBy = (items, keyFn) => items.reduce((groups, item) => {
   const key = keyFn(item);
   (groups[key] ||= []).push(item);
@@ -8669,6 +8637,40 @@ document.addEventListener('click', event => {
       }
     }, 500);
   });
+async function pollPersonalPreferences25() {
+  if (!authSession25?.user?.id || !personalPreferencesReady25 || personalSaveTimer25 || personalWriteInFlight25 || document.hidden) return;
+  try {
+    const session = await readySession25();
+    if (!session?.user?.id) return;
+    const response = await fetch(`${authBase25()}/rest/v1/personal_preferences?select=ui_config,dashboard_config,profile_config&user_id=eq.${encodeURIComponent(session.user.id)}&limit=1`, {
+      headers: authHeaders25(session.access_token)
+    });
+    if (!response.ok) throw new Error(`Persoonlijke voorkeuren controleren mislukt (${response.status}).`);
+    const rows = await response.json(), row = Array.isArray(rows) ? rows[0] : null;
+    if (!row || authSession25?.user?.id !== session.user.id || personalSaveTimer25 || personalWriteInFlight25 || window.SamenThuisIdentity?.switching()) return;
+    const remote = personalPreferencesCore25.normalize({
+      ui: row.ui_config, dashboard: row.dashboard_config, profile: row.profile_config
+    }, DASH_DEFAULTS, dashboardCore, DASH_DEFAULT_VISIBLE);
+    const local = personalPreferencesCore25.normalize({
+      ui: window.SamenThuisPersonalUi20?.get(),
+      dashboard: window.SamenThuisDashboardPreferences25?.get(),
+      profile: profile25
+    }, DASH_DEFAULTS, dashboardCore, DASH_DEFAULT_VISIBLE);
+    if (JSON.stringify(remote) === JSON.stringify(local)) return;
+    setPersonalPreferences25(remote);
+    localStorage.setItem(personalPreferencesCore25.storageKey(session.user.id), JSON.stringify(remote));
+    await loadHouseholdProfiles25();
+    window.SamenThuisProfile25?.refresh();
+    render();
+  } catch (error) {
+    console.error('Persoonlijke voorkeuren van een ander apparaat ophalen mislukt', error);
+  }
+}
+function startPersonalPreferencePolling25() {
+  if (personalPollTimer25) return;
+  personalPollTimer25 = setInterval(pollPersonalPreferences25, 45000);
+}
+
   window.addEventListener('focus', () => {
     if (!authSession25?.user?.id) return;
     pollPersonalPreferences25().catch(error => {
