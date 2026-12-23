@@ -1,0 +1,34 @@
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports) module.exports=api;
+  else root.SamenThuisDiagnostics=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const codes=Object.freeze({SERVER_POOL:'server',SERVER_TIMEOUT:'server',OFFLINE:'network',AUTH_EXPIRED:'account',FORBIDDEN:'account',SYNC_PARTIAL:'sync',SYNC_CONFLICT:'sync',KEY_INVALID:'encryption',STORAGE_FULL:'storage',STORAGE_ERROR:'storage',APP_ERROR:'app',IMPORT_ERROR:'import',UPDATE_ERROR:'update',UNKNOWN:'unknown'});
+  const allowed=new Set(Object.keys(codes));
+  const key='st-diagnostics-v1';
+  const limit=100;
+  function create(storage,now=()=>Date.now()){
+    let events=[];
+    let durable=true;
+    function clean(e){
+      if(!e||!allowed.has(e.code)||!Number.isFinite(e.time)||e.time<0||e.time>8640000000000000) return null;
+      return {code:e.code,module:codes[e.code],time:e.time};
+    }
+    try{
+      const raw=JSON.parse(storage.getItem(key)||'[]');
+      if(Array.isArray(raw)) events=raw.map(clean).filter(Boolean).slice(-limit);
+    }catch{durable=false;}
+    function record(code){
+      const safe=allowed.has(code)?code:'UNKNOWN';
+      const event=clean({code:safe,time:now()});
+      if(!event)return;
+      events.push(event);events=events.slice(-limit);
+      try{storage.setItem(key,JSON.stringify(events));durable=true;}catch{durable=false;}
+    }
+    function report(){return {schema:1,storageAvailable:durable,events:events.map(e=>({...e}))};}
+    function clear(){events=[];try{storage.removeItem(key);durable=true;}catch{durable=false;}}
+    return {record,report,clear};
+  }
+  return {create,codes};
+});
