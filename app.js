@@ -8540,7 +8540,7 @@ document.addEventListener('click', event => {
     const session = await readySession25();
     if (!session?.user?.id) return;
     const response = await fetch(`${authBase25()}/rest/v1/personal_preferences?select=ui_config,dashboard_config,profile_config,updated_at&user_id=eq.${encodeURIComponent(session.user.id)}&limit=1`, {
-      headers: authHeaders25(session.access_token)
+      signal: AbortSignal.timeout(15000), headers: authHeaders25(session.access_token)
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
@@ -8569,7 +8569,7 @@ document.addEventListener('click', event => {
     const session = await readySession25();
     if (!session?.user?.id) { householdProfiles25 = []; return; }
     const response = await fetch(`${authBase25()}/rest/v1/rpc/household_profile_list`, {
-      method: 'POST', headers: authHeaders25(session.access_token), body: '{}'
+      signal: AbortSignal.timeout(15000), method: 'POST', headers: authHeaders25(session.access_token), body: '{}'
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
@@ -8799,7 +8799,7 @@ async function pollPersonalPreferences25() {
     const session = await readySession25();
     if (!session?.user?.id) return;
     const response = await fetch(`${authBase25()}/rest/v1/personal_preferences?select=ui_config,dashboard_config,profile_config&user_id=eq.${encodeURIComponent(session.user.id)}&limit=1`, {
-      headers: authHeaders25(session.access_token)
+      signal: AbortSignal.timeout(15000), headers: authHeaders25(session.access_token)
     });
     if (!response.ok) throw new Error(`Persoonlijke voorkeuren controleren mislukt (${response.status}).`);
     const rows = await response.json(), row = Array.isArray(rows) ? rows[0] : null;
