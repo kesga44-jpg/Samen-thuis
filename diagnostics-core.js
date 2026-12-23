@@ -76,5 +76,14 @@
     for(const e of expenses){if(typeof e?.potId!=='string'||!e.potId.trim())missing++;else if(!Object.prototype.hasOwnProperty.call(snapshots,e.potId))unconfirmed++;}
     return {status:missing||unconfirmed?'attention':'checked',missing,unconfirmed};
   }
-  return {create,codes,syncCode,inspectRows,inspectLinks,inspectFuelBookings,inspectExpensePots};
+  function inspectBillPayments(expenses){
+    if(!Array.isArray(expenses))return {status:'unknown'};
+    const seen=new Set();let duplicates=0,incomplete=0;
+    for(const e of expenses){if(!e?.fixedBillId&&!e?.billOccurrenceDate)continue;
+      if(typeof e.fixedBillId!=='string'||!e.fixedBillId||typeof e.billOccurrenceDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.billOccurrenceDate)){incomplete++;continue;}
+      const key=JSON.stringify([e.fixedBillId,e.billOccurrenceDate]);if(seen.has(key))duplicates++;else seen.add(key);
+    }
+    return {status:duplicates||incomplete?'attention':'checked',duplicates,incomplete};
+  }
+  return {create,codes,syncCode,inspectRows,inspectLinks,inspectFuelBookings,inspectExpensePots,inspectBillPayments};
 });
