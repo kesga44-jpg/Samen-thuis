@@ -63,11 +63,11 @@
   }
   const SECTION_LABELS = { calendars: 'agenda’s', fuelEntries: 'tankbeurten', fillups: 'brandstofregistratie', groceries: 'boodschappen', meals: 'weekmenu', planning: 'agenda', chores: 'routines', tasks: 'taken', stock: 'voorraad', freezer: 'vriezer', ideas: 'date-ideeën', home: 'woning', trips: 'reizen', tripFolders: 'reizen', tripSections: 'reizen', budgetV23: 'financiën', nutrition: 'voeding', challengeDataV26: 'challenges', dailyAnswers: 'vraag van de dag' };
   const label = s => SECTION_LABELS[s] || s;
-  const st = { sectionReport: [], health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '', busy: false, uid: AUTH.session()?.user?.id || '' };
+  const st = { sectionReport: [], comparison: null, health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '', busy: false, uid: AUTH.session()?.user?.id || '' };
   // Accountwissel: nooit huishouden/conflicten van het vorige account blijven gebruiken.
   function syncIdentity() {
     const uid = AUTH.session()?.user?.id || '';
-    if (uid !== st.uid) { Object.assign(st, { uid, sectionReport: [], health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '' }); if (!IDENT.reevaluate()) refreshFinance(); }
+    if (uid !== st.uid) { Object.assign(st, { uid, sectionReport: [], comparison: null, health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '' }); if (!IDENT.reevaluate()) refreshFinance(); }
   }
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } };
   const store = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (_) { return false; } };
@@ -252,6 +252,7 @@
       outcome = result.status;
       st.health = result.status;
       st.sectionReport = Object.keys(HS.sectionsOf(data)).sort().map(section => ({ section, status: result.conflicts.some(x => x.section === section) ? 'Conflict' : result.failed.some(x => x.section === section) ? 'Mislukt' : !commit.committed ? 'Niet bevestigd' : result.pushed.includes(section) ? 'Verstuurd' : pulled.includes(section) ? 'Ontvangen' : result.status === 'ok' && base[section] && base[section].hash === HS.hashValue(HS.sectionsOf(data)[section]) ? 'Basis bevestigd' : 'Niet bevestigd' }));
+      st.comparison = result.status === 'ok' && commit.committed ? Object.fromEntries(Object.entries(base).filter(([section, entry]) => Object.prototype.hasOwnProperty.call(HS.sectionsOf(data), section) && entry.hash === HS.hashValue(HS.sectionsOf(data)[section])).map(([section, entry]) => [section, entry.version])) : null;
       if (result.status === 'ok') {
         syncConfig.lastSyncedAt = new Date().toISOString(); // per identiteit vastgelegd in de versie-administratie (writeBases)
         try { localStorage.removeItem(RESTORE_HOLD_KEY); } catch (_) {}
@@ -499,9 +500,19 @@
     if (current === 'settings') render();
   }
 
+  async function copyComparison() {
+    if (!st.comparison || !st.household || IDENT.switching() || AUTH.session()?.user?.id !== st.uid) return;
+    const sections = HS.sectionsOf(data), base = readBases(slot());
+    const report = Object.entries(st.comparison).sort(([a], [b]) => a.localeCompare(b)).map(([section, version]) => ({ section, version, locallyConfirmed: base[section]?.version === version && base[section]?.hash === HS.hashValue(sections[section]) }));
+    try {
+      await navigator.clipboard.writeText(JSON.stringify({ household: st.household.id, sections: report }, null, 2));
+      toast('Vergelijkingsrapport gekopieerd. Deel dit alleen met je huisgenoot.');
+    } catch (_) { toast('Rapport kopiëren mislukt.'); }
+  }
+
   function sectionReport() {
     if (!st.sectionReport.length) return '<p class="muted">Nog geen onderdeelrapport in deze sessie. Start een synchronisatieronde.</p>';
-    return '<details><summary>Synchronisatie per onderdeel</summary><p class="muted">Resultaat van de laatst verwerkte ronde op dit apparaat; geen bewijs dat je huisgenoot dezelfde gegevens heeft.</p><ul class="list">' + st.sectionReport.map(x => '<li class="list-item"><span>' + esc2(label(x.section)) + '</span><strong>' + esc2(x.status) + '</strong></li>').join('') + '</ul></details>';
+    return '<details><summary>Synchronisatie per onderdeel</summary><p class="muted">Resultaat van de laatst verwerkte ronde op dit apparaat; geen bewijs dat je huisgenoot dezelfde gegevens heeft.</p><ul class="list">' + st.sectionReport.map(x => '<li class="list-item"><span>' + esc2(label(x.section)) + '</span><strong>' + esc2(x.status) + '</strong></li>') .join('') + '</ul>' + (st.comparison ? '<button type="button" class="secondary" data-acct-comparison>Vergelijkingsrapport kopiëren</button>' : '') + '</details>';
   }
 
   function card() {
@@ -545,6 +556,7 @@
       else if (current === 'settings') render();
       return;
     }
+    if (e.target.closest('[data-acct-comparison]')) { copyComparison(); return; }
     if (e.target.closest('[data-acct-membership]')) { refreshMembership(); return; }
     const t = e.target.closest('[data-acct-on],[data-acct-sync],[data-acct-resolve]'); if (!t) return;
     if (t.matches('[data-acct-on]')) activate();
