@@ -49,12 +49,21 @@
    record(code){store.record(code);},
    report(){return report();},
    clear(){store.clear();},
-   html(){const r=store.report();return `<section class="card settings-card" id="st-diagnostics"><p class="eyebrow">Systeem & beheer</p><h2>Diagnostiek</h2><p>Netwerk: ${navigator.onLine===false?'Offline':'Verbinding beschikbaar; serverstatus niet gecontroleerd'}</p><p>${r.events.length} meldingen ${scope?'voor dit account op dit apparaat':'in deze browsersessie'}.</p><p>${r.storageAvailable?'Lokale opslag beschikbaar':'Opslag niet beschikbaar; meldingen alleen in geheugen'}</p><p>Laatste bevestigde synchronisatie in deze sessie: ${lastSuccess?new Date(lastSuccess).toLocaleString('nl-NL'):'Nog niet vastgesteld'}</p>${history(r)}${sectionHtml()}<div class="button-row"><button type="button" class="secondary" data-diag-download>Rapport downloaden</button><button type="button" class="secondary" data-diag-copy>Rapport kopiëren</button><button type="button" class="secondary" data-diag-clear>Geschiedenis wissen</button></div><p role="status" data-diag-status></p></section>`;}
+   html(){const r=store.report();return `<section class="card settings-card" id="st-diagnostics"><p class="eyebrow">Systeem & beheer</p><h2>Diagnostiek</h2><p>Netwerk: ${navigator.onLine===false?'Offline':'Verbinding beschikbaar; serverstatus niet gecontroleerd'}</p><p>${r.events.length} meldingen ${scope?'voor dit account op dit apparaat':'in deze browsersessie'}.</p><p>${r.storageAvailable?'Lokale opslag beschikbaar':'Opslag niet beschikbaar; meldingen alleen in geheugen'}</p><p>Laatste bevestigde synchronisatie in deze sessie: ${lastSuccess?new Date(lastSuccess).toLocaleString('nl-NL'):'Nog niet vastgesteld'}</p>${history(r)}${sectionHtml()}<div class="button-row"><button type="button" class="secondary" data-diag-retry>Synchronisatie opnieuw proberen</button><button type="button" class="secondary" data-diag-download>Rapport downloaden</button><button type="button" class="secondary" data-diag-copy>Rapport kopiëren</button><button type="button" class="secondary" data-diag-clear>Geschiedenis wissen</button></div><p role="status" data-diag-status></p></section>`;}
  };
  document.addEventListener('click',async e=>{
- const button=e.target.closest?.('[data-diag-copy],[data-diag-clear],[data-diag-download]');
+ const button=e.target.closest?.('[data-diag-copy],[data-diag-clear],[data-diag-download],[data-diag-retry]');
  if(!button)return;
  const status=document.querySelector('[data-diag-status]');
+ if(button.hasAttribute('data-diag-retry')){
+ const sync=window.SamenThuisAccountSync;
+ if(!scope||!sync?.active()||navigator.onLine===false){if(status)status.textContent='Synchronisatie niet beschikbaar. Controleer je account en verbinding.';return;}
+ button.disabled=true;
+ try{const result=await sync.sync({manual:true});if(status)status.textContent=result?.status==='ok'?'Synchronisatieronde afgerond. Controleer de bevestigde onderdelen.':result?.status==='server'?'Server tijdelijk niet beschikbaar. Wacht voordat je opnieuw probeert.':'Synchronisatie niet volledig bevestigd. Bekijk de foutgeschiedenis.';}
+ catch{if(status)status.textContent='Synchronisatie mislukt. Bekijk de foutgeschiedenis.';}
+ finally{button.disabled=false;}
+ return;
+ }
  if(button.hasAttribute('data-diag-clear')){
  if(!confirm('Alleen de diagnosegeschiedenis wissen?'))return;
  store.clear();
