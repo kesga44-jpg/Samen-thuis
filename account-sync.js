@@ -63,11 +63,11 @@
   }
   const SECTION_LABELS = { groceries: 'boodschappen', meals: 'weekmenu', planning: 'agenda', chores: 'routines', tasks: 'taken', stock: 'voorraad', freezer: 'vriezer', ideas: 'date-ideeën', home: 'woning', trips: 'reizen', tripFolders: 'reizen', tripSections: 'reizen', budgetV23: 'financiën', nutrition: 'voeding', challengeDataV26: 'challenges', dailyAnswers: 'vraag van de dag' };
   const label = s => SECTION_LABELS[s] || s;
-  const st = { household: null, conflicts: [], finance: [], finChoices: {}, message: '', busy: false, uid: AUTH.session()?.user?.id || '' };
+  const st = { health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '', busy: false, uid: AUTH.session()?.user?.id || '' };
   // Accountwissel: nooit huishouden/conflicten van het vorige account blijven gebruiken.
   function syncIdentity() {
     const uid = AUTH.session()?.user?.id || '';
-    if (uid !== st.uid) { Object.assign(st, { uid, household: null, conflicts: [], finance: [], finChoices: {}, message: '' }); if (!IDENT.reevaluate()) refreshFinance(); }
+    if (uid !== st.uid) { Object.assign(st, { uid, health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '' }); if (!IDENT.reevaluate()) refreshFinance(); }
   }
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } };
   const store = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (_) { return false; } };
@@ -93,6 +93,7 @@
       return locked.value;
     } finally {
       syncing = false; updateSyncBadge();
+      if (current === 'settings') render();
       if (rerunRequested && accountMode() && navigator.onLine) { rerunRequested = false; scheduleRetry(300); }
     }
   }
@@ -249,6 +250,7 @@
       }
       if (CHANNEL) CHANNEL.post('sync-finished', { slot: roundSlot, status: result.status });
       outcome = result.status;
+      st.health = result.status;
       if (result.status === 'ok') {
         syncConfig.lastSyncedAt = new Date().toISOString(); // per identiteit vastgelegd in de versie-administratie (writeBases)
         try { localStorage.removeItem(RESTORE_HOLD_KEY); } catch (_) {}
@@ -280,6 +282,7 @@
       if (error && error.name === 'StaleIdentity') { st.message = error.message; syncError = ''; return { status: 'identity-changed' }; }
       const c = error && error.codeError ? { kind: 'key', message: error.message } : HS.classifyError(error);
       if (!(error && error.codeError)) console.error('Accountsynchronisatie mislukt', error);
+      st.health = c.kind;
       syncError = c.kind === 'network' ? '' : c.message; st.message = c.message;
       if (manual) toast(c.message);
       if (current === 'settings') render();
@@ -504,7 +507,7 @@
       : `${hh}<form class="form-grid compact-form" data-acct-create><label class="field">Nieuw huishouden<input name="name" maxlength="80" placeholder="Naam huishouden"></label><button class="secondary">Aanmaken</button></form>
          <form class="form-grid compact-form" data-acct-join><label class="field">Code van je partner<input name="code" maxlength="20" autocomplete="off"></label><button class="secondary">Toevoegen</button></form>
          <button class="primary" data-acct-on ${st.busy ? 'disabled' : ''}>Overstappen naar accountsync</button>`;
-    return `<section class="card settings-card" data-acct-card><div class="card-head"><div><p class="eyebrow">VEILIGE SYNC</p><h2>Accountsynchronisatie per onderdeel</h2></div><span class="tag ${on ? 'green' : ''}">${on ? 'Actief' : 'Niet actief'}</span></div>
+    return `<section class="card settings-card" data-acct-card><div class="card-head"><div><p class="eyebrow">VEILIGE SYNC</p><h2>Accountsynchronisatie per onderdeel</h2></div><span class="tag ${on && st.health === 'ok' && navigator.onLine && !syncing ? 'green' : ''}">${!on ? 'Niet actief' : !navigator.onLine ? 'Offline' : syncing ? 'Synchroniseren…' : st.health === 'ok' ? 'Ronde geslaagd' : st.health === 'unknown' ? 'Ingeschakeld · niet gecontroleerd' : 'Controle nodig'}</span></div>
       <p class="muted">SportCoach wordt niet gesynchroniseerd. De oude code-sync is in deze app gepauzeerd; oude clouddata wordt niet automatisch gekopieerd en blijft behouden tot DB-1. Een succesvolle accountsync bevestigt niet dat beide apparaten actueel gelijk zijn.</p>
       ${body}${signed ? '<button class="secondary" type="button" data-acct-membership>Huishouden en uitnodigingscode ophalen</button>' : ''}<p role="status" aria-live="polite" class="small-note">${esc2(st.message)}</p>${conflicts ? `<ul class="list">${conflicts}</ul>` : ''}${financeList()}</section>`;
   }
