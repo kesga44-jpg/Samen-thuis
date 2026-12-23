@@ -478,6 +478,8 @@ test('rate-limit contention fails fast without losing writes or bypassing member
       await new Promise(r=>setTimeout(r,40));
     }
     assert.ok(locked,'holder acquired bucket lock');
+    bad(psql(`select user_id from public.household_rpc_rate_limits where user_id='${A}' and action='put_household_state' for update nowait`),/could not obtain lock on row/);
+    bad(psql(`set request.jwt.claim.sub='${A}'; select public.consume_household_rpc_rate_limit('put_household_state')`),/could not obtain lock on row/);
     const blocked = await psqlAsync(`select put_household_state('${hhAB}','lock-retry','{}'::jsonb,0)`, A);
     assert.ok(!blocked.ok, 'unexpected success: '+JSON.stringify(blocked));
     bad(blocked,/could not obtain lock on row|lock timeout/);
