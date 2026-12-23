@@ -92,6 +92,12 @@
  const version=v=>Number.isSafeInteger(v)&&v>0&&v<100000000?String(v):'onbekend';
  const time=v=>typeof v==='string'&&v.length<=30&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('nl-NL'):'niet bevestigd';
  output.textContent+=' | Appversie: '+version(local.assets?.app)+' / '+version(other.assets?.app)+' | Laatste bevestigde synchronisatie: '+time(local.lastConfirmedSync)+' / '+time(other.lastConfirmedSync);
+ const suggestions=[];
+ if(version(local.assets?.app)!=='onbekend'&&version(other.assets?.app)!=='onbekend'&&local.assets.app!==other.assets.app)suggestions.push('Controleer op beide apparaten of de nieuwste appversie is geladen.');
+ if(result.differences.length)suggestions.push('Controleer op beide apparaten de synchronisatie per onderdeel en probeer daarna opnieuw te vergelijken. Verwijder geen gegevens.');
+ if(!local.lastConfirmedSync||!other.lastConfirmedSync)suggestions.push('Voer eerst op beide apparaten een bevestigde synchronisatie uit.');
+ if(suggestions.length)output.textContent+=' | Advies: '+suggestions.join(' ');
+
  }
  }catch{if(account===scope&&output.isConnected)output.textContent='Rapport niet leesbaar of te groot (maximaal 256 KB).';}
  finally{input.value='';}
