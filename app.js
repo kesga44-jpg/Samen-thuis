@@ -6743,23 +6743,16 @@ document.addEventListener('click', event => {
     const fuel = (data.fuelEntries || []).filter(f => Number(f.total)>0 && !expenses.some(e=>e.externalId==='fuel:'+f.id));
     const trips = (data.tripFolders || []).filter(f=>f.startDate>=today && !(data.budgetV23?.goals || []).some(g=>g.tripFolderId===f.id));
     const home = data.home.filter(h=>['Onderhoud','Klus'].includes(h.category)&&h.due&&h.due<=today&&!data.chores.some(c=>c.homeItemId===h.id));
-    const rows = [
-      ['stock',low.length,'Voorraad bijna op, nog niet op boodschappenlijst'],
-      ['auto24',fuel.length,'Tankbeurten zonder gekoppelde boeking'],
-      ['trips',trips.length,'Komende reizen zonder gekoppeld spaardoel'],
-      ['home',home.length,'Woningklussen met verstreken of huidige datum zonder gekoppelde taak']
-    ].filter(row=>row[1]>0);
-    const count = rows.reduce((sum, row) => sum + row[1], 0);
-    if (!detail) return `<section class="dashboard-page-widget25 card" data-widget18="integration">
-      <div><p class="eyebrow">SAMENHANG</p><h3>Aandachtspunten</h3>
-      <p>${count ? rows.map(([page,n]) => esc(sections[page].label) + ' (' + n + ')').join(' · ') : 'Geen openstaande aandachtspunten.'}</p></div>
-      <a class="secondary" href="#/attention">Bekijk overzicht</a></section>`;
-    return `<section class="card st-attention"><p class="eyebrow">Samenhang</p>
+    const groups = [
+      ['Voorraad', low.map(s => [s.title, s.amount+' '+(s.unit||'')+' · minimum '+s.min, '<button class="secondary" data-stock-shop="'+esc(s.id)+'">Op boodschappenlijst</button>'])],
+      ['Auto', fuel.map(f => [(data.cars||[]).find(c=>c.id===f.carId)?.name || 'Tankbeurt', fmtDate(f.date)+' · '+f.liters+' L · € '+Number(f.total).toFixed(2), '<button class="secondary" data-view="auto24">Boeking controleren</button>'])],
+      ['Reizen', trips.map(f => [f.name, fmtDate(f.startDate), '<button class="secondary" data-trip-savings="'+esc(f.id)+'">Spaardoel koppelen</button>'])],
+      ['Woning', home.map(h => [h.title, fmtDate(h.due), '<button class="secondary" data-home-chore="'+esc(h.id)+'">Taak aanmaken</button>'])]
+    ].filter(g=>g[1].length);
+    const count = groups.reduce((sum,g)=>sum+g[1].length,0);
+    return `<section class="card st-attention" data-widget18="integration"><p class="eyebrow">Samenhang</p>
       <h2>${count === 1 ? '1 aandachtspunt' : count + ' aandachtspunten'}</h2>
-      ${rows.map(([page,n,label]) => `<div class="st-attention-row">
-        <div><strong>${esc(sections[page].label)} (${n})</strong><p>${esc(label)}</p></div>
-        <a class="secondary" href="#/${page}" aria-label="Open ${esc(sections[page].label)}">Open</a>
-      </div>`).join('')}
+      ${groups.map(([name,items])=>`<h3>${esc(name)} (${items.length})</h3>${items.map(([title,subtitle,action])=>`<div class="st-attention-row" style="flex-wrap:wrap"><div class="item-main"><strong>${esc(title)}</strong><p>${esc(subtitle)}</p></div>${action}</div>`).join('')}`).join('')}
       <p class="muted">${count ? 'Controleer eerst of de uitgave of taak al is verwerkt.' : 'Alles is bijgewerkt. Er zijn geen openstaande aandachtspunten.'}</p>
     </section>`;
   }
