@@ -88,13 +88,14 @@
   function compareReports(a,b){
     if(a?.schema!==1||b?.schema!==1||!Array.isArray(a.integrity)||!Array.isArray(b.integrity))return {status:'unknown',differences:[]};
     const modules=['planning','trips','stock','chores','groceries','tripFolders','tripSections','cars','fuelEntries','expenses','incomes','finPots','recurringBills'];
-    const differences=[];
+    const differences=[];let comparable=0;
     for(const module of modules){
       const x=a.integrity.find(r=>r?.module===module),y=b.integrity.find(r=>r?.module===module);
       if(!Number.isSafeInteger(x?.count)||x.count<0||!Number.isSafeInteger(y?.count)||y.count<0)continue;
+      comparable++;
       if(x.count!==y.count)differences.push({module,local:x.count,other:y.count});
     }
-    return {status:'compared',differences};
+    return {status:comparable?'compared':'unknown',differences};
   }
   return {create,codes,syncCode,inspectRows,inspectLinks,inspectFuelBookings,inspectExpensePots,inspectBillPayments,compareReports};
 });
