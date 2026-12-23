@@ -85,9 +85,14 @@
  if(!account||file.size>262144)throw Error('invalid');
  const other=JSON.parse(await file.text());
  if(account!==scope||!output.isConnected)return;
- const result=D.compareReports(report(),other);
+ const local=report();const result=D.compareReports(local,other);
  const names={planning:'Agenda',trips:'Reizen',stock:'Voorraad',chores:'Huishouden',groceries:'Boodschappen',tripFolders:'Reismappen',tripSections:'Reisonderdelen',cars:'Voertuigen',fuelEntries:'Tankbeurten',expenses:'Uitgaven',incomes:'Inkomsten',finPots:'Potjes',recurringBills:'Vaste lasten'};
  output.textContent=result.status!=='compared'?'Rapport niet geschikt voor vergelijking.':result.differences.length?result.differences.map(x=>names[x.module]+': dit apparaat '+x.local+', ander apparaat '+x.other).join(' · '):'Geen verschillen gevonden in de vergelijkbare aantallen. Dit bewijst geen volledige synchronisatie.';
+ if(result.status==='compared'){
+ const version=v=>Number.isSafeInteger(v)&&v>0&&v<100000000?String(v):'onbekend';
+ const time=v=>typeof v==='string'&&v.length<=30&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('nl-NL'):'niet bevestigd';
+ output.textContent+=' | Appversie: '+version(local.assets?.app)+' / '+version(other.assets?.app)+' | Laatste bevestigde synchronisatie: '+time(local.lastConfirmedSync)+' / '+time(other.lastConfirmedSync);
+ }
  }catch{if(account===scope&&output.isConnected)output.textContent='Rapport niet leesbaar of te groot (maximaal 256 KB).';}
  finally{input.value='';}
  });
