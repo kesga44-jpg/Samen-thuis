@@ -8545,7 +8545,7 @@ document.addEventListener('click', event => {
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       const failure = Object.assign(new Error(error.message || `Serververzoek mislukt (${response.status}).`), {status: response.status, code: error.code});
-      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'));
+      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'), 'profile', failure);
       throw failure;
     }
     const rows = await response.json();
@@ -8574,7 +8574,7 @@ document.addEventListener('click', event => {
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       const failure = Object.assign(new Error(error.message || `Serververzoek mislukt (${response.status}).`), {status: response.status, code: error.code});
-      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'));
+      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'), 'profile', failure);
       throw failure;
     }
     const rows = await response.json();
@@ -8824,7 +8824,7 @@ async function pollPersonalPreferences25() {
   } catch (error) {
     if (authSession25?.user?.id === pollUid) {
       personalPollRetryAt25 = Date.now() + 60000;
-      window.SamenThuisDiagnosticRuntime?.recordSync([502,503,504].includes(error.status) || error.code === 'PGRST003' ? 'server' : 'network');
+      window.SamenThuisDiagnosticRuntime?.recordSync([502,503,504].includes(error.status) || error.code === 'PGRST003' ? 'server' : 'network','profile',error);
     }
   } finally { personalPollBusy25 = false; }
 }
@@ -8863,7 +8863,7 @@ function startPersonalPreferencePolling25() {
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       const failure = Object.assign(new Error(error.message || `Serververzoek mislukt (${response.status}).`), {status: response.status, code: error.code});
-      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'));
+      if (authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) window.SamenThuisDiagnosticRuntime?.recordSync(window.SamenThuisHouseholdSync?.classifyError(failure)?.kind || ([502,503,504].includes(response.status) || error.code === 'PGRST003' ? 'server' : 'other'), 'chalkboard', failure);
       throw failure;
     }
     return response.status === 204 ? null : response.json().catch(() => null);
@@ -8922,7 +8922,7 @@ function startPersonalPreferencePolling25() {
     } catch (error) {
       if (authSession25?.user?.id !== userId) return;
       if (error.name === 'TimeoutError' || error.name === 'AbortError') {
-        window.SamenThuisDiagnosticRuntime?.recordSync('network');
+        window.SamenThuisDiagnosticRuntime?.recordSync('network','chalkboard',error);
         chalk25.error = 'Het krijtbord reageert niet binnen 15 seconden. Probeer het later opnieuw.';
       } else chalk25.error = error.message || 'Het krijtbord kon niet worden geladen.';
       chalk25.status = 'error'; chalk25.failedAt = Date.now();
