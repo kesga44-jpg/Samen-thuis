@@ -6,10 +6,12 @@
  try{storage=window.sessionStorage;}catch{}
  let store=D.create(storage);
  let scope='';
+ let lastSuccess=null;
  function setAccount(uid){
  const next=typeof uid==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid)?uid.toLowerCase():'';
  if(next===scope)return;
  scope=next;
+ lastSuccess=null;
  if(!scope){store=D.create(undefined);return;}
  let backing;try{backing=window.localStorage;}catch{}
  const prefix='st-diagnostics-account:'+scope+':';
@@ -21,17 +23,18 @@
  function assetVersion(name){for(const script of document.scripts){try{const u=new URL(script.src,location.href);if(u.origin===location.origin&&u.pathname.split('/').pop()===name){const v=u.searchParams.get('v');if(/^\d{1,8}$/.test(v||''))return Number(v);}}catch{}}return null;}
  function sections(){try{return (window.SamenThuisAccountSync?.diagnosticSections()||[]).filter(x=>/^[a-zA-Z][a-zA-Z0-9_-]{0,60}$/.test(x.section)&&['Conflict','Mislukt','Niet bevestigd','Verstuurd','Ontvangen','Basis bevestigd'].includes(x.status)).map(x=>({section:x.section,status:x.status}));}catch{return [];}}
  function sectionHtml(){const rows=sections();return '<details><summary>Synchronisatie per onderdeel</summary><p>Laatste beschikbare ronde op dit apparaat; geen bewijs van synchronisatie bij je huisgenoot.</p>'+(rows.length?'<ul>'+rows.map(x=>'<li>'+x.section+' · '+x.status+'</li>').join('')+'</ul>':'<p>Nog niet gecontroleerd.</p>')+'</details>';}
- function report(){return {...store.report(),sections:sections(),generatedAt:new Date().toISOString(),network:navigator.onLine===false?'offline':'available',assets:{diagnostics:assetVersion('diagnostics-runtime.js'),app:assetVersion('app.js'),accountSync:assetVersion('account-sync.js')}};}
+ function report(){return {...store.report(),lastConfirmedSync:lastSuccess,sections:sections(),generatedAt:new Date().toISOString(),network:navigator.onLine===false?'offline':'available',assets:{diagnostics:assetVersion('diagnostics-runtime.js'),app:assetVersion('app.js'),accountSync:assetVersion('account-sync.js')}};}
  function history(r){return r.events.length?'<details><summary>Foutgeschiedenis bekijken</summary><ul>'+r.events.slice().reverse().map(e=>'<li><strong>'+labels[e.code]+'</strong> · '+e.code+' · '+new Date(e.time).toLocaleString('nl-NL')+'<p>'+advice[e.code]+'</p></li>').join('')+'</ul></details>':'<p>Geen geregistreerde fouten.</p>';}
  function download(){const url=URL.createObjectURL(new Blob([JSON.stringify(report(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='samen-thuis-diagnose.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 
  window.SamenThuisDiagnosticRuntime={
    setAccount,
+   markSyncSuccess(){lastSuccess=new Date().toISOString();},
    recordSync(kind){store.record(D.syncCode(kind,navigator.onLine===false));},
    record(code){store.record(code);},
    report(){return report();},
    clear(){store.clear();},
-   html(){const r=store.report();return `<section class="card settings-card" id="st-diagnostics"><p class="eyebrow">Systeem & beheer</p><h2>Diagnostiek</h2><p>Netwerk: ${navigator.onLine===false?'Offline':'Verbinding beschikbaar; serverstatus niet gecontroleerd'}</p><p>${r.events.length} meldingen ${scope?'voor dit account op dit apparaat':'in deze browsersessie'}.</p><p>${r.storageAvailable?'Lokale opslag beschikbaar':'Opslag niet beschikbaar; meldingen alleen in geheugen'}</p>${history(r)}${sectionHtml()}<div class="button-row"><button type="button" class="secondary" data-diag-download>Rapport downloaden</button><button type="button" class="secondary" data-diag-copy>Rapport kopiëren</button><button type="button" class="secondary" data-diag-clear>Geschiedenis wissen</button></div><p role="status" data-diag-status></p></section>`;}
+   html(){const r=store.report();return `<section class="card settings-card" id="st-diagnostics"><p class="eyebrow">Systeem & beheer</p><h2>Diagnostiek</h2><p>Netwerk: ${navigator.onLine===false?'Offline':'Verbinding beschikbaar; serverstatus niet gecontroleerd'}</p><p>${r.events.length} meldingen ${scope?'voor dit account op dit apparaat':'in deze browsersessie'}.</p><p>${r.storageAvailable?'Lokale opslag beschikbaar':'Opslag niet beschikbaar; meldingen alleen in geheugen'}</p><p>Laatste bevestigde synchronisatie in deze sessie: ${lastSuccess?new Date(lastSuccess).toLocaleString('nl-NL'):'Nog niet vastgesteld'}</p>${history(r)}${sectionHtml()}<div class="button-row"><button type="button" class="secondary" data-diag-download>Rapport downloaden</button><button type="button" class="secondary" data-diag-copy>Rapport kopiëren</button><button type="button" class="secondary" data-diag-clear>Geschiedenis wissen</button></div><p role="status" data-diag-status></p></section>`;}
  };
  document.addEventListener('click',async e=>{
  const button=e.target.closest?.('[data-diag-copy],[data-diag-clear],[data-diag-download]');
