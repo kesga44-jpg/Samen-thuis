@@ -67,6 +67,7 @@
   // Accountwissel: nooit huishouden/conflicten van het vorige account blijven gebruiken.
   function syncIdentity() {
     const uid = AUTH.session()?.user?.id || '';
+    window.SamenThuisDiagnosticRuntime?.setAccount(uid);
     if (uid !== st.uid) { Object.assign(st, { uid, sectionReport: [], comparison: null, health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '' }); if (!IDENT.reevaluate()) refreshFinance(); }
   }
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } };
