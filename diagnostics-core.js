@@ -60,5 +60,15 @@
     for(const row of rows){const ref=row?.[field];if(typeof ref!=='string'||!ref.trim())missing++;else if(!ids.has(ref))broken++;}
     return {status:missing||broken?'attention':'checked',missing,broken};
   }
-  return {create,codes,syncCode,inspectRows,inspectLinks};
+  function inspectFuelBookings(fuels,expenses){
+    if(!Array.isArray(fuels)||!Array.isArray(expenses))return {status:'unknown'};
+    const counts=new Map();
+    for(const e of expenses){if(typeof e?.externalId==='string'&&e.externalId.startsWith('fuel:'))counts.set(e.externalId,(counts.get(e.externalId)||0)+1);}
+    const ids=new Set(fuels.filter(f=>typeof f?.id==='string'&&f.id).map(f=>'fuel:'+f.id));
+    let missing=0,broken=0,duplicates=0;
+    for(const f of fuels){if(typeof f?.id==='string'&&f.id&&Number(f.total)>0&&!counts.has('fuel:'+f.id))missing++;}
+    for(const [id,n] of counts){if(!ids.has(id))broken+=n;if(n>1)duplicates+=n-1;}
+    return {status:missing||broken||duplicates?'attention':'checked',missing,broken,duplicates};
+  }
+  return {create,codes,syncCode,inspectRows,inspectLinks,inspectFuelBookings};
 });
