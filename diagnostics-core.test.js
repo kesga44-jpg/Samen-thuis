@@ -1,0 +1,26 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const D=require('./diagnostics-core.js');
+function storage(){const m=new Map();return {getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};}
+test('diagnostics persists only allowlisted codes and bounded history',()=>{
+ const s=storage(),d=D.create(s,()=>123);
+ d.record('secret-token-example');
+ for(let i=0;i<101;i++)d.record('SERVER_POOL');
+ assert.equal(d.report().events.length,100);
+ assert.deepEqual(D.create(s).report(),d.report());
+ d.record('private@example.com');
+ assert.equal(d.report().events.at(-1).code,'UNKNOWN');
+ assert.ok(!JSON.stringify(d.report()).includes('private@example.com'));
+});
+test('storage failure keeps in-memory diagnostics available',()=>{
+ const s={getItem(){throw Error('denied')},setItem(){throw Error('full')},removeItem(){throw Error('denied')}};
+ const d=D.create(s,()=>123);d.record('STORAGE_FULL');
+ assert.equal(d.report().storageAvailable,false);
+ assert.equal(d.report().events.length,1);
+ d.clear();assert.equal(d.report().events.length,0);
+});
+test('corrupt and untrusted persisted fields are discarded',()=>{
+ const s=storage();s.setItem('st-diagnostics-v1',JSON.stringify([{code:'SERVER_POOL',time:123,secret:'token'},{code:'invalid',time:123}]));
+ const d=D.create(s);assert.deepEqual(d.report().events,[{code:'SERVER_POOL',module:'server',time:123}]);
+ d.clear();assert.equal(D.create(s).report().events.length,0);
+});
