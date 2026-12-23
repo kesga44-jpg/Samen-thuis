@@ -8329,6 +8329,7 @@ document.addEventListener('click', event => {
   const personalPreferencesCore25 = window.SamenThuisPersonalPreferences;
   let authSession25 = null;
   let authRefresh25 = null;
+  let authNeedsLogin25 = false;
   let authNotice25 = '';
   let authBusy25 = false;
   let personalPreferencesReady25 = false;
@@ -8352,6 +8353,7 @@ document.addEventListener('click', event => {
   }
   async function readySession25() {
     if (!authSession25?.access_token || !authSession25?.refresh_token) return null;
+    if (authNeedsLogin25) throw new Error('Sessie verlopen. Meld je opnieuw aan met hetzelfde account.');
     if (Number(authSession25.expires_at || 0) > Date.now() + 60000) return authSession25;
     if (authRefresh25) return authRefresh25;
     const original = authSession25;
@@ -8365,6 +8367,7 @@ document.addEventListener('click', event => {
         return authSession25;
       } catch (error) {
         if (authSession25 === original && /refresh token.*(not found|already used|invalid)|invalid refresh token/i.test(error.message || '')) {
+          authNeedsLogin25 = true;
           authNotice25 = 'Je sessie is verlopen. Meld je opnieuw aan met hetzelfde account. Verwijder geen lokale gegevens.';
           if (current === 'settings') render();
         }
@@ -8474,11 +8477,14 @@ document.addEventListener('click', event => {
     authBusy25 = true; authNotice25 = '';
     if (current === 'settings') render();
     try {
+      if (authNeedsLogin25 && email.toLowerCase() !== String(authSession25?.user?.email || '').toLowerCase()) throw new Error('Gebruik hetzelfde account om je sessie te herstellen.');
       const endpoint = action === 'sign-up' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password';
       const result = await authRequest25(endpoint, { email, password });
       if (!result.access_token || !result.refresh_token || !result.user?.id) {
         authNotice25 = 'Account ontvangen. Bevestig je e-mailadres via de e-mail van Supabase en meld je daarna aan.';
       } else {
+        if (authNeedsLogin25 && result.user.id !== authSession25?.user?.id) throw new Error('Dit is niet hetzelfde account.');
+        authNeedsLogin25 = false;
         authSession25 = { ...result, expires_at: Date.now() + Number(result.expires_in || 3600) * 1000 };
         localStorage.setItem(AUTH_KEY25, JSON.stringify(authSession25));
         // Ander account met accountsync: andere dataset → opnieuw laden (niets van het vorige account blijft actief).
@@ -8512,6 +8518,7 @@ document.addEventListener('click', event => {
       if (session) await authRequest25('/auth/v1/logout', {}, session.access_token);
     } catch (_) {}
     clearTimeout(personalSaveTimer25); personalSaveTimer25 = null;
+    authNeedsLogin25 = false;
     authSession25 = null; personalPreferencesReady25 = false; householdProfiles25 = [];
     localStorage.removeItem(AUTH_KEY25);
     authNotice25 = 'Je bent afgemeld. Lokale voorkeuren blijven op dit apparaat staan.';
@@ -8524,9 +8531,9 @@ document.addEventListener('click', event => {
     const view = document.querySelector('#view');
     if (!view || view.querySelector('[data-personal-account25]')) return;
     const email = authSession25?.user?.email || '';
-    const account = email
+    const account = email && !authNeedsLogin25
       ? `<p class="muted">Aangemeld als <strong>${esc(email)}</strong>. Je profiel, vormgeving en dashboardindeling worden afzonderlijk per account bewaard.</p><button type="button" class="secondary" data-personal-sign-out>Afmelden</button>`
-      : `<form class="form-grid" data-personal-auth25><label class="field">E-mailadres<input type="email" name="email" autocomplete="username" required></label><label class="field">Wachtwoord<input type="password" name="password" autocomplete="current-password" minlength="8" required></label><div class="button-row"><button type="button" class="primary" data-personal-auth="sign-in" ${authBusy25 ? 'disabled' : ''}>Aanmelden</button><button type="button" class="secondary" data-personal-auth="sign-up" ${authBusy25 ? 'disabled' : ''}>Account maken</button></div></form>`;
+      : `<form class="form-grid" data-personal-auth25><label class="field">E-mailadres<input type="email" name="email" autocomplete="username" value="${esc(authNeedsLogin25 ? email : '')}" ${authNeedsLogin25 ? 'readonly' : ''} required></label><label class="field">Wachtwoord<input type="password" name="password" autocomplete="current-password" minlength="8" required></label><div class="button-row"><button type="button" class="primary" data-personal-auth="sign-in" ${authBusy25 ? 'disabled' : ''}>Aanmelden</button>${authNeedsLogin25 ? '' : `<button type="button" class="secondary" data-personal-auth="sign-up" ${authBusy25 ? 'disabled' : ''}>Account maken</button>`}</div></form>`;
     view.insertAdjacentHTML('afterbegin', `<section class="card settings-card" data-personal-account25><div class="card-head"><div><p class="eyebrow">PERSOONLIJK ACCOUNT</p><h2>Profiel en voorkeuren op al je apparaten</h2></div></div><p class="muted">Persoonlijke gegevens en vormgeving worden per account bewaard. Je naam en profielfoto zijn zichtbaar voor je huisgenoot; je vormgeving blijft privé. Vereist de persoonlijke-voorkeuren- en profielmigraties in Supabase.</p>${account}${authNotice25 ? `<p class="notice" role="status">${esc(authNotice25)}</p>` : ''}</section>`);
   }
   window.SamenThuisProfile25 = {
