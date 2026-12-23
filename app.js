@@ -158,38 +158,6 @@ function migrateLegacyFreezerStock(target) {
     ? freezerCore.normalize(item, todayISO())
     : item);
 }
-async function pollPersonalPreferences25() {
-  if (!authSession25?.user?.id || !personalPreferencesReady25 || personalSaveTimer25 || personalWriteInFlight25 || document.hidden) return;
-  try {
-    const session = await readySession25();
-    const response = await fetch(`${authBase25()}/rest/v1/personal_preferences?select=ui_config,dashboard_config,profile_config&user_id=eq.${encodeURIComponent(session.user.id)}&limit=1`, {
-      headers: authHeaders25(session.access_token)
-    });
-    if (!response.ok) throw new Error(`Persoonlijke voorkeuren controleren mislukt (${response.status}).`);
-    const rows = await response.json(), row = Array.isArray(rows) ? rows[0] : null;
-    if (!row) return;
-    const remote = personalPreferencesCore25.normalize({
-      ui: row.ui_config, dashboard: row.dashboard_config, profile: row.profile_config
-    }, DASH_DEFAULTS, dashboardCore, DASH_DEFAULT_VISIBLE);
-    const local = personalPreferencesCore25.normalize({
-      ui: window.SamenThuisPersonalUi20?.get(),
-      dashboard: window.SamenThuisDashboardPreferences25?.get(),
-      profile: profile25
-    }, DASH_DEFAULTS, dashboardCore, DASH_DEFAULT_VISIBLE);
-    if (JSON.stringify(remote) === JSON.stringify(local)) return;
-    setPersonalPreferences25(remote);
-    localStorage.setItem(personalPreferencesCore25.storageKey(session.user.id), JSON.stringify(remote));
-    await loadHouseholdProfiles25();
-    window.SamenThuisProfile25?.refresh();
-    render();
-  } catch (error) {
-    console.error('Persoonlijke voorkeuren van een ander apparaat ophalen mislukt', error);
-  }
-}
-function startPersonalPreferencePolling25() {
-  if (personalPollTimer25) return;
-  personalPollTimer25 = setInterval(pollPersonalPreferences25, 45000);
-}
 const groupBy = (items, keyFn) => items.reduce((groups, item) => {
   const key = keyFn(item);
   (groups[key] ||= []).push(item);
@@ -1147,7 +1115,7 @@ function renderSettings() {
   const configured = syncConfigured();
   return `<div class="settings-grid">
     <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Apparaten</p><h2>Versleutelde synchronisatie</h2></div><span class="tag ${configured ? 'green' : ''}">${configured ? 'Verbonden' : 'Code invullen'}</span></div><p>Vul op elk apparaat dezelfde geheime huishoudcode in. De overige verbindingsgegevens zijn al ingesteld. De oude code-sync is in deze client gepauzeerd; oude servertoegang blijft bestaan tot DB-1.</p>
-      <form id="syncForm" class="form-grid compact-form"><div class="field"><label for="syncHouseholdCode">${ACTIVE_IDENTITY.mode === 'account' ? 'Geheime huishoudcode van dit huishouden (minimaal 12 tekens)' : 'Geheime huishoudcode (minimaal 12 tekens)'}</label><input id="syncHouseholdCode" name="householdCode" type="password" value="${esc(syncConfig.householdCode)}" minlength="12" autocomplete="off" placeholder="Jullie gedeelde geheime code"></div><div class="button-row"><button class="primary" type="submit">Bewaren en verbinden</button>${configured ? '<button class="secondary" type="button" data-sync-now>Nu synchroniseren</button>' : ''}</div></form><div class="sync-detail"><strong>Automatische synchronisatie</strong><p>Wijzigingen worden na ongeveer 1,2 seconde verzonden. Als de app open is, controleert hij daarnaast elke 30 seconden op nieuwere gegevens van je andere apparaten.</p><p><strong>Laatst gesynchroniseerd:</strong> ${esc(syncTimeLabel(syncConfig.lastSyncedAt))}</p><p class="muted small">De knop “Nu synchroniseren” blijft alleen als noodknop; normaal hoef je die niet te gebruiken.</p></div>
+      <form id="syncForm" class="form-grid compact-form"><div class="field"><label for="syncHouseholdCode">${ACTIVE_IDENTITY.mode === 'account' ? 'Geheime huishoudcode van dit huishouden (minimaal 12 tekens)' : 'Geheime huishoudcode (minimaal 12 tekens)'}</label><input id="syncHouseholdCode" name="householdCode" type="password" value="${esc(syncConfig.householdCode)}" minlength="12" autocomplete="off" placeholder="Jullie gedeelde geheime code"><div class="button-row"><button type="button" class="secondary" data-sync-code-show aria-pressed="false">Code tonen</button><button type="button" class="secondary" data-sync-code-copy>Code kopiëren</button></div><p class="muted small">Dit is de geheime encryptiecode, niet de uitnodigingscode. Deel deze alleen met je huisgenoot.</p></div><div class="button-row"><button class="primary" type="submit">Bewaren en verbinden</button>${configured ? '<button class="secondary" type="button" data-sync-now>Nu synchroniseren</button>' : ''}</div></form><div class="sync-detail"><strong>Automatische synchronisatie</strong><p>Wijzigingen worden na ongeveer 1,2 seconde verzonden. Als de app open is, controleert hij daarnaast elke 30 seconden op nieuwere gegevens van je andere apparaten.</p><p><strong>Laatst gesynchroniseerd:</strong> ${esc(syncTimeLabel(syncConfig.lastSyncedAt))}</p><p class="muted small">De knop “Nu synchroniseren” blijft alleen als noodknop; normaal hoef je die niet te gebruiken.</p></div>
     </section>
     ${renderCalendarSettings()}
     ${renderSyncConflictCard()}
@@ -2314,6 +2282,23 @@ document.addEventListener('click', event => {
   }
   const picker = event.target.closest('[data-pick-file]');
   if (picker) { document.querySelector(`#${picker.dataset.pickFile}`).click(); return; }
+  const showCode = event.target.closest('[data-sync-code-show]');
+  if (showCode) {
+    const field = document.querySelector('#syncHouseholdCode');
+    if (!field) return;
+    const visible = field.type === 'password';
+    field.type = visible ? 'text' : 'password';
+    showCode.textContent = visible ? 'Code verbergen' : 'Code tonen';
+    showCode.setAttribute('aria-pressed', String(visible));
+    return;
+  }
+  if (event.target.closest('[data-sync-code-copy]')) {
+    const field = document.querySelector('#syncHouseholdCode');
+    if (!field?.value) { toast('Geen huishoudcode ingevuld.'); return; }
+    if (!navigator.clipboard?.writeText) { toast('Kopiëren niet beschikbaar. Toon de code en kopieer handmatig.'); return; }
+    navigator.clipboard.writeText(field.value).then(() => toast('Geheime code gekopieerd. Deel deze alleen met je huisgenoot.'), () => toast('Kopiëren mislukt. Toon de code en kopieer handmatig.'));
+    return;
+  }
   if (event.target.closest('[data-sync-now]')) { syncNow({ manual: true }); return; }
   const action = event.target.closest('[data-action]')?.dataset.action;
   const corruptBtn = event.target.closest('[data-restore-corrupt]');
@@ -8343,6 +8328,8 @@ document.addEventListener('click', event => {
   const AUTH_KEY25 = 'samenThuisPersonalAuthV1';
   const personalPreferencesCore25 = window.SamenThuisPersonalPreferences;
   let authSession25 = null;
+  let authRefresh25 = null;
+  let authNeedsLogin25 = false;
   let authNotice25 = '';
   let authBusy25 = false;
   let personalPreferencesReady25 = false;
@@ -8366,11 +8353,38 @@ document.addEventListener('click', event => {
   }
   async function readySession25() {
     if (!authSession25?.access_token || !authSession25?.refresh_token) return null;
+    if (authNeedsLogin25) throw new Error('Sessie verlopen. Meld je opnieuw aan met hetzelfde account.');
     if (Number(authSession25.expires_at || 0) > Date.now() + 60000) return authSession25;
-    const next = await authRequest25('/auth/v1/token?grant_type=refresh_token', { refresh_token: authSession25.refresh_token });
-    authSession25 = { ...next, expires_at: Date.now() + Number(next.expires_in || 3600) * 1000 };
-    localStorage.setItem(AUTH_KEY25, JSON.stringify(authSession25));
-    return authSession25;
+    if (authRefresh25) return authRefresh25;
+    const original = authSession25;
+    const refresh = async () => {
+      try {
+        if (authSession25 !== original) return null;
+        const stored = JSON.parse(localStorage.getItem(AUTH_KEY25) || 'null');
+        if (!stored || stored.user?.id !== original.user?.id) return null;
+        if (stored.refresh_token !== original.refresh_token && stored.access_token && Number(stored.expires_at) > Date.now() + 60000) {
+          authSession25 = stored;
+          return stored;
+        }
+        const next = await authRequest25('/auth/v1/token?grant_type=refresh_token', { refresh_token: original.refresh_token });
+        if (authSession25 !== original) return null;
+        const latest = JSON.parse(localStorage.getItem(AUTH_KEY25) || 'null');
+        if (!latest || latest.user?.id !== original.user?.id || latest.refresh_token !== stored.refresh_token) return null;
+        if (!next.access_token || !next.refresh_token || next.user?.id !== original.user?.id) throw new Error('Ongeldige sessievernieuwing.');
+        authSession25 = { ...next, expires_at: Date.now() + Number(next.expires_in || 3600) * 1000 };
+        localStorage.setItem(AUTH_KEY25, JSON.stringify(authSession25));
+        return authSession25;
+      } catch (error) {
+        if (authSession25 === original && /refresh token.*(not found|already used|invalid)|invalid refresh token/i.test(error.message || '')) {
+          authNeedsLogin25 = true;
+          authNotice25 = 'Je sessie is verlopen. Meld je opnieuw aan met hetzelfde account. Verwijder geen lokale gegevens.';
+          if (current === 'settings') render();
+        }
+        throw error;
+      }
+    };
+    authRefresh25 = navigator.locks?.request ? navigator.locks.request('samen-thuis-auth-refresh-v25', refresh) : refresh();
+    try { return await authRefresh25; } finally { authRefresh25 = null; }
   }
   window.SamenThuisAuth25 = { session: () => authSession25, ready: readySession25, base: authBase25, headers: authHeaders25 };
   function uiDefault25() { return personalPreferencesCore25?.DEFAULT_UI || { theme: 'system', accent: 'purple', accentColor: '#7057d9', density: 'comfortable' }; }
@@ -8473,11 +8487,14 @@ document.addEventListener('click', event => {
     authBusy25 = true; authNotice25 = '';
     if (current === 'settings') render();
     try {
+      if (authNeedsLogin25 && email.toLowerCase() !== String(authSession25?.user?.email || '').toLowerCase()) throw new Error('Gebruik hetzelfde account om je sessie te herstellen.');
       const endpoint = action === 'sign-up' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password';
       const result = await authRequest25(endpoint, { email, password });
       if (!result.access_token || !result.refresh_token || !result.user?.id) {
         authNotice25 = 'Account ontvangen. Bevestig je e-mailadres via de e-mail van Supabase en meld je daarna aan.';
       } else {
+        if (authNeedsLogin25 && result.user.id !== authSession25?.user?.id) throw new Error('Dit is niet hetzelfde account.');
+        authNeedsLogin25 = false;
         authSession25 = { ...result, expires_at: Date.now() + Number(result.expires_in || 3600) * 1000 };
         localStorage.setItem(AUTH_KEY25, JSON.stringify(authSession25));
         // Ander account met accountsync: andere dataset → opnieuw laden (niets van het vorige account blijft actief).
@@ -8511,6 +8528,7 @@ document.addEventListener('click', event => {
       if (session) await authRequest25('/auth/v1/logout', {}, session.access_token);
     } catch (_) {}
     clearTimeout(personalSaveTimer25); personalSaveTimer25 = null;
+    authNeedsLogin25 = false;
     authSession25 = null; personalPreferencesReady25 = false; householdProfiles25 = [];
     localStorage.removeItem(AUTH_KEY25);
     authNotice25 = 'Je bent afgemeld. Lokale voorkeuren blijven op dit apparaat staan.';
@@ -8523,9 +8541,9 @@ document.addEventListener('click', event => {
     const view = document.querySelector('#view');
     if (!view || view.querySelector('[data-personal-account25]')) return;
     const email = authSession25?.user?.email || '';
-    const account = email
+    const account = email && !authNeedsLogin25
       ? `<p class="muted">Aangemeld als <strong>${esc(email)}</strong>. Je profiel, vormgeving en dashboardindeling worden afzonderlijk per account bewaard.</p><button type="button" class="secondary" data-personal-sign-out>Afmelden</button>`
-      : `<form class="form-grid" data-personal-auth25><label class="field">E-mailadres<input type="email" name="email" autocomplete="username" required></label><label class="field">Wachtwoord<input type="password" name="password" autocomplete="current-password" minlength="8" required></label><div class="button-row"><button type="button" class="primary" data-personal-auth="sign-in" ${authBusy25 ? 'disabled' : ''}>Aanmelden</button><button type="button" class="secondary" data-personal-auth="sign-up" ${authBusy25 ? 'disabled' : ''}>Account maken</button></div></form>`;
+      : `<form class="form-grid" data-personal-auth25><label class="field">E-mailadres<input type="email" name="email" autocomplete="username" value="${esc(authNeedsLogin25 ? email : '')}" ${authNeedsLogin25 ? 'readonly' : ''} required></label><label class="field">Wachtwoord<input type="password" name="password" autocomplete="current-password" minlength="8" required></label><div class="button-row"><button type="button" class="primary" data-personal-auth="sign-in" ${authBusy25 ? 'disabled' : ''}>Aanmelden</button>${authNeedsLogin25 ? '' : `<button type="button" class="secondary" data-personal-auth="sign-up" ${authBusy25 ? 'disabled' : ''}>Account maken</button>`}</div></form>`;
     view.insertAdjacentHTML('afterbegin', `<section class="card settings-card" data-personal-account25><div class="card-head"><div><p class="eyebrow">PERSOONLIJK ACCOUNT</p><h2>Profiel en voorkeuren op al je apparaten</h2></div></div><p class="muted">Persoonlijke gegevens en vormgeving worden per account bewaard. Je naam en profielfoto zijn zichtbaar voor je huisgenoot; je vormgeving blijft privé. Vereist de persoonlijke-voorkeuren- en profielmigraties in Supabase.</p>${account}${authNotice25 ? `<p class="notice" role="status">${esc(authNotice25)}</p>` : ''}</section>`);
   }
   window.SamenThuisProfile25 = {
@@ -8669,6 +8687,40 @@ document.addEventListener('click', event => {
       }
     }, 500);
   });
+async function pollPersonalPreferences25() {
+  if (!authSession25?.user?.id || !personalPreferencesReady25 || personalSaveTimer25 || personalWriteInFlight25 || document.hidden) return;
+  try {
+    const session = await readySession25();
+    if (!session?.user?.id) return;
+    const response = await fetch(`${authBase25()}/rest/v1/personal_preferences?select=ui_config,dashboard_config,profile_config&user_id=eq.${encodeURIComponent(session.user.id)}&limit=1`, {
+      headers: authHeaders25(session.access_token)
+    });
+    if (!response.ok) throw new Error(`Persoonlijke voorkeuren controleren mislukt (${response.status}).`);
+    const rows = await response.json(), row = Array.isArray(rows) ? rows[0] : null;
+    if (!row || authSession25?.user?.id !== session.user.id || personalSaveTimer25 || personalWriteInFlight25 || window.SamenThuisIdentity?.switching()) return;
+    const remote = personalPreferencesCore25.normalize({
+      ui: row.ui_config, dashboard: row.dashboard_config, profile: row.profile_config
+    }, DASH_DEFAULTS, dashboardCore, DASH_DEFAULT_VISIBLE);
+    const local = personalPreferencesCore25.normalize({
+      ui: window.SamenThuisPersonalUi20?.get(),
+      dashboard: window.SamenThuisDashboardPreferences25?.get(),
+      profile: profile25
+    }, DASH_DEFAULTS, dashboardCore, DASH_DEFAULT_VISIBLE);
+    if (JSON.stringify(remote) === JSON.stringify(local)) return;
+    setPersonalPreferences25(remote);
+    localStorage.setItem(personalPreferencesCore25.storageKey(session.user.id), JSON.stringify(remote));
+    await loadHouseholdProfiles25();
+    window.SamenThuisProfile25?.refresh();
+    render();
+  } catch (error) {
+    console.error('Persoonlijke voorkeuren van een ander apparaat ophalen mislukt', error);
+  }
+}
+function startPersonalPreferencePolling25() {
+  if (personalPollTimer25) return;
+  personalPollTimer25 = setInterval(pollPersonalPreferences25, 45000);
+}
+
   window.addEventListener('focus', () => {
     if (!authSession25?.user?.id) return;
     pollPersonalPreferences25().catch(error => {

@@ -61,13 +61,13 @@
     if (retryTimer) return;
     retryTimer = setTimeout(() => { retryTimer = null; if (accountMode()) accountSync(); }, ms);
   }
-  const SECTION_LABELS = { groceries: 'boodschappen', meals: 'weekmenu', planning: 'agenda', chores: 'routines', tasks: 'taken', stock: 'voorraad', freezer: 'vriezer', ideas: 'date-ideeën', home: 'woning', trips: 'reizen', tripFolders: 'reizen', tripSections: 'reizen', budgetV23: 'financiën', nutrition: 'voeding', challengeDataV26: 'challenges', dailyAnswers: 'vraag van de dag' };
+  const SECTION_LABELS = { calendars: 'agenda’s', fuelEntries: 'tankbeurten', fillups: 'brandstofregistratie', groceries: 'boodschappen', meals: 'weekmenu', planning: 'agenda', chores: 'routines', tasks: 'taken', stock: 'voorraad', freezer: 'vriezer', ideas: 'date-ideeën', home: 'woning', trips: 'reizen', tripFolders: 'reizen', tripSections: 'reizen', budgetV23: 'financiën', nutrition: 'voeding', challengeDataV26: 'challenges', dailyAnswers: 'vraag van de dag' };
   const label = s => SECTION_LABELS[s] || s;
-  const st = { household: null, conflicts: [], finance: [], finChoices: {}, message: '', busy: false, uid: AUTH.session()?.user?.id || '' };
+  const st = { sectionReport: [], comparison: null, health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '', busy: false, uid: AUTH.session()?.user?.id || '' };
   // Accountwissel: nooit huishouden/conflicten van het vorige account blijven gebruiken.
   function syncIdentity() {
     const uid = AUTH.session()?.user?.id || '';
-    if (uid !== st.uid) { Object.assign(st, { uid, household: null, conflicts: [], finance: [], finChoices: {}, message: '' }); if (!IDENT.reevaluate()) refreshFinance(); }
+    if (uid !== st.uid) { Object.assign(st, { uid, sectionReport: [], comparison: null, health: 'unknown', household: null, conflicts: [], finance: [], finChoices: {}, message: '' }); if (!IDENT.reevaluate()) refreshFinance(); }
   }
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } };
   const store = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (_) { return false; } };
@@ -93,12 +93,14 @@
       return locked.value;
     } finally {
       syncing = false; updateSyncBadge();
+      if (current === 'settings') render();
       if (rerunRequested && accountMode() && navigator.onLine) { rerunRequested = false; scheduleRetry(300); }
     }
   }
 
   async function accountSyncRound({ manual, resolutions }) {
     let outcome = 'error';
+    st.comparison = null; st.sectionReport = []; st.reportSlot = null;
     syncError = ''; updateSyncBadge();
     try {
       if (!window.crypto?.subtle) throw new Error('Versleuteling vereist HTTPS');
@@ -249,6 +251,10 @@
       }
       if (CHANNEL) CHANNEL.post('sync-finished', { slot: roundSlot, status: result.status });
       outcome = result.status;
+      st.health = result.status;
+      st.sectionReport = Object.keys(HS.sectionsOf(data)).sort().map(section => ({ section, status: result.conflicts.some(x => x.section === section) ? 'Conflict' : result.failed.some(x => x.section === section) ? 'Mislukt' : !commit.committed ? 'Niet bevestigd' : result.pushed.includes(section) ? 'Verstuurd' : pulled.includes(section) ? 'Ontvangen' : result.status === 'ok' && base[section] && base[section].hash === HS.hashValue(HS.sectionsOf(data)[section]) ? 'Basis bevestigd' : 'Niet bevestigd' }));
+      st.reportSlot = slot();
+      st.comparison = result.status === 'ok' && commit.committed ? Object.fromEntries(Object.entries(base).filter(([section, entry]) => Object.prototype.hasOwnProperty.call(HS.sectionsOf(data), section) && entry.hash === HS.hashValue(HS.sectionsOf(data)[section])).map(([section, entry]) => [section, entry.version])) : null;
       if (result.status === 'ok') {
         syncConfig.lastSyncedAt = new Date().toISOString(); // per identiteit vastgelegd in de versie-administratie (writeBases)
         try { localStorage.removeItem(RESTORE_HOLD_KEY); } catch (_) {}
@@ -280,6 +286,7 @@
       if (error && error.name === 'StaleIdentity') { st.message = error.message; syncError = ''; return { status: 'identity-changed' }; }
       const c = error && error.codeError ? { kind: 'key', message: error.message } : HS.classifyError(error);
       if (!(error && error.codeError)) console.error('Accountsynchronisatie mislukt', error);
+      st.health = c.kind;
       syncError = c.kind === 'network' ? '' : c.message; st.message = c.message;
       if (manual) toast(c.message);
       if (current === 'settings') render();
@@ -480,6 +487,38 @@
     }).join('')}</ul>`;
   }
 
+  async function refreshMembership() {
+    const uid = AUTH.session()?.user?.id;
+    if (!uid || st.busy || syncing) return;
+    try {
+      const membership = await cloud().membership();
+      if (AUTH.session()?.user?.id !== uid || IDENT.switching()) return;
+      if (st.busy || syncing) return;
+      if (st.household?.id !== membership?.id) { st.comparison = null; st.sectionReport = []; st.reportSlot = null; }
+      st.household = membership;
+      st.message = membership ? 'Huishouden opgehaald. Gegevenssynchronisatie is hiermee niet bevestigd.' : 'Dit account is nog geen lid van een huishouden.';
+    } catch (error) {
+      if (AUTH.session()?.user?.id !== uid) return;
+      st.message = 'Huishouden ophalen mislukt: ' + (error.message || 'Onbekende fout');
+    }
+    if (current === 'settings') render();
+  }
+
+  async function copyComparison() {
+    if (!st.comparison || st.reportSlot !== slot() || !st.household || IDENT.switching() || AUTH.session()?.user?.id !== st.uid) return;
+    const sections = HS.sectionsOf(data), base = readBases(slot());
+    const report = Object.entries(st.comparison).sort(([a], [b]) => a.localeCompare(b)).map(([section, version]) => ({ section, version, locallyConfirmed: base[section]?.version === version && base[section]?.hash === HS.hashValue(sections[section]) }));
+    try {
+      await navigator.clipboard.writeText(JSON.stringify({ household: st.household.id, sections: report }, null, 2));
+      toast('Vergelijkingsrapport gekopieerd. Deel dit alleen met je huisgenoot.');
+    } catch (_) { toast('Rapport kopiëren mislukt.'); }
+  }
+
+  function sectionReport() {
+    if (st.reportSlot !== slot() || !st.sectionReport.length) return '<p class="muted">Nog geen onderdeelrapport in deze sessie. Start een synchronisatieronde.</p>';
+    return '<details><summary>Synchronisatie per onderdeel</summary><p class="muted">Resultaat van de laatst verwerkte ronde op dit apparaat; geen bewijs dat je huisgenoot dezelfde gegevens heeft.</p><ul class="list">' + st.sectionReport.map(x => '<li class="list-item"><span>' + esc2(label(x.section)) + '</span><strong>' + esc2(x.status) + '</strong></li>') .join('') + '</ul>' + (st.comparison ? '<button type="button" class="secondary" data-acct-comparison>Vergelijkingsrapport kopiëren</button>' : '') + '</details>';
+  }
+
   function card() {
     const signed = !!AUTH.session()?.user?.id, on = accountMode();
     const conflicts = st.conflicts.map(c => `<li class="list-item"><div class="item-main"><strong>${esc2(label(c.section))}</strong><small>${c.fields && c.fields.length ? `Op beide apparaten anders gewijzigd: ${esc2(c.fields.slice(0, 3).join(', '))}${c.fields.length > 3 ? ' …' : ''}` : 'Lokaal en cloud verschillen'}</small></div><button class="primary" data-acct-resolve="${esc2(c.section)}:merge" title="Toevoegingen van beide blijven; is hetzelfde item op beide apparaten anders gewijzigd, dan wint de cloudversie">Beide samenvoegen</button><button class="secondary" data-acct-resolve="${esc2(c.section)}:local">Mijn versie</button><button class="secondary" data-acct-resolve="${esc2(c.section)}:remote">Cloudversie</button></li>`).join('');
@@ -489,9 +528,9 @@
       : `${hh}<form class="form-grid compact-form" data-acct-create><label class="field">Nieuw huishouden<input name="name" maxlength="80" placeholder="Naam huishouden"></label><button class="secondary">Aanmaken</button></form>
          <form class="form-grid compact-form" data-acct-join><label class="field">Code van je partner<input name="code" maxlength="20" autocomplete="off"></label><button class="secondary">Toevoegen</button></form>
          <button class="primary" data-acct-on ${st.busy ? 'disabled' : ''}>Overstappen naar accountsync</button>`;
-    return `<section class="card settings-card" data-acct-card><div class="card-head"><div><p class="eyebrow">VEILIGE SYNC</p><h2>Accountsynchronisatie per onderdeel</h2></div><span class="tag ${on ? 'green' : ''}">${on ? 'Actief' : 'Niet actief'}</span></div>
+    return `<section class="card settings-card" data-acct-card><div class="card-head"><div><p class="eyebrow">VEILIGE SYNC</p><h2>Accountsynchronisatie per onderdeel</h2></div><span class="tag ${on && st.health === 'ok' && navigator.onLine && !syncing ? 'green' : ''}">${!on ? 'Niet actief' : !navigator.onLine ? 'Offline' : syncing ? 'Synchroniseren…' : st.health === 'ok' ? 'Ronde geslaagd' : st.health === 'unknown' ? 'Ingeschakeld · niet gecontroleerd' : 'Controle nodig'}</span></div>
       <p class="muted">SportCoach wordt niet gesynchroniseerd. De oude code-sync is in deze app gepauzeerd; oude clouddata wordt niet automatisch gekopieerd en blijft behouden tot DB-1. Een succesvolle accountsync bevestigt niet dat beide apparaten actueel gelijk zijn.</p>
-      ${body}<p role="status" aria-live="polite" class="small-note">${esc2(st.message)}</p>${conflicts ? `<ul class="list">${conflicts}</ul>` : ''}${financeList()}</section>`;
+      ${body}${signed ? '<button class="secondary" type="button" data-acct-membership>Huishouden en uitnodigingscode ophalen</button>' : ''}<p role="status" aria-live="polite" class="small-note">${esc2(st.message)}</p>${conflicts ? `<ul class="list">${conflicts}</ul>` : ''}${financeList()}${on ? sectionReport() : ''}</section>`;
   }
   const baseRender = render;
   render = function (...a) {
@@ -521,6 +560,8 @@
       else if (current === 'settings') render();
       return;
     }
+    if (e.target.closest('[data-acct-comparison]')) { copyComparison(); return; }
+    if (e.target.closest('[data-acct-membership]')) { refreshMembership(); return; }
     const t = e.target.closest('[data-acct-on],[data-acct-sync],[data-acct-resolve]'); if (!t) return;
     if (t.matches('[data-acct-on]')) activate();
     else if (t.matches('[data-acct-sync]')) accountSync({ manual: true });
