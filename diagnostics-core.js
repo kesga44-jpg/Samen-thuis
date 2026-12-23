@@ -53,5 +53,12 @@
     }
     return {status:duplicates||missingIds?'attention':'checked',count:rows.length,duplicates,missingIds};
   }
-  return {create,codes,syncCode,inspectRows};
+  function inspectLinks(rows,targets,field){
+    if(!Array.isArray(rows)||!Array.isArray(targets))return {status:'unknown'};
+    const ids=new Set(targets.filter(x=>x&&typeof x.id==='string').map(x=>x.id));
+    let missing=0,broken=0;
+    for(const row of rows){const ref=row?.[field];if(typeof ref!=='string'||!ref.trim())missing++;else if(!ids.has(ref))broken++;}
+    return {status:missing||broken?'attention':'checked',missing,broken};
+  }
+  return {create,codes,syncCode,inspectRows,inspectLinks};
 });
