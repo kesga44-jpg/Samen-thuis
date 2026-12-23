@@ -39,6 +39,7 @@
       case 'forbidden': return 'FORBIDDEN';
       case 'conflict': return 'SYNC_CONFLICT';
       case 'partial': return 'SYNC_PARTIAL';
+      case 'storage': return 'STORAGE_ERROR';
       case 'key': return 'KEY_INVALID';
       default: return 'UNKNOWN';
     }
