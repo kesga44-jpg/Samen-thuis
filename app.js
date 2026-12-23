@@ -8901,6 +8901,7 @@ function startPersonalPreferencePolling25() {
     if (chalk25.uid !== userId) Object.assign(chalk25, { uid: userId, status: 'idle', household: null, role: '', messages: [], notice: '', loadedAt: 0 });
     if (!userId) { chalk25.status = 'signedout'; paintChalkboard25(); return; }
     if (chalk25.busy) return;
+    if (chalk25.status === 'error' && Date.now() - (chalk25.failedAt || 0) < 60000) return;
     if (!force && chalk25.status === 'ready' && Date.now() - chalk25.loadedAt < 60000) return;
     chalk25.busy = true;
     if (chalk25.status !== 'ready') { chalk25.status = 'loading'; paintChalkboard25(); }
@@ -8918,7 +8919,7 @@ function startPersonalPreferencePolling25() {
         window.SamenThuisDiagnosticRuntime?.recordSync('network');
         chalk25.error = 'Het krijtbord reageert niet binnen 15 seconden. Probeer het later opnieuw.';
       } else chalk25.error = error.message || 'Het krijtbord kon niet worden geladen.';
-      chalk25.status = 'error';
+      chalk25.status = 'error'; chalk25.failedAt = Date.now();
     } finally {
       chalk25.busy = false; paintChalkboard25();
     }
