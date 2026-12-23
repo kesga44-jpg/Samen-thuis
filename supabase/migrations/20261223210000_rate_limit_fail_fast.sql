@@ -6,7 +6,9 @@ declare
   updated text;
 begin
   select pg_get_functiondef('public.consume_household_rpc_rate_limit(text)'::regprocedure) into definition;
-  updated := regexp_replace(definition, 'for update;', 'for update nowait;', 'i');
+  if definition ~* 'for update nowait;' then return; end if;
+  updated := regexp_replace(definition, 'select \* into bucket', 'if p_action = ''put_household_state'' then select * into bucket', 'i');
+  updated := regexp_replace(updated, 'for update;', 'for update nowait; else select * into bucket from public.household_rpc_rate_limits where user_id = caller and action = p_action for update; end if;', 'i');
   if updated = definition then
     if definition ~* 'for update nowait;' then return; end if;
     raise exception 'Unexpected rate limiter definition';
