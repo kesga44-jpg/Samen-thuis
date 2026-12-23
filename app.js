@@ -6759,7 +6759,7 @@ document.addEventListener('click', event => {
     const home = data.home.filter(h=>['Onderhoud','Klus'].includes(h.category)&&h.due&&h.due<=today&&!data.chores.some(c=>c.homeItemId===h.id));
     const groups = [
       ['Voorraad', low.map(s => [s.title, s.amount+' '+(s.unit||'')+' · minimum '+s.min, '<button class="secondary" data-stock-shop="'+esc(s.id)+'">Op boodschappenlijst</button>'])],
-      ['Auto', fuel.map(f => [(data.cars||[]).find(c=>c.id===f.carId)?.name || 'Tankbeurt', fmtDate(f.date)+' · '+f.liters+' L · € '+Number(f.total).toFixed(2), '<button class="secondary" data-view="auto24">Boeking controleren</button>'])],
+      ['Auto', fuel.map(f => [(data.cars||[]).find(c=>c.id===f.carId)?.name || 'Tankbeurt', fmtDate(f.date)+' · '+f.liters+' L · € '+Number(f.total).toFixed(2), '<button class="secondary" data-attention-fuel="'+esc(f.id)+'">Boeking koppelen</button>'])],
       ['Reizen', trips.map(f => [f.name, fmtDate(f.startDate), '<button class="secondary" data-trip-savings="'+esc(f.id)+'">Spaardoel koppelen</button>'])],
       ['Woning', home.map(h => [h.title, fmtDate(h.due), '<button class="secondary" data-home-chore="'+esc(h.id)+'">Taak aanmaken</button><button class="secondary" data-attention-home-link="'+esc(h.id)+'">Bestaande taak koppelen</button>'])]
     ].filter(g=>g[1].length);
@@ -7022,6 +7022,32 @@ document.addEventListener('click', event => {
       ? `Brandstof gesynchroniseerd: ${counts.added} toegevoegd, ${counts.updated} bijgewerkt`
       : 'Alle tankbeurten waren al gekoppeld');
   }
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-attention-fuel]');
+    if (!button) return;
+    const fuel = (data.fuelEntries || []).find(f => f.id === button.dataset.attentionFuel);
+    if (!fuel || !fuel.date || !(Number(fuel.total)>0)) return;
+    try {
+      const ctx = fuelLedgerContext25(false);
+      if (!ctx || ctx.ledger.expenses.some(e=>e.externalId==='fuel:'+fuel.id)) return;
+      const candidates = ctx.ledger.expenses.filter(e=>!e.externalId && !e.link && e.date===fuel.date && Number(e.amountCents)===Math.round(Number(fuel.total)*100));
+      const choice = prompt('Koppel tankbeurt aan een bestaande boeking of maak een nieuwe:\n0. Nieuwe boeking\n'+candidates.map((e,i)=>(i+1)+'. '+e.description+' · '+moneyLedger25(e.amountCents)).join('\n'),'0');
+      if (choice===null || !/^\d+$/.test(choice)) return;
+      if (choice==='0') {
+        if (!confirm('Nieuwe brandstofboeking aanmaken? Controleer dat deze nog niet bestaat.')) return;
+        const result = syncFuelEntry25(fuel);
+        if (result.action!=='added') { toast('Geen nieuwe boeking aangemaakt'); return; }
+        finishFuelLedger25(result.ctx);
+      } else {
+        const entry = candidates[Number(choice)-1];
+        if (!entry || !confirm('Koppel bestaande boeking '+entry.description+' zonder bedrag of potje te wijzigen?')) return;
+        ledgerCore25.updateEntry(ctx.ledger,'expenses',entry.id,{externalId:'fuel:'+fuel.id,link:{module:'auto',id:fuel.id}},ctx.pots,{allowOverdraw:true});
+        finishFuelLedger25(ctx);
+      }
+      render(); toast('Tankbeurt gekoppeld');
+    } catch (error) { toast(error.message || 'Koppeling mislukt'); }
+  });
 
   window.addEventListener('samen-thuis:fuel-upsert', event => {
     const fuel = (data.fuelEntries || []).find(item => item.id === event.detail?.fuelId);
