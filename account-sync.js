@@ -255,6 +255,7 @@
       if (CHANNEL) CHANNEL.post('sync-finished', { slot: roundSlot, status: result.status });
       outcome = result.status;
       st.health = result.status;
+      if (result.status === 'ok' && commit.committed) window.SamenThuisDiagnosticRuntime?.markSyncSuccess();
       if (result.status !== 'ok') window.SamenThuisDiagnosticRuntime?.recordSync(result.status);
       for (const failure of (result.failed || [])) window.SamenThuisDiagnosticRuntime?.recordSync(failure.error?.kind);
       st.sectionReport = Object.keys(HS.sectionsOf(data)).sort().map(section => ({ section, status: result.conflicts.some(x => x.section === section) ? 'Conflict' : result.failed.some(x => x.section === section) ? 'Mislukt' : !commit.committed ? 'Niet bevestigd' : result.pushed.includes(section) ? 'Verstuurd' : pulled.includes(section) ? 'Ontvangen' : result.status === 'ok' && base[section] && base[section].hash === HS.hashValue(HS.sectionsOf(data)[section]) ? 'Basis bevestigd' : 'Niet bevestigd' }));
