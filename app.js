@@ -1115,7 +1115,7 @@ function renderSettings() {
   const configured = syncConfigured();
   return `<div class="settings-grid">
     <section class="card settings-card"><div class="card-head"><div><p class="eyebrow">Apparaten</p><h2>Versleutelde synchronisatie</h2></div><span class="tag ${configured ? 'green' : ''}">${configured ? 'Verbonden' : 'Code invullen'}</span></div><p>Vul op elk apparaat dezelfde geheime huishoudcode in. De overige verbindingsgegevens zijn al ingesteld. De oude code-sync is in deze client gepauzeerd; oude servertoegang blijft bestaan tot DB-1.</p>
-      <form id="syncForm" class="form-grid compact-form"><div class="field"><label for="syncHouseholdCode">${ACTIVE_IDENTITY.mode === 'account' ? 'Geheime huishoudcode van dit huishouden (minimaal 12 tekens)' : 'Geheime huishoudcode (minimaal 12 tekens)'}</label><input id="syncHouseholdCode" name="householdCode" type="password" value="${esc(syncConfig.householdCode)}" minlength="12" autocomplete="off" placeholder="Jullie gedeelde geheime code"></div><div class="button-row"><button class="primary" type="submit">Bewaren en verbinden</button>${configured ? '<button class="secondary" type="button" data-sync-now>Nu synchroniseren</button>' : ''}</div></form><div class="sync-detail"><strong>Automatische synchronisatie</strong><p>Wijzigingen worden na ongeveer 1,2 seconde verzonden. Als de app open is, controleert hij daarnaast elke 30 seconden op nieuwere gegevens van je andere apparaten.</p><p><strong>Laatst gesynchroniseerd:</strong> ${esc(syncTimeLabel(syncConfig.lastSyncedAt))}</p><p class="muted small">De knop “Nu synchroniseren” blijft alleen als noodknop; normaal hoef je die niet te gebruiken.</p></div>
+      <form id="syncForm" class="form-grid compact-form"><div class="field"><label for="syncHouseholdCode">${ACTIVE_IDENTITY.mode === 'account' ? 'Geheime huishoudcode van dit huishouden (minimaal 12 tekens)' : 'Geheime huishoudcode (minimaal 12 tekens)'}</label><input id="syncHouseholdCode" name="householdCode" type="password" value="${esc(syncConfig.householdCode)}" minlength="12" autocomplete="off" placeholder="Jullie gedeelde geheime code"><div class="button-row"><button type="button" class="secondary" data-sync-code-show aria-pressed="false">Code tonen</button><button type="button" class="secondary" data-sync-code-copy>Code kopiëren</button></div><p class="muted small">Dit is de geheime encryptiecode, niet de uitnodigingscode. Deel deze alleen met je huisgenoot.</p></div><div class="button-row"><button class="primary" type="submit">Bewaren en verbinden</button>${configured ? '<button class="secondary" type="button" data-sync-now>Nu synchroniseren</button>' : ''}</div></form><div class="sync-detail"><strong>Automatische synchronisatie</strong><p>Wijzigingen worden na ongeveer 1,2 seconde verzonden. Als de app open is, controleert hij daarnaast elke 30 seconden op nieuwere gegevens van je andere apparaten.</p><p><strong>Laatst gesynchroniseerd:</strong> ${esc(syncTimeLabel(syncConfig.lastSyncedAt))}</p><p class="muted small">De knop “Nu synchroniseren” blijft alleen als noodknop; normaal hoef je die niet te gebruiken.</p></div>
     </section>
     ${renderCalendarSettings()}
     ${renderSyncConflictCard()}
@@ -2282,6 +2282,23 @@ document.addEventListener('click', event => {
   }
   const picker = event.target.closest('[data-pick-file]');
   if (picker) { document.querySelector(`#${picker.dataset.pickFile}`).click(); return; }
+  const showCode = event.target.closest('[data-sync-code-show]');
+  if (showCode) {
+    const field = document.querySelector('#syncHouseholdCode');
+    if (!field) return;
+    const visible = field.type === 'password';
+    field.type = visible ? 'text' : 'password';
+    showCode.textContent = visible ? 'Code verbergen' : 'Code tonen';
+    showCode.setAttribute('aria-pressed', String(visible));
+    return;
+  }
+  if (event.target.closest('[data-sync-code-copy]')) {
+    const field = document.querySelector('#syncHouseholdCode');
+    if (!field?.value) { toast('Geen huishoudcode ingevuld.'); return; }
+    if (!navigator.clipboard?.writeText) { toast('Kopiëren niet beschikbaar. Toon de code en kopieer handmatig.'); return; }
+    navigator.clipboard.writeText(field.value).then(() => toast('Geheime code gekopieerd. Deel deze alleen met je huisgenoot.'), () => toast('Kopiëren mislukt. Toon de code en kopieer handmatig.'));
+    return;
+  }
   if (event.target.closest('[data-sync-now]')) { syncNow({ manual: true }); return; }
   const action = event.target.closest('[data-action]')?.dataset.action;
   const corruptBtn = event.target.closest('[data-restore-corrupt]');
