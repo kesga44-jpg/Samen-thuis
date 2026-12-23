@@ -676,7 +676,7 @@
     diagnosticAccount: () => {
       const session=AUTH.session();
       if(IDENT.switching()||!session?.user?.id||session.user.id!==st.uid)return {session:'unknown',household:'unknown'};
-      return {session:'present',household:st.household?.id?'confirmed':'unknown',syncEnabled:!!accountMode(),busy:!!st.busy};
+      return {session:'present',household:st.household?.id?'confirmed':'unknown',role:['owner','member'].includes(st.household?.role)?st.household.role:'unknown',syncEnabled:!!accountMode(),busy:!!st.busy};
     },
     diagnosticSections: () => st.reportSlot === slot() && !IDENT.switching() && (AUTH.session()?.user?.id || '') === st.uid ? st.sectionReport.map(x=>({section:x.section,status:x.status})) : [],
     pending: pendingSections, inflight: () => META.listInflight(slot()), metaStatus: () => META.status(),
