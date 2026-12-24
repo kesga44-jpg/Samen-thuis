@@ -345,6 +345,7 @@ const snap = (contribs, lines, remainder) => JSON.stringify({
 test('financiën: inkomen alleen eigen rij; wijziging laat bevestiging vervallen; ander kan niet bevestigen', { skip }, () => {
   ok(file(root + 'migrations/20261104000000_finance_confirmations.sql'), 'migratie');
   ok(file(root + 'migrations/20261104000000_finance_confirmations.sql'), 'herhaalbaar');
+  ok(file(root + 'migrations/20261224062000_finance_distribution_participants.sql'), 'restore current distribution after legacy migration test');
   assert.equal(psql(`select count(*) from household_members where household_id='${hhAB}'`, A).out, '2');
   ok(psql(`select finance_set_income('${hhAB}','2026-11',300000)`, A));
   ok(psql(`select finance_set_income('${hhAB}','2026-11',200000)`, B));
@@ -405,6 +406,7 @@ test('financiën: privé-gegevens in personal_preferences blijven eigen rij; rol
   assert.equal(psql(`select to_regclass('public.finance_distributions') is null`).out, 't');
   assert.equal(psql(`select count(*) from personal_preferences where finance_config <> '{}'`).out, '1');
   ok(file(root + 'migrations/20261104000000_finance_confirmations.sql'), 'opnieuw toepassen');
+  ok(file(root + 'migrations/20261224062000_finance_distribution_participants.sql'), 'restore current distribution after rollback test');
 });
 
 // Opdracht 7, punt 1: finance-ui.js slaat finance_config op met PATCH ?user_id=eq.<uid>&updated_at=eq.<gelezen>. PostgREST
