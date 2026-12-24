@@ -76,7 +76,7 @@
       if (lock.householdId && householdId !== lock.householdId) throw staleIdentity();
       const hid = encodeURIComponent(householdId);
       const [members, incomes, distributions] = await Promise.all([
-        api(`/rest/v1/household_members?select=user_id&household_id=eq.${hid}`, {}, lock),
+        api(`/rest/v1/household_members?select=user_id&finance_participant=eq.true&household_id=eq.${hid}`, {}, lock),
         api(`/rest/v1/finance_income_months?select=*&household_id=eq.${hid}`, {}, lock),
         api(`/rest/v1/finance_distributions?select=*&household_id=eq.${hid}&order=month.asc,revision.asc`, {}, lock)
       ]);
@@ -297,9 +297,9 @@
       <label class="fin-month">Maand<input type="month" data-fin-month value="${esc(state.month)}"></label>
       ${statusBox(e)}
       <section class="fin-card"><h3>Gezamenlijk afdraagpercentage</h3>
-        <form class="fin-percent" data-fin-percent><label>Percentage van het eigen netto-inkomen voor beide personen<input name="pct" inputmode="decimal" value="${esc(String(budget.contributionPct ?? 0).replace('.', ','))}"></label>
+        <form class="fin-percent" data-fin-percent><label>Percentage van het eigen netto-inkomen voor financiële deelnemers<input name="pct" inputmode="decimal" value="${esc(String(budget.contributionPct ?? 0).replace('.', ','))}"></label>
         <button class="secondary" type="submit">Percentage opslaan</button></form>
-        <p class="muted">Eén percentage voor beiden; de bedragen verschillen door het inkomen. Aanpassen herberekent alles direct en voert nooit zelf een verdeling uit.</p></section>
+        <p class="muted">Eén percentage voor alle financiële deelnemers; de bedragen verschillen door het inkomen. Aanpassen herberekent alles direct en voert nooit zelf een verdeling uit.</p></section>
       <div class="fin-two">${ordered.map(incomeCard).join('')}</div>
       ${allocationChart(e)}<section class="fin-card"><h3>Berekening</h3>${calcTable(e)}${shortfallBox(e)}${allocationTable(e, data.reservations)}</section>
       ${distributionPanel(data)}</div>`;
