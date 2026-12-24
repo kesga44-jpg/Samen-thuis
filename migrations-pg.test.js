@@ -345,6 +345,7 @@ const snap = (contribs, lines, remainder) => JSON.stringify({
 test('financiën: inkomen alleen eigen rij; wijziging laat bevestiging vervallen; ander kan niet bevestigen', { skip }, () => {
   ok(file(root + 'migrations/20261104000000_finance_confirmations.sql'), 'migratie');
   ok(file(root + 'migrations/20261104000000_finance_confirmations.sql'), 'herhaalbaar');
+  ok(file(root + 'migrations/20261224063000_finance_participant_access.sql'), 'restore current financial access');
   ok(file(root + 'migrations/20261224062000_finance_distribution_participants.sql'), 'restore current distribution after legacy migration test');
   assert.equal(psql(`select count(*) from household_members where household_id='${hhAB}'`, A).out, '2');
   ok(psql(`select finance_set_income('${hhAB}','2026-11',300000)`, A));
@@ -397,6 +398,14 @@ test('financiën: verdeling pas na beide bevestigingen, exact één keer, tekort
   bad(psql(`delete from finance_distributions`, A), /permission denied/);
   bad(psql(`update finance_distributions set share_bp=1`), /onveranderlijk/);
   assert.equal(psql(`select count(*) from finance_distributions`, C).out, '0');
+  ok(psql(`select set_finance_participation('${hhAB}','${B}',false)`, A));
+  assert.equal(psql(`select count(*) from finance_income_months where household_id='${hhAB}'`, B).out, '0');
+  assert.equal(psql(`select count(*) from finance_income_history where household_id='${hhAB}'`, B).out, '0');
+  assert.equal(psql(`select count(*) from finance_distributions where household_id='${hhAB}'`, B).out, '0');
+  bad(psql(`select finance_set_income('${hhAB}','2026-11',200000)`, B), /Geen toegang/);
+  bad(confirm(B, 2, 'h2', fix), /Alleen financiële deelnemers/);
+  ok(psql(`select set_finance_participation('${hhAB}','${B}',true)`, A));
+  assert.equal(psql(`select count(*) from finance_distributions where household_id='${hhAB}'`, B).out, '2');
 });
 test('financiën: privé-gegevens in personal_preferences blijven eigen rij; rollback laat gebruikersgegevens staan', { skip }, () => {
   ok(psql(`insert into personal_preferences(user_id, finance_config) values ('${A}', '{"pots":[{"name":"privé"}]}')`, A));
@@ -406,6 +415,7 @@ test('financiën: privé-gegevens in personal_preferences blijven eigen rij; rol
   assert.equal(psql(`select to_regclass('public.finance_distributions') is null`).out, 't');
   assert.equal(psql(`select count(*) from personal_preferences where finance_config <> '{}'`).out, '1');
   ok(file(root + 'migrations/20261104000000_finance_confirmations.sql'), 'opnieuw toepassen');
+  ok(file(root + 'migrations/20261224063000_finance_participant_access.sql'), 'restore current financial access');
   ok(file(root + 'migrations/20261224062000_finance_distribution_participants.sql'), 'restore current distribution after rollback test');
 });
 
