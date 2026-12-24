@@ -351,7 +351,7 @@
         throw new Error('De code is ongeldig of aanmelden is nu niet mogelijk. Probeer het later opnieuw.');
       }
       st.household = null; st.message = kind === 'create' ? 'Huishouden aangemaakt.' : 'Je bent toegevoegd aan het huishouden.';
-    } catch (e) { st.message = /maximaal twee/i.test(e.message) ? 'Dit huishouden heeft al twee accounts.' : HS.classifyError(e).message; }
+    } catch (e) { st.message = /maximaal (?:twee|vijf|2|5)/i.test(e.message) ? 'Dit huishouden heeft het maximale aantal accounts bereikt.' : HS.classifyError(e).message; }
     render();
   }
 
@@ -537,7 +537,7 @@
   function card() {
     const signed = !!AUTH.session()?.user?.id, on = accountMode();
     const conflicts = st.conflicts.map(c => `<li class="list-item"><div class="item-main"><strong>${esc2(label(c.section))}</strong><small>${c.fields && c.fields.length ? `Op beide apparaten anders gewijzigd: ${esc2(c.fields.slice(0, 3).join(', '))}${c.fields.length > 3 ? ' …' : ''}` : 'Lokaal en cloud verschillen'}</small></div><button class="primary" data-acct-resolve="${esc2(c.section)}:merge" title="Toevoegingen van beide blijven; is hetzelfde item op beide apparaten anders gewijzigd, dan wint de cloudversie">Beide samenvoegen</button><button class="secondary" data-acct-resolve="${esc2(c.section)}:local">Mijn versie</button><button class="secondary" data-acct-resolve="${esc2(c.section)}:remote">Cloudversie</button></li>`).join('');
-    const hh = st.household ? `<p class="muted">Huishouden <strong>${esc2(st.household.name)}</strong> · uitnodigingscode voor je partner: <code>${esc2(st.household.join_code)}</code> (maximaal 2 accounts)</p>` : '';
+    const hh = st.household ? `<p class="muted">Huishouden <strong>${esc2(st.household.name)}</strong> · uitnodigingscode voor huishoudleden: <code>${esc2(st.household.join_code)}</code> (maximaal 5 accounts)</p>` : '';
     const body = (!signed && !on) ? '<p class="muted">Meld je hierboven aan met je persoonlijke account om over te stappen.</p>'
       : on ? `${hh}<div class="button-row"><button class="primary" data-acct-sync>Nu synchroniseren</button></div>`
       : `${hh}<form class="form-grid compact-form" data-acct-create><label class="field">Nieuw huishouden<input name="name" maxlength="80" placeholder="Naam huishouden"></label><button class="secondary">Aanmaken</button></form>
