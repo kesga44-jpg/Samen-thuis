@@ -8,7 +8,7 @@
 
   const state = {
     month: new Date().toISOString().slice(0, 7), ctx: null, busy: false, notice: '',
-    remote: { status: 'idle', householdId: '', members: [], incomes: [], distributions: [], loadedAt: 0, error: '' },
+    remote: { status: 'idle', householdId: '', allMembers: [], members: [], incomes: [], distributions: [], loadedAt: 0, error: '' },
     personal: { loaded: false, pots: [], expenses: [] }
   };
   const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
@@ -65,9 +65,9 @@
     if (remote.busy || (!force && remote.status === 'ready' && Date.now() - remote.loadedAt < 20000)) return false;
     const lock = identityLock();
     // Gegevens van een vorig account nooit laten staan.
-    if (remote.uid && remote.uid !== lock.uid) Object.assign(remote, { householdId: '', members: [], incomes: [], distributions: [], status: 'idle', loadedAt: 0 });
+    if (remote.uid && remote.uid !== lock.uid) Object.assign(remote, { householdId: '', allMembers: [], members: [], incomes: [], distributions: [], status: 'idle', loadedAt: 0 });
     remote.busy = true;
-    const before = JSON.stringify([remote.members, remote.incomes, remote.distributions]);
+    const before = JSON.stringify([remote.allMembers, remote.members, remote.incomes, remote.distributions]);
     try {
       const own = await api(`/rest/v1/household_members?select=household_id&user_id=eq.${encodeURIComponent(lock.uid)}${lock.householdId ? '&household_id=eq.' + encodeURIComponent(lock.householdId) : ''}&order=joined_at.asc&limit=1`, {}, lock);
       const householdId = own?.[0]?.household_id;
@@ -76,12 +76,12 @@
       if (lock.householdId && householdId !== lock.householdId) throw staleIdentity();
       const hid = encodeURIComponent(householdId);
       const [members, incomes, distributions] = await Promise.all([
-        api(`/rest/v1/household_members?select=user_id&finance_participant=eq.true&household_id=eq.${hid}`, {}, lock),
+        api(`/rest/v1/household_members?select=user_id,role,finance_participant&household_id=eq.${hid}`, {}, lock),
         api(`/rest/v1/finance_income_months?select=*&household_id=eq.${hid}`, {}, lock),
         api(`/rest/v1/finance_distributions?select=*&household_id=eq.${hid}&order=month.asc,revision.asc`, {}, lock)
       ]);
       assertLock(lock);
-      Object.assign(remote, { uid: lock.uid, householdId, members: (members || []).map(item => item.user_id).sort(), incomes: incomes || [], distributions: distributions || [], status: 'ready', error: '', loadedAt: Date.now() });
+      Object.assign(remote, { uid: lock.uid, householdId, allMembers: members || [], members: (members || []).filter(item => item.finance_participant).map(item => item.user_id).sort(), incomes: incomes || [], distributions: distributions || [], status: 'ready', error: '', loadedAt: Date.now() });
       await loadPersonal(lock);
       return JSON.stringify([remote.members, remote.incomes, remote.distributions]) !== before;
     } catch (error) {
@@ -287,6 +287,17 @@
       ${history ? `<h4>Vastgelegd</h4><ul class="fin-history">${history}</ul>` : ''}</section>`;
   }
 
+  function participationPanel() {
+    const remote = state.remote;
+    if (remote.status !== 'ready' || !remote.allMembers?.some(m => m.user_id === uid() && m.role === 'owner')) return '';
+    const profiles = globalThis.SamenThuisProfile25?.getHousehold?.() || [];
+    return `<section class="fin-card"><h3>Financiële deelnemers</h3><p class="muted">Deelname bepaalt wie meetelt in de maandverdeling, niet wie gezamenlijke financiën kan inzien.</p>${remote.allMembers.map((m,i) => {
+      const p = profiles.find(p => p.userId === m.user_id);
+      const name = m.user_id === uid() ? state.ctx.names().self : (p && globalThis.SamenThuisProfile25.displayName(p)) || 'Huishoudlid ' + (i+1);
+      return `<div class="fin-row"><strong>${esc(name)}</strong><button type="button" class="secondary" data-fin-participant="${esc(m.user_id)}" ${state.busy ? 'disabled' : ''}>${m.finance_participant ? 'Deelname stoppen' : 'Laten deelnemen'}</button></div>`;
+    }).join('')}</section>`;
+  }
+
   function verdelingPane() {
     const ctx = state.ctx, remote = state.remote, data = evaluation(), e = data.evaluation;
     const notices = { signedout: 'Meld je aan via Instellingen om je inkomen te bevestigen. Zonder account zie je alleen een voorlopige berekening uit de verwachte inkomens.',
@@ -298,6 +309,7 @@
     return `<div class="fin-grid">
       ${notice ? `<p class="fin-note" role="status">${esc(notice)}</p>` : ''}${state.notice ? `<p class="fin-note" role="status">${esc(state.notice)}</p>` : ''}${state.personal.conflict ? `<div class="button-row" data-fin-personal-conflict><button class="secondary" type="button" data-fin-personal-resolve="local">Mijn versie bewaren</button><button class="secondary" type="button" data-fin-personal-resolve="remote">Andere versie gebruiken</button></div>` : ''}
       <label class="fin-month">Maand<input type="month" data-fin-month value="${esc(state.month)}"></label>
+      ${participationPanel()}
       ${statusBox(e)}
       <section class="fin-card"><h3>Gezamenlijk afdraagpercentage</h3>
         <form class="fin-percent" data-fin-percent><label>Percentage van het eigen netto-inkomen voor financiële deelnemers<input name="pct" inputmode="decimal" value="${esc(String(budget.contributionPct ?? 0).replace('.', ','))}"></label>
@@ -479,6 +491,15 @@
     const personalChoice = event.target.closest('[data-fin-personal-resolve]');
     if (personalChoice) { resolvePersonalConflict(personalChoice.dataset.finPersonalResolve).then(repaint).catch(error => { state.notice = friendly(error); repaint(); }); return; }
     const ctx = state.ctx; if (!ctx || !document.querySelector('.fin-pane')) return;
+    const participant = event.target.closest('[data-fin-participant]');
+    if (participant) {
+      const remote = state.remote;
+      const member = remote.allMembers?.find(m => m.user_id === participant.dataset.finParticipant);
+      if (remote.status !== 'ready' || !member || !remote.allMembers.some(m => m.user_id === uid() && m.role === 'owner')) return;
+      if (!confirm('Financiële deelname wijzigen? Eerdere vastgelegde verdelingen blijven behouden.')) return;
+      guarded(() => rpc('set_finance_participation', {p_household: remote.householdId, p_user: member.user_id, p_enabled: !member.finance_participant}), 'Financiële deelname aangepast.');
+      return;
+    }
     if (event.target.closest('[data-fin-confirm-income]')) {
       const person = peopleList().find(item => item.own);
       if (!person?.entered) return;
