@@ -18,6 +18,9 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtext(p_household::text));
   perform pg_advisory_xact_lock(hashtext(p_household::text || p_month));
+  if not exists (select 1 from public.household_members where household_id = p_household and user_id = auth.uid() and finance_participant) then
+    raise exception 'Alleen financiële deelnemers mogen de verdeling bevestigen' using errcode = '42501';
+  end if;
   select * into latest from public.finance_distributions
     where household_id = p_household and month = p_month order by revision desc limit 1;
   if found and latest.input_hash = p_input_hash then
