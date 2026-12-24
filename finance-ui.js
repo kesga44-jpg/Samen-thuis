@@ -69,7 +69,7 @@
     remote.busy = true;
     const before = JSON.stringify([remote.members, remote.incomes, remote.distributions]);
     try {
-      const own = await api(`/rest/v1/household_members?select=household_id&user_id=eq.${encodeURIComponent(lock.uid)}&order=joined_at.asc&limit=1`, {}, lock);
+      const own = await api(`/rest/v1/household_members?select=household_id&user_id=eq.${encodeURIComponent(lock.uid)}${lock.householdId ? '&household_id=eq.' + encodeURIComponent(lock.householdId) : ''}&order=joined_at.asc&limit=1`, {}, lock);
       const householdId = own?.[0]?.household_id;
       if (!householdId) { remote.status = 'nohousehold'; return false; }
       // Accountsync actief: alleen het huishouden van deze identiteit; is het lidmaatschap anders, dan niets tonen.
@@ -201,10 +201,11 @@
       const planned = ctx.budget().incomes || {};
       return ['Kees', 'Daphne'].map(key => ({ key, label: key, netCents: Math.round((Number(planned[key]) || 0) * 100), entered: false, confirmed: false }));
     }
+    const others = remote.members.filter(id => id !== me);
     return remote.members.map(userId => {
       const row = remote.incomes.find(item => item.user_id === userId && item.month === state.month);
       return {
-        key: userId, label: userId === me ? names.self : names.other, netCents: row ? Number(row.net_cents) : 0,
+        key: userId, label: userId === me ? names.self : others.length === 1 ? names.other : `Huishoudlid ${others.indexOf(userId) + 1}`, netCents: row ? Number(row.net_cents) : 0,
         entered: Boolean(row), confirmed: Boolean(row?.confirmed_at), row, own: userId === me
       };
     });
