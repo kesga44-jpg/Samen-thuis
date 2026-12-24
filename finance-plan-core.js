@@ -192,7 +192,7 @@
   }
 
   // ---- Centrale maandberekening en status ----------------------------------------------------------
-  // people: [{ key, label, netCents, entered, confirmed }] — precies twee personen.
+  // people: [{ key, label, netCents, entered, confirmed }] — twee tot vijf financiële deelnemers.
   // distribution: laatste definitieve (bevestigde) verdeling voor deze maand of null.
   function evaluateMonth({ month, shareBp: bp, people, lines, remainderName = REMAINDER_NAME, distribution = null, processed = false }) {
     if (!validMonth(month)) throw new Error('Kies een geldige maand.');
@@ -220,8 +220,8 @@
       if (coveredCents < line.cents) shortfallItems.push({ id: line.id, name: line.name, cents: line.cents, coveredCents, uncoveredCents: line.cents - coveredCents });
       return { ...line, coveredCents };
     });
-    const everyoneEntered = persons.length === 2 && persons.every(person => person.entered);
-    const everyoneConfirmed = persons.length === 2 && persons.every(person => person.confirmed);
+    const everyoneEntered = persons.length >= 2 && persons.length <= 5 && persons.every(person => person.entered);
+    const everyoneConfirmed = persons.length >= 2 && persons.length <= 5 && persons.every(person => person.confirmed);
     const inputHash = fingerprint({
       month, bp: rate,
       nets: persons.map(person => [person.key, person.netCents]),
@@ -234,7 +234,7 @@
     let status;
     if (!everyoneEntered) status = 'orange';
     else status = shortfallCents > 0 ? 'red' : 'green';
-    if (persons.length !== 2) reasons.push('Er zijn twee personen nodig voor de verdeling.');
+    if (persons.length < 2 || persons.length > 5) reasons.push('Er zijn twee tot vijf financiële deelnemers nodig voor de verdeling.');
     persons.forEach(person => {
       if (!person.entered) reasons.push(`${person.label} heeft nog geen netto-inkomen ingevoerd.`);
       else if (!person.confirmed) reasons.push(`${person.label} moet het inkomen nog bevestigen.`);
