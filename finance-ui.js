@@ -8,7 +8,7 @@
 
   const state = {
     month: new Date().toISOString().slice(0, 7), ctx: null, busy: false, notice: '',
-    remote: { status: 'idle', householdId: '', members: [], incomes: [], distributions: [], loadedAt: 0, error: '' },
+    remote: { status: 'idle', householdId: '', allMembers: [], members: [], incomes: [], distributions: [], loadedAt: 0, error: '' },
     personal: { loaded: false, pots: [], expenses: [] }
   };
   const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
@@ -65,23 +65,23 @@
     if (remote.busy || (!force && remote.status === 'ready' && Date.now() - remote.loadedAt < 20000)) return false;
     const lock = identityLock();
     // Gegevens van een vorig account nooit laten staan.
-    if (remote.uid && remote.uid !== lock.uid) Object.assign(remote, { householdId: '', members: [], incomes: [], distributions: [], status: 'idle', loadedAt: 0 });
+    if (remote.uid && remote.uid !== lock.uid) Object.assign(remote, { householdId: '', allMembers: [], members: [], incomes: [], distributions: [], status: 'idle', loadedAt: 0 });
     remote.busy = true;
-    const before = JSON.stringify([remote.members, remote.incomes, remote.distributions]);
+    const before = JSON.stringify([remote.allMembers, remote.members, remote.incomes, remote.distributions]);
     try {
-      const own = await api(`/rest/v1/household_members?select=household_id&user_id=eq.${encodeURIComponent(lock.uid)}&order=joined_at.asc&limit=1`, {}, lock);
+      const own = await api(`/rest/v1/household_members?select=household_id&user_id=eq.${encodeURIComponent(lock.uid)}${lock.householdId ? '&household_id=eq.' + encodeURIComponent(lock.householdId) : ''}&order=joined_at.asc&limit=1`, {}, lock);
       const householdId = own?.[0]?.household_id;
       if (!householdId) { remote.status = 'nohousehold'; return false; }
       // Accountsync actief: alleen het huishouden van deze identiteit; is het lidmaatschap anders, dan niets tonen.
       if (lock.householdId && householdId !== lock.householdId) throw staleIdentity();
       const hid = encodeURIComponent(householdId);
       const [members, incomes, distributions] = await Promise.all([
-        api(`/rest/v1/household_members?select=user_id&household_id=eq.${hid}`, {}, lock),
+        api(`/rest/v1/household_members?select=user_id,role,finance_participant&household_id=eq.${hid}`, {}, lock),
         api(`/rest/v1/finance_income_months?select=*&household_id=eq.${hid}`, {}, lock),
         api(`/rest/v1/finance_distributions?select=*&household_id=eq.${hid}&order=month.asc,revision.asc`, {}, lock)
       ]);
       assertLock(lock);
-      Object.assign(remote, { uid: lock.uid, householdId, members: (members || []).map(item => item.user_id).sort(), incomes: incomes || [], distributions: distributions || [], status: 'ready', error: '', loadedAt: Date.now() });
+      Object.assign(remote, { uid: lock.uid, householdId, allMembers: members || [], members: (members || []).filter(item => item.finance_participant).map(item => item.user_id).sort(), incomes: incomes || [], distributions: distributions || [], status: 'ready', error: '', loadedAt: Date.now() });
       await loadPersonal(lock);
       return JSON.stringify([remote.members, remote.incomes, remote.distributions]) !== before;
     } catch (error) {
@@ -201,10 +201,13 @@
       const planned = ctx.budget().incomes || {};
       return ['Kees', 'Daphne'].map(key => ({ key, label: key, netCents: Math.round((Number(planned[key]) || 0) * 100), entered: false, confirmed: false }));
     }
+    const others = remote.members.filter(id => id !== me);
+    const profiles = globalThis.SamenThuisProfile25?.getHousehold?.() || [];
+    const memberName = id => { const profile = profiles.find(p => p.userId === id); return profile ? globalThis.SamenThuisProfile25.displayName(profile) : ''; };
     return remote.members.map(userId => {
       const row = remote.incomes.find(item => item.user_id === userId && item.month === state.month);
       return {
-        key: userId, label: userId === me ? names.self : names.other, netCents: row ? Number(row.net_cents) : 0,
+        key: userId, label: userId === me ? names.self : (memberName(userId) || `Huishoudlid ${others.indexOf(userId) + 1}`), netCents: row ? Number(row.net_cents) : 0,
         entered: Boolean(row), confirmed: Boolean(row?.confirmed_at), row, own: userId === me
       };
     });
@@ -279,9 +282,20 @@
     return `<section class="fin-card"><h3>Maandverdeling controleren en bevestigen</h3>
       <p class="muted">De verdeling rond de 26e is een verwachte datum, geen automatische verwerking. Eén van jullie bevestigt; de ander hoeft dat niet te herhalen.</p>
       ${correction ? '<label class="fin-reason">Reden van de correctie<input data-fin-reason maxlength="240" placeholder="Bijvoorbeeld: percentage aangepast" required></label>' : ''}
-      <button type="button" class="primary" data-fin-confirm-distribution ${e.canConfirm && !state.busy ? '' : 'disabled'}>${correction ? 'Correctie definitief vastleggen' : 'Verdeling definitief bevestigen'}</button>
+      <button type="button" class="primary" data-fin-confirm-distribution ${e.canConfirm && state.remote.members.includes(uid()) && !state.busy ? '' : 'disabled'}>${correction ? 'Correctie definitief vastleggen' : 'Verdeling definitief bevestigen'}</button>
       ${!e.canConfirm && e.status === 'red' ? '<p class="muted">Definitief bevestigen is geblokkeerd zolang er een tekort is.</p>' : ''}
       ${history ? `<h4>Vastgelegd</h4><ul class="fin-history">${history}</ul>` : ''}</section>`;
+  }
+
+  function participationPanel() {
+    const remote = state.remote;
+    if (remote.status !== 'ready' || !remote.allMembers?.some(m => m.user_id === uid() && m.role === 'owner')) return '';
+    const profiles = globalThis.SamenThuisProfile25?.getHousehold?.() || [];
+    return `<section class="fin-card"><h3>Financiële deelnemers</h3><p class="muted">Deelname bepaalt wie meetelt in de maandverdeling, niet wie gezamenlijke financiën kan inzien.</p>${remote.allMembers.map((m,i) => {
+      const p = profiles.find(p => p.userId === m.user_id);
+      const name = m.user_id === uid() ? state.ctx.names().self : (p && globalThis.SamenThuisProfile25.displayName(p)) || 'Huishoudlid ' + (i+1);
+      return `<div class="fin-row"><strong>${esc(name)}</strong><button type="button" class="secondary" data-fin-participant="${esc(m.user_id)}" ${state.busy ? 'disabled' : ''}>${m.finance_participant ? 'Deelname stoppen' : 'Laten deelnemen'}</button></div>`;
+    }).join('')}</section>`;
   }
 
   function verdelingPane() {
@@ -295,11 +309,12 @@
     return `<div class="fin-grid">
       ${notice ? `<p class="fin-note" role="status">${esc(notice)}</p>` : ''}${state.notice ? `<p class="fin-note" role="status">${esc(state.notice)}</p>` : ''}${state.personal.conflict ? `<div class="button-row" data-fin-personal-conflict><button class="secondary" type="button" data-fin-personal-resolve="local">Mijn versie bewaren</button><button class="secondary" type="button" data-fin-personal-resolve="remote">Andere versie gebruiken</button></div>` : ''}
       <label class="fin-month">Maand<input type="month" data-fin-month value="${esc(state.month)}"></label>
+      ${participationPanel()}
       ${statusBox(e)}
       <section class="fin-card"><h3>Gezamenlijk afdraagpercentage</h3>
-        <form class="fin-percent" data-fin-percent><label>Percentage van het eigen netto-inkomen voor beide personen<input name="pct" inputmode="decimal" value="${esc(String(budget.contributionPct ?? 0).replace('.', ','))}"></label>
+        <form class="fin-percent" data-fin-percent><label>Percentage van het eigen netto-inkomen voor financiële deelnemers<input name="pct" inputmode="decimal" value="${esc(String(budget.contributionPct ?? 0).replace('.', ','))}"></label>
         <button class="secondary" type="submit">Percentage opslaan</button></form>
-        <p class="muted">Eén percentage voor beiden; de bedragen verschillen door het inkomen. Aanpassen herberekent alles direct en voert nooit zelf een verdeling uit.</p></section>
+        <p class="muted">Eén percentage voor alle financiële deelnemers; de bedragen verschillen door het inkomen. Aanpassen herberekent alles direct en voert nooit zelf een verdeling uit.</p></section>
       <div class="fin-two">${ordered.map(incomeCard).join('')}</div>
       ${allocationChart(e)}<section class="fin-card"><h3>Berekening</h3>${calcTable(e)}${shortfallBox(e)}${allocationTable(e, data.reservations)}</section>
       ${distributionPanel(data)}</div>`;
@@ -476,6 +491,15 @@
     const personalChoice = event.target.closest('[data-fin-personal-resolve]');
     if (personalChoice) { resolvePersonalConflict(personalChoice.dataset.finPersonalResolve).then(repaint).catch(error => { state.notice = friendly(error); repaint(); }); return; }
     const ctx = state.ctx; if (!ctx || !document.querySelector('.fin-pane')) return;
+    const participant = event.target.closest('[data-fin-participant]');
+    if (participant) {
+      const remote = state.remote;
+      const member = remote.allMembers?.find(m => m.user_id === participant.dataset.finParticipant);
+      if (remote.status !== 'ready' || !member || !remote.allMembers.some(m => m.user_id === uid() && m.role === 'owner')) return;
+      if (!confirm('Financiële deelname wijzigen? Eerdere vastgelegde verdelingen blijven behouden.')) return;
+      guarded(() => rpc('set_finance_participation', {p_household: remote.householdId, p_user: member.user_id, p_enabled: !member.finance_participant}), 'Financiële deelname aangepast.');
+      return;
+    }
     if (event.target.closest('[data-fin-confirm-income]')) {
       const person = peopleList().find(item => item.own);
       if (!person?.entered) return;
@@ -484,7 +508,7 @@
     }
     if (event.target.closest('[data-fin-confirm-distribution]')) {
       const data = evaluation(), e = data.evaluation;
-      if (!e.canConfirm) return;
+      if (!e.canConfirm || !state.remote.members.includes(uid())) return;
       const reason = document.querySelector('[data-fin-reason]')?.value || '';
       if (data.latest && !reason.trim()) { state.notice = 'Geef een reden voor de correctie.'; repaint(); return; }
       if (!confirm(`Maandverdeling ${state.month} definitief bevestigen? Totaal gezamenlijk budget ${eur(e.totalContributionCents)}, restbedrag ${e.remainderName} ${eur(e.remainderCents)}.`)) return;

@@ -61,6 +61,9 @@ let hhAB, hhC, hhDamaged, code;
 test('twee accounts in één huishouden; vreemd huishouden is onzichtbaar en onbeschrijfbaar', { skip }, () => {
   let r = psql(`select id||'|'||join_code from create_household('AB')`, A); ok(r); [hhAB, code] = r.out.split('|');
   assert.equal(psql(`select public.join_household('${code}') is not null`, B).out, 't');
+  ok(psql(`select set_finance_participation('${hhAB}','${A}',true)`, A));
+  ok(psql(`select set_finance_participation('${hhAB}','${B}',true)`, A));
+  bad(psql(`select set_finance_participation('${hhAB}','${A}',false)`, B), /Geen toegang/);
   r = psql(`select id from create_household('C')`, C); ok(r); hhC = r.out.split('\n')[0];
   r = psql(`select id from create_household('Damaged')`, A); ok(r); hhDamaged = r.out.split('\n')[0];
   assert.equal(psql(`select count(*) from household_members where household_id='${hhAB}'`, A).out, '2');
@@ -147,20 +150,25 @@ test('PR E weigert nieuwe SportCoach-writes en laat bestaande rows ongemoeid', {
   assert.equal(psql(`select payload->>'old' from household_state where household_id='${hhAB}' and section='sportCoach'`, B).out, 'true');
   assert.equal(psql(`select count(*) from household_state where household_id='${hhAB}' and section='sportCoach'`, A).out, '1');
 });
-test('ledenlimiet: derde account geweigerd; bestaand lid opnieuw joinen is no-op', { skip }, () => {
-  assert.equal(psql(`select public.join_household('${code}') is not null`, D).out, 'f');
-  assert.equal(psql(`select public.join_household('${code}') is not null`, B).out, 't');
-  assert.equal(psql(`select count(*) from household_members where household_id='${hhAB}'`, A).out, '2');
-});
-test('ledenlimiet bij gelijktijdige uitnodigingen (echte parallelle sessies)', { skip }, () => {
-  ok(psql(`select id||'|'||join_code from create_household('Race')`, C));
-  const r0 = psql(`select id||'|'||join_code from household_members m join households h on h.id=m.household_id where h.name='Race' limit 1`, C);
-  const [rid, rcode] = r0.out.split('|');
-  const extra = [A, B, D];
-  const procs = extra.map(u => cp.spawn(BIN + '/psql', ['-h', dir, '-p', String(port), '-U', 'postgres', '-d', 'app', '-At', '-c', `set role authenticated; set request.jwt.claim.sub = '${u}'; select pg_sleep(0.2); select 1 from join_household('${rcode}')`]));
-  return Promise.all(procs.map(p => new Promise(res => p.on('close', c => res(c))))).then(() => {
-    assert.equal(psql(`select count(*) from household_members where household_id='${rid}'`, C).out, '2', 'nooit meer dan 2 leden');
-  });
+test('five members, sixth rejected, concurrent joins and household isolation', { skip }, async () => {
+  const users = Array.from({length: 7}, (_, i) => '99999999-0000-4000-8000-' + String(i+1).padStart(12,'0'));
+  ok(psql('insert into auth.users values ' + users.map(u => "('" + u + "')").join(',')));
+  const owner = psql(`select id||'|'||join_code from create_household('Five-member test')`, users[0]); ok(owner);
+  const [hid, invite] = owner.out.split('|');
+  const results = await Promise.all(users.slice(1,6).map(u => psqlAsync(`select public.join_household('${invite}') is not null`, u)));
+  assert.equal(results.filter(r => r.ok && r.out === 't').length, 4, JSON.stringify(results));
+  assert.equal(psql(`select count(*) from household_members where household_id='${hid}'`, users[0]).out, '5');
+  const member = users.slice(1,6).find((u,i) => results[i].out === 't');
+  assert.equal(psql(`select count(*) from household_members where household_id='${hid}' and finance_participant`, users[0]).out, '0');
+  ok(psql(`select set_finance_participation('${hid}','${users[0]}',true)`, users[0]));
+  ok(psql(`select set_finance_participation('${hid}','${member}',true)`, users[0]));
+  assert.equal(psql(`select count(*) from household_members where household_id='${hid}' and finance_participant`, users[0]).out, '2');
+  bad(psql(`select set_finance_participation('${hid}','${users[0]}',false)`, member), /Geen toegang/);
+  assert.equal(psql(`select public.join_household('${invite}') is not null`, member).out, 't');
+  assert.equal(psql(`select public.join_household('${invite}') is not null`, users[6]).out, 'f');
+  ok(psql(`select put_household_state('${hid}','tasks','{"test":true}'::jsonb,0)`, member));
+  assert.equal(psql(`select count(*) from household_state where household_id='${hid}'`, users[0]).out, '1');
+  assert.equal(psql(`select count(*) from household_state where household_id='${hid}'`, users[6]).out, '0');
 });
 test('create- en join-limieten zijn per gebruiker; ongeldige join-pogingen delen dezelfde bucket', { skip }, () => {
   const created = [];
@@ -337,6 +345,8 @@ const snap = (contribs, lines, remainder) => JSON.stringify({
 test('financiën: inkomen alleen eigen rij; wijziging laat bevestiging vervallen; ander kan niet bevestigen', { skip }, () => {
   ok(file(root + 'migrations/20261104000000_finance_confirmations.sql'), 'migratie');
   ok(file(root + 'migrations/20261104000000_finance_confirmations.sql'), 'herhaalbaar');
+  ok(file(root + 'migrations/20261224063000_finance_participant_access.sql'), 'restore current financial access');
+  ok(file(root + 'migrations/20261224062000_finance_distribution_participants.sql'), 'restore current distribution after legacy migration test');
   assert.equal(psql(`select count(*) from household_members where household_id='${hhAB}'`, A).out, '2');
   ok(psql(`select finance_set_income('${hhAB}','2026-11',300000)`, A));
   ok(psql(`select finance_set_income('${hhAB}','2026-11',200000)`, B));
@@ -363,7 +373,7 @@ test('financiën: verdeling pas na beide bevestigingen, exact één keer, tekort
     psql(`select finance_confirm_distribution('${hhAB}','2026-11',${expected},7500,'${hash}','${s}'::jsonb,'${reason}')`, user);
   // totaal = 75% van 310000 + 75% van 200000 = 232500 + 150000 = 382500
   const good = snap({ [A]: 232500, [B]: 150000 }, [{ id: 'pot:a', cents: 100000 }], 282500);
-  bad(confirm(A, 0, 'h1', good), /Beide inkomens/);
+  bad(confirm(A, 0, 'h1', good), /Alle inkomens/);
   ok(psql(`select finance_confirm_income('${hhAB}','2026-11',200000)`, B));
   bad(confirm(C, 0, 'h1', good), /Geen toegang/);
   bad(confirm(A, 0, 'h1', snap({ [A]: 300000, [B]: 150000 }, [], 450000)), /percentage/);
@@ -388,6 +398,14 @@ test('financiën: verdeling pas na beide bevestigingen, exact één keer, tekort
   bad(psql(`delete from finance_distributions`, A), /permission denied/);
   bad(psql(`update finance_distributions set share_bp=1`), /onveranderlijk/);
   assert.equal(psql(`select count(*) from finance_distributions`, C).out, '0');
+  ok(psql(`select set_finance_participation('${hhAB}','${B}',false)`, A));
+  assert.equal(psql(`select count(*) from finance_income_months where household_id='${hhAB}'`, B).out, '0');
+  assert.equal(psql(`select count(*) from finance_income_history where household_id='${hhAB}'`, B).out, '0');
+  assert.equal(psql(`select count(*) from finance_distributions where household_id='${hhAB}'`, B).out, '0');
+  bad(psql(`select finance_set_income('${hhAB}','2026-11',200000)`, B), /Geen toegang/);
+  bad(confirm(B, 2, 'h2', fix), /Alleen financiële deelnemers/);
+  ok(psql(`select set_finance_participation('${hhAB}','${B}',true)`, A));
+  assert.equal(psql(`select count(*) from finance_distributions where household_id='${hhAB}'`, B).out, '2');
 });
 test('financiën: privé-gegevens in personal_preferences blijven eigen rij; rollback laat gebruikersgegevens staan', { skip }, () => {
   ok(psql(`insert into personal_preferences(user_id, finance_config) values ('${A}', '{"pots":[{"name":"privé"}]}')`, A));
@@ -397,6 +415,8 @@ test('financiën: privé-gegevens in personal_preferences blijven eigen rij; rol
   assert.equal(psql(`select to_regclass('public.finance_distributions') is null`).out, 't');
   assert.equal(psql(`select count(*) from personal_preferences where finance_config <> '{}'`).out, '1');
   ok(file(root + 'migrations/20261104000000_finance_confirmations.sql'), 'opnieuw toepassen');
+  ok(file(root + 'migrations/20261224063000_finance_participant_access.sql'), 'restore current financial access');
+  ok(file(root + 'migrations/20261224062000_finance_distribution_participants.sql'), 'restore current distribution after rollback test');
 });
 
 // Opdracht 7, punt 1: finance-ui.js slaat finance_config op met PATCH ?user_id=eq.<uid>&updated_at=eq.<gelezen>. PostgREST

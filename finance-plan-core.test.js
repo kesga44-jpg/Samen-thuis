@@ -278,3 +278,15 @@ test('financiële status en verwerkingsstatus zijn gescheiden', () => {
   assert.equal(short.processing, 'waiting');
   assert.equal(short.canConfirm, false);
 });
+
+for (const count of [3,4,5]) {
+  test('monthly distribution with '+count+' participants', () => {
+    const participants = Array.from({length:count}, (_,i)=>({key:'member'+i,label:'Lid '+i,netCents:100000*(i+1),entered:true,confirmed:true}));
+    const result = evaluate(budget(), participants);
+    assert.equal(result.persons.length,count);
+    assert.equal(result.totalContributionCents,75000*count*(count+1)/2);
+    assert.equal(result.canConfirm,true);
+    participants[count-1].confirmed=false;
+    assert.equal(evaluate(budget(),participants).canConfirm,false);
+  });
+}

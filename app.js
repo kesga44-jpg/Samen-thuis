@@ -8453,10 +8453,10 @@ document.addEventListener('click', event => {
     if (!response.ok) throw new Error(payload.msg || payload.message || payload.error_description || payload.error || `Supabase Auth (${response.status})`);
     return payload;
   }
-  async function readySession25() {
+  async function readySession25(rejectedToken = null) {
     if (!authSession25?.access_token || !authSession25?.refresh_token) return null;
     if (authNeedsLogin25) throw new Error('Sessie verlopen. Meld je opnieuw aan met hetzelfde account.');
-    if (Number(authSession25.expires_at || 0) > Date.now() + 60000) return authSession25;
+    if (authSession25.access_token !== rejectedToken && Number(authSession25.expires_at || 0) > Date.now() + 60000) return authSession25;
     if (authRefresh25) return authRefresh25;
     const original = authSession25;
     const refresh = async () => {
@@ -8857,9 +8857,15 @@ function startPersonalPreferencePolling25() {
   async function chalkRequest25(path, options = {}) {
     const session = await readySession25();
     if (!session?.user?.id) throw new Error('Meld je aan via Instellingen om het krijtbord te gebruiken.');
-    const response = await fetch(`${authBase25()}${path}`, {
-      ...options, signal: options.signal || AbortSignal.timeout(15000), headers: { ...authHeaders25(session.access_token), ...(options.headers || {}) }
+    const request = token => fetch(`${authBase25()}${path}`, {
+      ...options, signal: options.signal || AbortSignal.timeout(15000), headers: { ...authHeaders25(token), ...(options.headers || {}) }
     });
+    let response = await request(session.access_token);
+    if (response.status === 401 && (!options.method || options.method.toUpperCase() === 'GET') && authSession25?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) {
+      const renewed = await readySession25(session.access_token);
+      if (renewed?.user?.id === session.user.id && !window.SamenThuisIdentity?.switching()) response = await request(renewed.access_token);
+    }
+    if (authSession25?.user?.id !== session.user.id || window.SamenThuisIdentity?.switching()) throw new Error('Account gewijzigd.');
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       const failure = Object.assign(new Error(error.message || `Serververzoek mislukt (${response.status}).`), {status: response.status, code: error.code});
