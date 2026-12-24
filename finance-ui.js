@@ -282,7 +282,7 @@
     return `<section class="fin-card"><h3>Maandverdeling controleren en bevestigen</h3>
       <p class="muted">De verdeling rond de 26e is een verwachte datum, geen automatische verwerking. Eén van jullie bevestigt; de ander hoeft dat niet te herhalen.</p>
       ${correction ? '<label class="fin-reason">Reden van de correctie<input data-fin-reason maxlength="240" placeholder="Bijvoorbeeld: percentage aangepast" required></label>' : ''}
-      <button type="button" class="primary" data-fin-confirm-distribution ${e.canConfirm && !state.busy ? '' : 'disabled'}>${correction ? 'Correctie definitief vastleggen' : 'Verdeling definitief bevestigen'}</button>
+      <button type="button" class="primary" data-fin-confirm-distribution ${e.canConfirm && state.remote.members.includes(uid()) && !state.busy ? '' : 'disabled'}>${correction ? 'Correctie definitief vastleggen' : 'Verdeling definitief bevestigen'}</button>
       ${!e.canConfirm && e.status === 'red' ? '<p class="muted">Definitief bevestigen is geblokkeerd zolang er een tekort is.</p>' : ''}
       ${history ? `<h4>Vastgelegd</h4><ul class="fin-history">${history}</ul>` : ''}</section>`;
   }
@@ -508,7 +508,7 @@
     }
     if (event.target.closest('[data-fin-confirm-distribution]')) {
       const data = evaluation(), e = data.evaluation;
-      if (!e.canConfirm) return;
+      if (!e.canConfirm || !state.remote.members.includes(uid())) return;
       const reason = document.querySelector('[data-fin-reason]')?.value || '';
       if (data.latest && !reason.trim()) { state.notice = 'Geef een reden voor de correctie.'; repaint(); return; }
       if (!confirm(`Maandverdeling ${state.month} definitief bevestigen? Totaal gezamenlijk budget ${eur(e.totalContributionCents)}, restbedrag ${e.remainderName} ${eur(e.remainderCents)}.`)) return;
