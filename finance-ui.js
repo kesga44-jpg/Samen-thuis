@@ -202,10 +202,12 @@
       return ['Kees', 'Daphne'].map(key => ({ key, label: key, netCents: Math.round((Number(planned[key]) || 0) * 100), entered: false, confirmed: false }));
     }
     const others = remote.members.filter(id => id !== me);
+    const profiles = globalThis.SamenThuisProfile25?.getHousehold?.() || [];
+    const memberName = id => { const profile = profiles.find(p => p.userId === id); return profile ? globalThis.SamenThuisProfile25.displayName(profile) : ''; };
     return remote.members.map(userId => {
       const row = remote.incomes.find(item => item.user_id === userId && item.month === state.month);
       return {
-        key: userId, label: userId === me ? names.self : others.length === 1 ? names.other : `Huishoudlid ${others.indexOf(userId) + 1}`, netCents: row ? Number(row.net_cents) : 0,
+        key: userId, label: userId === me ? names.self : (memberName(userId) || `Huishoudlid ${others.indexOf(userId) + 1}`), netCents: row ? Number(row.net_cents) : 0,
         entered: Boolean(row), confirmed: Boolean(row?.confirmed_at), row, own: userId === me
       };
     });
