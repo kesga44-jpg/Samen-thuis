@@ -61,6 +61,9 @@ let hhAB, hhC, hhDamaged, code;
 test('twee accounts in één huishouden; vreemd huishouden is onzichtbaar en onbeschrijfbaar', { skip }, () => {
   let r = psql(`select id||'|'||join_code from create_household('AB')`, A); ok(r); [hhAB, code] = r.out.split('|');
   assert.equal(psql(`select public.join_household('${code}') is not null`, B).out, 't');
+  ok(psql(`select set_finance_participation('${hhAB}','${A}',true)`, A));
+  ok(psql(`select set_finance_participation('${hhAB}','${B}',true)`, A));
+  bad(psql(`select set_finance_participation('${hhAB}','${A}',false)`, B), /Geen toegang/);
   r = psql(`select id from create_household('C')`, C); ok(r); hhC = r.out.split('\n')[0];
   r = psql(`select id from create_household('Damaged')`, A); ok(r); hhDamaged = r.out.split('\n')[0];
   assert.equal(psql(`select count(*) from household_members where household_id='${hhAB}'`, A).out, '2');
@@ -156,6 +159,11 @@ test('five members, sixth rejected, concurrent joins and household isolation', {
   assert.equal(results.filter(r => r.ok && r.out === 't').length, 4, JSON.stringify(results));
   assert.equal(psql(`select count(*) from household_members where household_id='${hid}'`, users[0]).out, '5');
   const member = users.slice(1,6).find((u,i) => results[i].out === 't');
+  assert.equal(psql(`select count(*) from household_members where household_id='${hid}' and finance_participant`, users[0]).out, '0');
+  ok(psql(`select set_finance_participation('${hid}','${users[0]}',true)`, users[0]));
+  ok(psql(`select set_finance_participation('${hid}','${member}',true)`, users[0]));
+  assert.equal(psql(`select count(*) from household_members where household_id='${hid}' and finance_participant`, users[0]).out, '2');
+  bad(psql(`select set_finance_participation('${hid}','${users[0]}',false)`, member), /Geen toegang/);
   assert.equal(psql(`select public.join_household('${invite}') is not null`, member).out, 't');
   assert.equal(psql(`select public.join_household('${invite}') is not null`, users[6]).out, 'f');
   ok(psql(`select put_household_state('${hid}','tasks','{"test":true}'::jsonb,0)`, member));
@@ -363,7 +371,7 @@ test('financiën: verdeling pas na beide bevestigingen, exact één keer, tekort
     psql(`select finance_confirm_distribution('${hhAB}','2026-11',${expected},7500,'${hash}','${s}'::jsonb,'${reason}')`, user);
   // totaal = 75% van 310000 + 75% van 200000 = 232500 + 150000 = 382500
   const good = snap({ [A]: 232500, [B]: 150000 }, [{ id: 'pot:a', cents: 100000 }], 282500);
-  bad(confirm(A, 0, 'h1', good), /Beide inkomens/);
+  bad(confirm(A, 0, 'h1', good), /Alle inkomens/);
   ok(psql(`select finance_confirm_income('${hhAB}','2026-11',200000)`, B));
   bad(confirm(C, 0, 'h1', good), /Geen toegang/);
   bad(confirm(A, 0, 'h1', snap({ [A]: 300000, [B]: 150000 }, [], 450000)), /percentage/);
