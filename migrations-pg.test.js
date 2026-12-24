@@ -147,20 +147,20 @@ test('PR E weigert nieuwe SportCoach-writes en laat bestaande rows ongemoeid', {
   assert.equal(psql(`select payload->>'old' from household_state where household_id='${hhAB}' and section='sportCoach'`, B).out, 'true');
   assert.equal(psql(`select count(*) from household_state where household_id='${hhAB}' and section='sportCoach'`, A).out, '1');
 });
-test('ledenlimiet: derde account geweigerd; bestaand lid opnieuw joinen is no-op', { skip }, () => {
-  assert.equal(psql(`select public.join_household('${code}') is not null`, D).out, 'f');
-  assert.equal(psql(`select public.join_household('${code}') is not null`, B).out, 't');
-  assert.equal(psql(`select count(*) from household_members where household_id='${hhAB}'`, A).out, '2');
-});
-test('ledenlimiet bij gelijktijdige uitnodigingen (echte parallelle sessies)', { skip }, () => {
-  ok(psql(`select id||'|'||join_code from create_household('Race')`, C));
-  const r0 = psql(`select id||'|'||join_code from household_members m join households h on h.id=m.household_id where h.name='Race' limit 1`, C);
-  const [rid, rcode] = r0.out.split('|');
-  const extra = [A, B, D];
-  const procs = extra.map(u => cp.spawn(BIN + '/psql', ['-h', dir, '-p', String(port), '-U', 'postgres', '-d', 'app', '-At', '-c', `set role authenticated; set request.jwt.claim.sub = '${u}'; select pg_sleep(0.2); select 1 from join_household('${rcode}')`]));
-  return Promise.all(procs.map(p => new Promise(res => p.on('close', c => res(c))))).then(() => {
-    assert.equal(psql(`select count(*) from household_members where household_id='${rid}'`, C).out, '2', 'nooit meer dan 2 leden');
-  });
+test('five members, sixth rejected, concurrent joins and household isolation', { skip }, async () => {
+  const users = Array.from({length: 7}, (_, i) => '99999999-0000-4000-8000-' + String(i+1).padStart(12,'0'));
+  ok(psql('insert into auth.users values ' + users.map(u => "('" + u + "')").join(',')));
+  const owner = psql(`select id||'|'||join_code from create_household('Five-member test')`, users[0]); ok(owner);
+  const [hid, invite] = owner.out.split('|');
+  const results = await Promise.all(users.slice(1,6).map(u => psqlAsync(`select public.join_household('${invite}') is not null`, u)));
+  assert.equal(results.filter(r => r.ok && r.out === 't').length, 4, JSON.stringify(results));
+  assert.equal(psql(`select count(*) from household_members where household_id='${hid}'`, users[0]).out, '5');
+  const member = users.slice(1,6).find((u,i) => results[i].out === 't');
+  assert.equal(psql(`select public.join_household('${invite}') is not null`, member).out, 't');
+  assert.equal(psql(`select public.join_household('${invite}') is not null`, users[6]).out, 'f');
+  ok(psql(`select put_household_state('${hid}','tasks','{"test":true}'::jsonb,0)`, member));
+  assert.equal(psql(`select count(*) from household_state where household_id='${hid}'`, users[0]).out, '1');
+  assert.equal(psql(`select count(*) from household_state where household_id='${hid}'`, users[6]).out, '0');
 });
 test('create- en join-limieten zijn per gebruiker; ongeldige join-pogingen delen dezelfde bucket', { skip }, () => {
   const created = [];
