@@ -8,6 +8,13 @@
 
   const names = { planning: 'Agenda', groceries: 'Boodschappen', chores: 'Huishoudtaken',
     meals: 'Maaltijden', stock: 'Voorraad' };
+  const policies = {
+    manual: '30 dagen · handmatig verlengen',
+    automatic: '30 dagen · verlengen bij publiceren',
+    never: 'Geen vervaldatum'
+  };
+  const policyOptions = current => Object.entries(policies).map(([key, label]) =>
+    `<option value="${key}" ${key === current ? 'selected' : ''}>${label}</option>`).join('');
   const blank = key => ({ key, devices: [], selected: null, pairing: '', message: '', busy: false });
   let state = blank(null);
   const live = () => {
@@ -54,7 +61,13 @@
     page.devices = await rpc(id, page, 'companion_devices_list', { p_household: id.householdId });
   }
   const expiry = value => new Date(value).toLocaleString('nl-NL');
-  const active = device => !device.revoked_at && Date.parse(device.expires_at) > Date.now();
+  const active = device => !device.revoked_at &&
+    (device.expires_at === null || Date.parse(device.expires_at) > Date.now());
+  const expiryLabel = device => {
+    if (device.revoked_at) return 'Ingetrokken';
+    if (device.expires_at === null) return policies.never;
+    return (active(device) ? 'Verloopt op ' : 'Verlopen op ') + expiry(device.expires_at);
+  };
   const dates = () => Array.from({ length: 14 }, (_, day) => addDays(todayISO(), day));
 
   function choices(device, days) {
@@ -87,14 +100,21 @@
         <label>Openbare sleutel (JWK)<textarea name="key" required maxlength="4096"></textarea></label>
         <fieldset><legend>Toegestane gegevens</legend>${core.scopes.map(scope =>
           `<label><input type="checkbox" name="scope" value="${scope}"> ${names[scope]}</label>`).join('')}</fieldset>
+        <label>Geldigheid<select name="expiry">${policyOptions('manual')}</select></label>
         <button class="primary" type="submit">Apparaat koppelen</button>
       </form>
       ${page.pairing ? '<label>Koppelgegevens voor het apparaat<textarea readonly data-companion-token autocomplete="off"></textarea></label><button class="secondary" data-companion-hide>Verberg koppelgegevens</button>' : ''}
       <button class="secondary" data-companion-refresh>Apparaten ophalen</button>
       <ul>${page.devices.map(device => `<li><strong>${esc(device.label)}</strong>
-        · ${esc(device.revoked_at ? 'Ingetrokken' : 'Verloopt ' + expiry(device.expires_at))}
+        · ${esc(expiryLabel(device))}
         · ${esc(device.published_at ? 'Gepubliceerd op ' + expiry(device.published_at) : 'Geen momentopname')}
-        ${active(device) ? `<button class="secondary" data-companion-select="${esc(device.id)}">Gegevens delen</button>
+        ${active(device) ? `<button class="secondary" data-companion-select="${esc(device.id)}">Gegevens delen</button>` : ''}
+        ${!device.revoked_at ? `
+          <form data-companion-expiry="${esc(device.id)}">
+            <label>Geldigheid voor ${esc(device.label)}<select name="expiry">${policyOptions(device.expiry_mode)}</select></label>
+            <button type="submit" class="secondary">Geldigheid opslaan</button>
+          </form>
+          ${device.expires_at !== null ? `<button class="secondary" data-companion-renew="${esc(device.id)}">Verleng toegang</button>` : ''}
           <button class="secondary" data-companion-revoke="${esc(device.id)}">Intrekken</button>` : ''}
       </li>`).join('')}</ul>
       ${selected ? `<form class="form-grid" data-companion-publish>
@@ -111,11 +131,23 @@
     return result;
   };
 
+  async function setExpiry(id, page, deviceId, mode) {
+    const changed = await rpc(id, page, 'companion_set_expiry', {
+      p_device: deviceId, p_expiry_mode: mode
+    });
+    page.message = changed ? 'Geldigheid opgeslagen.' : 'Dit apparaat is ingetrokken of niet meer beschikbaar.';
+    await refresh(id, page);
+  }
+
   document.addEventListener('submit', event => {
     const form = event.target;
-    if (!form.matches('[data-companion-register], [data-companion-publish]')) return;
+    if (!form.matches('[data-companion-register], [data-companion-publish], [data-companion-expiry]')) return;
     event.preventDefault();
     const values = new FormData(form);
+    if (form.dataset.companionExpiry) {
+      act((id, page) => setExpiry(id, page, form.dataset.companionExpiry, values.get('expiry')));
+      return;
+    }
     if (form.matches('[data-companion-register]')) {
       act(async (id, page) => {
         const label = values.get('label').trim();
@@ -128,7 +160,7 @@
         const { credential, credentialHash } = await core.createCredential();
         const deviceId = await rpc(id, page, 'companion_register', {
           p_household: id.householdId, p_label: label, p_public_key: { kty: key.kty, n: key.n, e: key.e },
-          p_credential_hash: credentialHash, p_scopes: scopes
+          p_credential_hash: credentialHash, p_scopes: scopes, p_expiry_mode: values.get('expiry')
         });
         page.pairing = JSON.stringify({ version: 1, projectUrl: DEFAULT_PROJECT_URL,
           publishableKey: DEFAULT_PUBLISHABLE_KEY, deviceId, credential });
@@ -159,12 +191,17 @@
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-companion-card] button');
     if (!button || state.busy) return;
-    const { companionRefresh, companionSelect, companionRevoke, companionHide } = button.dataset;
+    const { companionRefresh, companionSelect, companionRevoke, companionHide, companionRenew } = button.dataset;
     if (companionHide !== undefined) { state.pairing = ''; render(); }
     if (companionSelect) { state.selected = companionSelect; render(); }
     if (companionRefresh !== undefined) act(async (id, page) => {
       await refresh(id, page);
       page.message = page.devices.length ? 'Apparatenlijst bijgewerkt.' : 'Geen apparaten gevonden.';
+    });
+    if (companionRenew) act(async (id, page) => {
+      const changed = await rpc(id, page, 'companion_renew', { p_device: companionRenew });
+      page.message = changed ? 'Toegang weer 30 dagen geldig.' : 'De toegang kon niet worden verlengd.';
+      await refresh(id, page);
     });
     if (companionRevoke && confirm('Toegang voor dit apparaat intrekken?')) {
       act(async (id, page) => {

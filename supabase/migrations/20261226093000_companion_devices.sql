@@ -8,8 +8,11 @@ create table public.companion_devices (
  scopes text[] not null check (cardinality(scopes)>0 and scopes <@ array['planning','groceries','chores','meals','stock']::text[]),
  created_by uuid not null,
  created_at timestamptz not null default now(),
- expires_at timestamptz not null check (expires_at>created_at and expires_at<=created_at+interval '30 days'),
- revoked_at timestamptz
+ expiry_mode text not null default 'manual' check (expiry_mode in ('manual', 'automatic', 'never')),
+ expires_at timestamptz,
+ revoked_at timestamptz,
+ check ((expiry_mode = 'never' and expires_at is null) or
+   (expiry_mode <> 'never' and expires_at is not null and expires_at > created_at))
 );
 create table public.companion_snapshots (
  device_id uuid primary key references public.companion_devices(id) on delete cascade,
