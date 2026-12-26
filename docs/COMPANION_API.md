@@ -1,17 +1,37 @@
-# Companion API — implementation contract (draft)
+# Samen Thuis en Companion OS
 
-Companion OS is an independent device, not a household member. No household key, personal session or service-role key may be transferred to it. Supabase A only.
+Samen Thuis geeft een zelfstandig Companion-apparaat alleen-lezen toegang tot een versleutelde momentopname via Supabase A. De eigenaar kiest bij registratie de categorieën en publiceert een momentopname vanuit **Instellingen → Synchronisatie → Companion OS**. Agenda-items en voorraadproducten worden per publicatie aangevinkt. Het apparaat gebruikt zijn eigen sleutel en toegangscode.
 
-## Protocol
-- Owner registers a device public encryption key and selects scopes; device credentials are independent, revocable and expire.
-- An unlocked Samen Thuis client projects explicitly shared fields, encrypts separately for each device and publishes a revisioned snapshot. Server stores ciphertext only.
-- Device polls its own snapshot using its credential and last revision. No direct household_state access.
-- Initial scopes: planning (explicitly shared events), groceries (id, label, checked), chores (id, occurrence date, status), meals (date, title, type), stock (explicitly shared item, amount, unit). Trips and freezer require explicit field contracts. Finance and personal data excluded initially.
-- Writes are disabled until a separately tested command queue supports stable operation IDs, expected revisions, explicit set operations, source-side authorization and acknowledgements.
-- Revocation prevents future retrieval; it cannot erase previously decrypted data.
-- Availability depends on an authorized unlocked source client publishing changes. Never represent a stale projection as current.
+## Ingebruikname
 
-## Acceptance
-Device isolation, household isolation, expiry, revocation, scope enforcement, ciphertext-only backend, revision conflicts, replay resistance, source-client account switching, safe offline behavior, no regression to household sync. Production deployment only after tests pass.
+1. Test de migraties en deze flow op een lokale Supabase-stack. Pas daarna de migraties `20261226093000_companion_devices.sql` en `20261226094000_companion_rpc.sql` in volgorde toe tijdens een goedgekeurde uitrol.
+2. Laat Companion OS lokaal een RSA-OAEP/SHA-256-sleutelpaar genereren met 3072 bits en exponent 65537. Exporteer alleen de openbare JWK (`kty`, `n`, `e`). De privésleutel blijft op het apparaat.
+3. Meld je in Samen Thuis aan als eigenaar, ontgrendel de huishoudsync en open **Instellingen → Synchronisatie → Companion OS**. Vul een apparaatnaam en de JWK in en kies toegestane categorieën.
+4. Zet de eenmalig getoonde JSON met `version`, `projectUrl`, `publishableKey`, `deviceId` en `credential` over naar het apparaat via een kanaal dat jij beheert. Bewaar de JSON en de privésleutel alleen in de beveiligde opslag van het apparaat. De toegang vervalt na 30 dagen. Maak daarna een nieuwe koppeling.
+5. Kies **Gegevens delen** bij het apparaat, vink de gewenste agenda-items en voorraadproducten aan en publiceer. Publiceer opnieuw zodra je de weergave wilt actualiseren. De publicatietijd geeft aan hoe actueel de momentopname is.
+6. Kies **Intrekken** om ophalen te blokkeren en de opgeslagen snapshot voor dat apparaat te verwijderen. Dit kan eerder ontsleutelde gegevens op het apparaat niet wissen.
 
-Status: contract only; endpoints and clients not yet implemented.
+## Ophalen door Companion OS
+
+Stuur een HTTPS POST naar `{projectUrl}/rest/v1/rpc/companion_read` met `apikey: {publishableKey}` en `Content-Type: application/json`. Gebruik de Supabase-rol `anon`, dus stuur geen gebruikerssessie mee. Zet de apparaattoegangscode in de JSON-body als `p_credential`, het apparaat-ID als `p_device` en de laatst geaccepteerde versie als `p_after_revision` (0 bij de eerste aanvraag). Bewaar of log de code nergens buiten de beveiligde apparaatopslag.
+
+Het antwoord is `null` bij onbekende, ongeldige, verlopen of ingetrokken toegang. Bij geldige toegang heeft het antwoord velden `revision`, `publishedAt`, `expiresAt` en `envelope`. Een revisie 0 betekent dat nog niets gepubliceerd is. Een lege envelop bij dezelfde revisie betekent dat er geen nieuwe inhoud beschikbaar is. Wis bij geweigerde toegang of lokale overschrijding van `expiresAt` de beschikbare weergave. Bij netwerkuitval kan de laatste geaccepteerde versie tot die tijd als verouderd worden getoond.
+
+Envelop v1 heeft de velden `v`, `iv`, `key`, `ciphertext`. De laatste drie zijn base64url zonder padding. Ontsleutel `key` met RSA-OAEP met SHA-256, MGF1-SHA-256 en leeg label. Gebruik de resulterende 32 bytes als AES-256-GCM-sleutel, `iv` als 12-byte nonce en `ciphertext` als ciphertext met de aangehechte 128-bit tag. De UTF-8 additional authenticated data is `samen-thuis-companion:v1:{deviceId}:{revision}`. Accepteer alleen een strikt nieuwere revisie met een geldige tag en sla deze samen met de geaccepteerde snapshot op. De ontsleutelde UTF-8 JSON heeft `generatedAt` en `sections`.
+
+| Categorie | Velden | Selectie |
+| --- | --- | --- |
+| `planning` | `id`, `title`, `date`, `time`, `endTime` | Aangevinkte afspraken in de komende 14 kalenderdagen inclusief vandaag |
+| `groceries` | `id`, `label`, `checked` | De boodschappenlijst |
+| `chores` | `id`, `date`, `status` (`open` of `done`) | Geplande herhalingen in de komende 14 kalenderdagen inclusief vandaag |
+| `meals` | `date`, `title`, `type` | Maaltijdplanning in de komende 14 kalenderdagen inclusief vandaag |
+| `stock` | `id`, `label`, `amount`, `unit` | Aangevinkte voorraadproducten |
+
+Elke publicatie vervangt alle secties van de vorige publicatie voor het apparaat. Financiën, profielen, recepten, notities, reizen en vriezergegevens vallen buiten dit contract. Een Companion-apparaat kan geen huishoudgegevens wijzigen. De backend bewaart het versleutelde pakket en een hash van de apparaattoegangscode.
+
+## Verificatie en herstel
+
+- Draai `node --test *.test.js` met PostgreSQL 14–16.
+- Probeer eigenaar, huisgenoot, eigenaar van een ander huishouden en het apparaat afzonderlijk. Controleer publicatie, intrekking, verlopen toegang, verkeerd token, scope, ontbrekende momentopname en dezelfde of oudere revisie.
+- Test de overdracht en ontsleuteling vanaf een Companion OS-apparaat tegen een lokale Supabase-stack voordat je productie activeert.
+- De rollback van de tweede migratie verwijdert de RPC's en sluit daarmee de koppeling af. De tabellen en versleutelde snapshots blijven dan beschikbaar voor herstel. Draai de tabelrollback daarna alleen na een back-up en een besluit om de apparaatregistraties en snapshots definitief te verwijderen.

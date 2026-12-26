@@ -522,3 +522,38 @@ test('Apple Agenda inbox: only owner can pair/read/revoke, no direct writes or a
   assert.equal(psql('select count(pairing_id) from public.apple_agenda_inbox',A).out,'0');
 });
 
+
+test('Companion snapshots isolate device credentials and household owners, expire and can be revoked', { skip }, () => {
+  const token = 'A'.repeat(43);
+  const hash = require('node:crypto').createHash('sha256').update(token).digest('hex');
+  const key = JSON.stringify({ kty: 'RSA', n: 'B'.repeat(512), e: 'AQAB' });
+  const register = `select companion_register('${hhAB}','iPad','${key}','${hash}',array['groceries'])`;
+  bad(psql(register, B), /access denied/);
+  const result = psql(register, A);
+  ok(result);
+  const device = result.out;
+  const envelope = JSON.stringify({ v: 1, iv: 'A'.repeat(16), key: 'B'.repeat(512), ciphertext: 'C'.repeat(32) });
+  const publish = `select companion_publish('${device}',0,'${envelope}')`;
+  const read = (secret = token, revision = 0) =>
+    psql(`set role anon; select companion_read('${device}','${secret}',${revision})`);
+  bad(psql(publish, C), /access denied/);
+  bad(psql(publish, B), /access denied/);
+  bad(psql(`set role anon; ${publish}`), /permission denied/);
+  bad(psql('set role anon; select * from companion_devices'), /permission denied/);
+  bad(psql('select * from companion_snapshots', A), /permission denied/);
+  assert.equal(psql(`select count(*) from companion_devices_list('${hhAB}')`, C).out, '0');
+  assert.equal(JSON.parse(read().out).revision, 0);
+  assert.equal(psql(publish, A).out, '1');
+  bad(psql(publish, A), /revision changed/);
+  assert.deepEqual(JSON.parse(read().out).envelope, JSON.parse(envelope));
+  assert.equal(JSON.parse(read(token, 1).out).envelope, null);
+  assert.equal(read('Z'.repeat(43)).out, '');
+  ok(psql(`update companion_devices set created_at=now()-interval '31 days',
+    expires_at=now()-interval '1 day' where id='${device}'`));
+  assert.equal(read().out, '');
+  ok(psql(`update companion_devices set created_at=now(), expires_at=now()+interval '1 day' where id='${device}'`));
+  assert.equal(psql(`select companion_revoke('${device}')`, C).out, 'f');
+  assert.equal(psql(`select companion_revoke('${device}')`, A).out, 't');
+  assert.equal(read().out, '');
+  assert.equal(psql(`select count(*) from companion_snapshots where device_id='${device}'`).out, '0');
+});
